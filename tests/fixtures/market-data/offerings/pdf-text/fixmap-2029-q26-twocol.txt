@@ -1,0 +1,26 @@
+                              NYILVÁNOS AJÁNLATTÉTEL
+                         Fix Magyar Állampapír forgalomba hozataláról
+
+Elnevezés: Fix Magyar Állampapír 2029/Q1
+Lejárat napja: 2029. július 24.
+
+3. Kamatozás, kamatfizetés és törlesztés
+
+A kamatfizetés
+negyedévente, a negyedévre
+arányosított
+kamatmértékkel, az alábbi
+napokon történik:              2026. október 24.        1,44%               2028. április 24.        1,38%
+                               2027. január 24.         1,38%               2028. július 24.         1,38%
+                               2027. április 24.        1,38%               2028. október 24.        1,38%
+                               2027. július 24.         1,38%               2029. január 24.         1,38%
+                               2027. október 24.        1,38%               2029. április 24.        1,38%
+                               2028. január 24.         1,38%               2029. július 24.         1,38%
+
+Kamatszámítás algoritmusa:     Tényleges/Tényleges
+Törlesztés:                    A névérték visszafizetése a lejáratkor egy összegben esedékes.
+
+Hirdetmények:                  A Fix Magyar Állampapírral kapcsolatos közleményeket a Kibocsátó az ÁKK
+                               Zrt. www.akk.hu és www.allampapir.hu oldalán, valamint az MNB által
+                               hivatalosan   kijelölt  információtárolási   rendszerként   működtetett
+                         

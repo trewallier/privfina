@@ -1142,6 +1142,20 @@ describe('parseOfferingPdfText', () => {
     expect(parsed.paymentDates).toHaveLength(12)
   })
 
+  it('parses FixMÁP two-column kamatfizetés layout (live pdftotext -layout)', async () => {
+    const { parseOfferingPdfText } = await import('../tools/market-data/parse-offering-pdf.ts')
+    const text = await readFile(
+      path.join(fixtures, 'offerings/pdf-text/fixmap-2029-q26-twocol.txt'),
+      'utf8'
+    )
+    const parsed = parseOfferingPdfText(text)
+    expect(parsed.dayCount).toBe('ACT/ACT')
+    expect(parsed.maturity).toBe('2029-07-24')
+    expect(parsed.paymentDates[0]).toBe('2026-10-24')
+    expect(parsed.paymentDates.at(-1)).toBe('2029-07-24')
+    expect(parsed.paymentDates).toHaveLength(12)
+  })
+
   it('parses MÁPP Kamatteljesítés table payment dates', async () => {
     const { parseOfferingPdfText } = await import('../tools/market-data/parse-offering-pdf.ts')
     const text = await readFile(

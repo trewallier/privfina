@@ -678,11 +678,69 @@ export function pickCurrentFloatPeriodTurnIso(turns, purchaseIso) {
 }
 
 /**
+ * Overlay BUBOR-resolved FLOAT rates onto coupon schedule From rows that match
+ * period turns on/before purchase. Future turns stay null. Never persists to
+ * families/ktv/coupons (ADR 0047) — form/autofill only.
+ *
+ * @param {Array<{ from: string, to: string|null, rate: number|null }>|null|undefined} schedule
+ * @param {string[]} turns
+ * @param {string} purchaseIso
+ * @param {object} indexReset
+ * @param {object} bubor
+ * @param {object} settlementCalendar
+ * @returns {Array<{ from: string, to: string|null, rate: number|null }>|null|undefined}
+ */
+export function overlayKtvFloatRatesOntoCouponSchedule(
+  schedule,
+  turns,
+  purchaseIso,
+  indexReset,
+  bubor,
+  settlementCalendar
+) {
+  if (!Array.isArray(schedule) || schedule.length === 0) return schedule
+  const on = String(purchaseIso || '').trim()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(on) || !bubor || !settlementCalendar || !indexReset) {
+    return schedule
+  }
+  const turnSet = new Set(
+    (Array.isArray(turns) ? turns : [])
+      .map((t) => String(t || '').trim())
+      .filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t))
+  )
+  if (turnSet.size === 0) return schedule
+
+  return schedule.map((row) => {
+    const from = String(row?.from || '').trim()
+    if (!turnSet.has(from)) {
+      return { from: row.from, to: row.to ?? null, rate: row.rate ?? null }
+    }
+    // Future period turns stay null — do not invent ahead of BUBOR.
+    if (from > on) {
+      return { from: row.from, to: row.to ?? null, rate: null }
+    }
+    const resolved = resolveMakFloatAnnualRatePct({
+      periodTurnIso: from,
+      indexReset,
+      bubor,
+      calendar: settlementCalendar
+    })
+    return {
+      from: row.from,
+      to: row.to ?? null,
+      rate: resolved != null ? resolved : (row.rate ?? null)
+    }
+  })
+}
+
+/**
  * Build a patch of form field values from market data.
  * Always overwrites sourced (auto) fields when values are available.
  * Never returns amount or purchase/settlement date fields.
  * For PMÁP/BMÁP, includes `couponSchedule` (array) from coupons/<id>.json when present.
  * FLOAT ktv may set annualCouponRatePct from BUBOR resolve (ADR 0047); softHints when missing.
+ * FLOAT also overlays resolved rates onto couponSchedule period-turn Froms on/before purchase
+ * (future periods stay null; never writes families/ktv/coupons).
  *
  * @returns {{ fields: Record<string, string|number|Array>, sourced: string[], softHints: string[] }}
  */
@@ -846,6 +904,20 @@ export function buildMarketAutofillPatch({
             softHints.push(
               'FLOAT period rate unavailable — enter annual coupon rate manually (no BUBOR fixing on observation date).'
             )
+          }
+          // Paint Rate % on period-turn Froms on/before purchase (form only).
+          if (fields.couponSchedule) {
+            const overlaid = overlayKtvFloatRatesOntoCouponSchedule(
+              fields.couponSchedule,
+              turns,
+              onIso,
+              reset,
+              bubor,
+              settlementCalendar
+            )
+            if (overlaid) {
+              fields.couponSchedule = overlaid
+            }
           }
         }
       }

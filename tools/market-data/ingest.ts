@@ -64,6 +64,7 @@ import {
 } from './merge-offerings.ts'
 import type { OfferingFamilyCode } from './offering-families.ts'
 import { couponsFileFromMakPaymentTable } from './mak-offering-coupons.ts'
+import { collectKtvFixCouponSeeds } from './ktv-fix-coupon-seed.ts'
 import {
   classifyOfferingPdfText,
   extractIssueDate,
@@ -400,6 +401,8 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
 
   let allampapirSnapshot: NormalizedSnapshot
   let allampapirSession: CsrfSession | undefined
+  /** Raw prices envelopes for ktv FIX coupon seed (coupon_val); optional. */
+  let allampapirPricesByPaper: Record<string, unknown> | null = options.allampapirPrices ?? null
   if (options.allampapirPrices) {
     allampapirSnapshot = normalizeAllampapirSnapshots(options.allampapirPrices)
   } else if (options.skipAllampapir || offlineAkk) {
@@ -412,6 +415,7 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
     })
     allampapirSnapshot = normalizeAllampapirSnapshots(fetched.pricesByPaper)
     allampapirSession = fetched.session
+    allampapirPricesByPaper = fetched.pricesByPaper as Record<string, unknown>
   }
 
   /** undefined = keep previous; file = replace (including empty rows). */
@@ -1193,6 +1197,39 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
     } catch (err) {
       logOfferingsSoftFail(err)
       offeringsSoftFailed = true
+    }
+  }
+
+  // Coupon completeness: seed ktv FIX coupons from ÁKK/allampapir annual coupon
+  // when tip has no defined rates. Offering paymentRates upserts win on conflict.
+  {
+    const tipKtv = previous.families.ktv
+    const seriesForSeed = [
+      ...tipKtv.series.series,
+      ...(combined.snapshot.byFamily.ktv?.series ?? [])
+    ]
+    const seen = new Set<string>()
+    const deduped = seriesForSeed.filter((s) => {
+      if (seen.has(s.id)) return false
+      seen.add(s.id)
+      return true
+    })
+    const seeds = collectKtvFixCouponSeeds({
+      catalog,
+      allampapirPricesByPaper,
+      series: deduped,
+      existingCoupons: tipKtv.coupons,
+      offeringCouponUpserts: couponUpsertsByFamily?.ktv
+    })
+    if (Object.keys(seeds).length > 0) {
+      const ktvUpserts = {
+        ...seeds,
+        ...(couponUpsertsByFamily?.ktv ?? {})
+      }
+      couponUpsertsByFamily = {
+        ...(couponUpsertsByFamily ?? {}),
+        ktv: ktvUpserts
+      }
     }
   }
 

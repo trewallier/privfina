@@ -32,6 +32,11 @@ export interface FetchOfferingPdfOptions {
    * (operator recovery after a parser fix).
    */
   reparseParseFailed?: boolean
+  /**
+   * UUIDs allowed to re-download despite existing sha256 (incomplete transcribed
+   * refresh — coupon completeness). Shares the per-family daily cap with unknowns.
+   */
+  refreshUuids?: ReadonlySet<string>
   /** Series keys `family\0seriesId` that already have a transcribed offering. */
   transcribedSeriesIds?: ReadonlySet<string>
 }
@@ -236,9 +241,12 @@ export async function fetchOfferingPdfsForListings(
     const key = row.pathUuid.toLowerCase()
     const known = knownByUuid.get(key)
     if (known?.sha256) {
-      const allowReparse =
+      const uuid = key
+      const allowParseFailedReparse =
         options.reparseParseFailed === true && known.status === 'parse_failed'
-      if (!allowReparse) continue
+      const allowIncompleteRefresh =
+        options.refreshUuids?.has(uuid) === true && known.status === 'transcribed'
+      if (!allowParseFailedReparse && !allowIncompleteRefresh) continue
       // Never reparse permanent skips.
       if (
         known.status === 'skipped_no_schedule' ||

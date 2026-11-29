@@ -55,6 +55,8 @@ export interface CiIngestResult {
   offeringPdfsPending: number
   offeringPdfsParseFailed: number
   offeringPdfsSkippedNoSchedule: number
+  offeringPdfsRefreshQueued: number
+  offeringPdfsRefreshDownloaded: number
   offeringPdfsTranscribedSeries: OfferingPdfSeriesRef[]
   offeringPdfsParseFailedSeries: OfferingPdfSeriesRef[]
   offeringPdfsSkippedSeries: OfferingPdfSeriesRef[]
@@ -191,6 +193,8 @@ export async function runCiIngest(options: CiIngestOptions): Promise<CiIngestRes
     offeringPdfsPending: report.offeringPdfsPending,
     offeringPdfsParseFailed: report.offeringPdfsParseFailed,
     offeringPdfsSkippedNoSchedule: report.offeringPdfsSkippedNoSchedule,
+    offeringPdfsRefreshQueued: report.offeringPdfsRefreshQueued,
+    offeringPdfsRefreshDownloaded: report.offeringPdfsRefreshDownloaded,
     offeringPdfsTranscribedSeries: report.offeringPdfsTranscribedSeries,
     offeringPdfsParseFailedSeries: report.offeringPdfsParseFailedSeries,
     offeringPdfsSkippedSeries: report.offeringPdfsSkippedSeries,
@@ -230,6 +234,11 @@ export async function runCiIngest(options: CiIngestOptions): Promise<CiIngestRes
   writeGithubOutput(
     'offering_pdfs_skipped_no_schedule',
     String(result.offeringPdfsSkippedNoSchedule)
+  )
+  writeGithubOutput('offering_pdfs_refresh_queued', String(result.offeringPdfsRefreshQueued))
+  writeGithubOutput(
+    'offering_pdfs_refresh_downloaded',
+    String(result.offeringPdfsRefreshDownloaded)
   )
   writeGithubOutput('offering_pdfs_tip', String(result.offeringTip.pdfsDownloaded))
   writeGithubOutput('offering_pdfs_bf', String(result.offeringBackfill.pdfsDownloaded))

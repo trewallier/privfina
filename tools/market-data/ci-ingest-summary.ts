@@ -113,6 +113,8 @@ export interface CiIngestSummaryInput {
   offeringPdfsPending: number
   offeringPdfsParseFailed: number
   offeringPdfsSkippedNoSchedule: number
+  offeringPdfsRefreshQueued?: number
+  offeringPdfsRefreshDownloaded?: number
   offeringsSoftFailed: boolean
   retailInterestSoftFailed: boolean
 }
@@ -310,6 +312,8 @@ export function formatCiIngestStepSummary(result: CiIngestSummaryInput): string 
     `| shallowest tip-success frontier (gate readiness, max) | ${result.offeringGateFrontier ?? '(none)'} |`,
     `| shallowest tip-success frontier holders | ${formatFrontierHolders(result.offeringGateFrontierHolders)} |`,
     `| soft-failed | ${result.offeringsSoftFailed} |`,
+    `| incomplete PDF refresh queued | ${result.offeringPdfsRefreshQueued ?? 0} |`,
+    `| incomplete PDF refresh downloaded | ${result.offeringPdfsRefreshDownloaded ?? 0} |`,
     '',
     `Totals: pdfs tip=${tip.pdfsDownloaded} bf=${bf.pdfsDownloaded} unk=${unkPdfs} | queue tip=${tip.pdfQueue} bf=${bf.pdfQueue} unk=${unkQueue} | pending tip=${tip.pdfsPending} bf=${bf.pdfsPending} unk=${unkPending}`,
     '',

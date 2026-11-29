@@ -306,6 +306,7 @@ export function offeringStubFromListing(
   row: NormalizedOfferingListingRow,
   options?: {
     paymentDates?: string[]
+    paymentRates?: Array<number | null>
     dayCount?: string | null
     maturity?: string | null
     issue?: string | null
@@ -330,6 +331,9 @@ export function offeringStubFromListing(
   }
   if (options?.paymentDates && options.paymentDates.length > 0) {
     file.paymentDates = [...options.paymentDates]
+  }
+  if (options?.paymentRates && options.paymentRates.length > 0) {
+    file.paymentRates = [...options.paymentRates]
   }
   if (options?.dayCount) {
     file.dayCount = options.dayCount

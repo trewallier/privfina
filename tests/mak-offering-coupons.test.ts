@@ -80,13 +80,21 @@ describe('collectKtvFixCouponSeeds', () => {
             securityType: 'KTV',
             interestType: 'FIX',
             coupon: 3
+          },
+          {
+            longName: 'A281122C18',
+            name: '2028/C',
+            securityType: 'KTV',
+            interestType: 'FIX',
+            coupon: 5.5
           }
         ]
       },
       series: [
         { id: 'A370923A26', name: '2037/A', issue: '2026-02-18', mat: '2037-09-23', iType: 'FIX', status: 'active' },
         { id: 'A270422B20', name: '2027/B', issue: '2020-01-15', mat: '2027-04-22', iType: 'FLOAT', status: 'active' },
-        { id: 'A271027A16', name: '2027/A', issue: '2016-01-13', mat: '2027-10-27', iType: 'FIX', status: 'active' }
+        { id: 'A271027A16', name: '2027/A', issue: '2016-01-13', mat: '2027-10-27', iType: 'FIX', status: 'active' },
+        { id: 'A281122C18', name: '2028/C', issue: '2018-11-22', mat: '2028-11-22', iType: 'FIX', status: 'active' }
       ],
       existingCoupons: {
         A271027A16: {
@@ -97,9 +105,51 @@ describe('collectKtvFixCouponSeeds', () => {
           rows: [['2016-01-13', null, 3]]
         }
       },
-      offeringCouponUpserts: {}
+      offeringCouponUpserts: {
+        A281122C18: {
+          schemaVersion: 2,
+          id: 'A281122C18',
+          family: 'ktv',
+          cols: ['from', 'to', 'rate'],
+          rows: [['2018-11-22', null, 5.1]]
+        }
+      }
     })
     expect(Object.keys(seeds)).toEqual(['A370923A26'])
     expect(seeds.A370923A26.rows[0]).toEqual(['2026-02-18', null, 6.25])
+  })
+
+  it('skips allampapir FLOAT interestType even when coupon_val is present', () => {
+    const seeds = collectKtvFixCouponSeeds({
+      catalog: { data: [] },
+      allampapirPricesByPaper: {
+        MAP: {
+          data: {
+            data: [
+              {
+                longName: 'A270422B20',
+                name: '2027/B',
+                securityType: 'KTV',
+                interestType: 'FLOAT',
+                coupon_val: 5.5
+              },
+              {
+                longName: 'A370923A26',
+                name: '2037/A',
+                securityType: 'KTV',
+                interestType: 'FIX',
+                coupon_val: 6.25
+              }
+            ]
+          }
+        }
+      },
+      series: [
+        { id: 'A270422B20', name: '2027/B', issue: '2020-01-15', mat: '2027-04-22', iType: 'FLOAT', status: 'active' },
+        { id: 'A370923A26', name: '2037/A', issue: '2026-02-18', mat: '2037-09-23', iType: 'FIX', status: 'active' }
+      ],
+      existingCoupons: {}
+    })
+    expect(Object.keys(seeds)).toEqual(['A370923A26'])
   })
 })

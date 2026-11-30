@@ -21,7 +21,7 @@ Locked example series **2037/A** (ISIN HU0000407564):
 
 ### FLOAT (ADR 0047 / §6q)
 
-Period annual rate resolves at calculation / SPA autofill time from YAML `indexReset` + published `refs/bubor.json` (3M) + `refs/settlement-calendar.json` (3rd HU-VIBER business day before the **period start** turn). Round 0.01%; floor 0.01%; day-count **ACT/360**. **Never** write derived rates into `families/ktv/coupons/` — form/`annualCouponRatePct` only. Missing fixing/calendar/metadata → null / soft hint.
+Period annual rate resolves at calculation / SPA autofill time from YAML `indexReset` + published `refs/bubor.json` (3M) + `refs/settlement-calendar.json` (3rd HU-VIBER business day before the **period start** turn). Round 0.01%; floor 0.01%; day-count **ACT/360**. **Never** write derived rates into `families/ktv/coupons/`. SPA may set in-session `annualCouponRatePct` and overlay resolved rates onto in-session Coupon periods Rate % for period turns on/before purchase (future null). Missing fixing/calendar/metadata → null / soft hint.
 
 Locked example **2027/B**: period start turn `2026-10-22` → observation `2026-10-19` → tip BUBOR 3M **5.5%**.
 
@@ -38,11 +38,12 @@ Commercial preview may project that current `ga` onto later quarterly turns (fut
 This iteration excludes:
 - Persisting resolved FLOAT (or inferred) rates under `families/ktv/coupons/`
 - Deriving `ga` from quote `ai` or WebKincstár payable %
-- FIX coupon ingest from ÁKK `coupon`
 - Renaming published market folder `ktv` → `mak`
 - ÖMÁK / other non-KTV ÁKK labels
 - Scraping allamkincstar.gov.hu (hub only; PDFs via ÁKK — ADR 0041 / 0044)
 - Tax or withholding treatment
+
+FIX coupon files: offering PDF `paymentRates` are authoritative when transcribed; otherwise ingest may seed a single open-ended band from ÁKK catalog / allampapir annual `coupon` (ADR 0044).
 - Inventing auction `saleWindow` from `auctionDate`
 - Labor-law holiday calendars (VIBER only)
 

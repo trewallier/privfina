@@ -96,6 +96,7 @@ export function collectKtvFixCouponSeeds(args: {
         const row = raw as Record<string, unknown>
         const st = asString(row.securityType)?.toUpperCase()
         if (st !== 'KTV') continue
+        if (isKtvFloatInterestType(row.interestType)) continue
         const label = asString(row.longName) ?? asString(row.name)
         if (!label) continue
         const id = toSeriesId(label)

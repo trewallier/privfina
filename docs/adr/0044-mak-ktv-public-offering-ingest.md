@@ -39,5 +39,5 @@ Related: 0034, 0035, 0038, 0039, 0041, 0042, ROADMAP §6j / §6k
 ## Out of scope
 
 - Product YAML, engine primitives, commercial investment registry / UI.
-- Coupon ingest from allampapir prices or kamatok; inventing FLOAT cash-flow rates into coupons.
+- RetailInterest / kamatok coupon join for KTV (still has no KTV place); inventing FLOAT cash-flow rates into coupons. ÁKK catalog / allampapir annual `coupon` seed for FIX (when tip lacks defined rates) is in scope per Consequences above — distinct from kamatok join.
 - Renaming published folder `ktv` → `mak`; ÖMÁK (`omak`) offerings; scraping allamkincstar.gov.hu for PDFs.

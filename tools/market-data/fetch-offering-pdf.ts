@@ -223,8 +223,9 @@ export async function downloadOfferingPdf(
 }
 
 /**
- * Select unknown listing rows (no archive sha256), cap at maxPerFamily, download.
- * Never downloads a UUID already present with sha256 in `knownByUuid`.
+ * Select listing rows for PDF download (capped per family). Skips UUIDs that
+ * already have sha256 in `knownByUuid`, except: `refreshUuids` incomplete
+ * transcribed refresh, and operator `reparseParseFailed` for sticky parse_failed.
  */
 export async function fetchOfferingPdfsForListings(
   unknownRows: NormalizedOfferingListingRow[],

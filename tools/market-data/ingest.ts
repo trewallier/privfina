@@ -1032,6 +1032,28 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
         const offeringUpdates: OfferingFile[] = []
         const couponUpserts: Partial<Record<FamilyCode, Record<string, CouponsFile>>> = {}
 
+        // Prospective FIX coupon seeds for this run — treat as defined rates when
+        // deciding leftover refresh so rate-only ktv FIX does not burn a PDF slot
+        // that same-run seed would cover (calendar-missing still refreshes).
+        const tipKtvForSeed = previous.families.ktv
+        const seriesForProspectiveSeed = [
+          ...tipKtvForSeed.series.series,
+          ...(combined.snapshot.byFamily.ktv?.series ?? [])
+        ]
+        const prospectiveSeedSeen = new Set<string>()
+        const prospectiveSeedSeries = seriesForProspectiveSeed.filter((s) => {
+          if (prospectiveSeedSeen.has(s.id)) return false
+          prospectiveSeedSeen.add(s.id)
+          return true
+        })
+        const prospectiveKtvSeeds = collectKtvFixCouponSeeds({
+          catalog,
+          allampapirPricesByPaper,
+          series: prospectiveSeedSeries,
+          existingCoupons: tipKtvForSeed.coupons,
+          offeringCouponUpserts: {}
+        })
+
         // Incomplete transcribed refresh: fill leftover slots under the same
         // ≤20/family/day cap (unknowns rank first).
         const refresh = collectOfferingPdfRefreshCandidates({
@@ -1040,7 +1062,13 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
             FAMILIES.map((family) => [family, previous.families[family].offerings ?? {}])
           ),
           couponsByFamily: Object.fromEntries(
-            FAMILIES.map((family) => [family, previous.families[family].coupons ?? {}])
+            FAMILIES.map((family) => {
+              const base = previous.families[family].coupons ?? {}
+              if (family === 'ktv' && Object.keys(prospectiveKtvSeeds).length > 0) {
+                return [family, { ...base, ...prospectiveKtvSeeds }]
+              }
+              return [family, base]
+            })
           ),
           seriesByFamily: Object.fromEntries(
             FAMILIES.map((family) => [family, previous.families[family].series.series])

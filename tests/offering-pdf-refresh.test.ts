@@ -56,6 +56,55 @@ describe('offering-pdf-refresh', () => {
     ).toBe(true)
   })
 
+  it('skips rate-only ktv FIX when prospective seed coupons already define rates', () => {
+    const docs: OfferingArchiveDocument[] = [
+      {
+        pathId: null,
+        pathUuid: 'dddddddd-dddd-dddd-dddd-dddddddddddd',
+        family: 'ktv',
+        seriesId: 'A370923A26',
+        isin: null,
+        published: '2026-06-01 14:00:00',
+        modifiedOn: '2026-06-01 11:00:00',
+        resourceType: 'ISSUE',
+        sha256: 'seed-skip',
+        bytes: 1,
+        status: 'transcribed',
+        sourceHost: 'documents.akk.hu'
+      }
+    ]
+    const { refreshUuids } = collectOfferingPdfRefreshCandidates({
+      documents: docs,
+      offeringsByFamily: {
+        ktv: {
+          A370923A26: {
+            schemaVersion: SCHEMA,
+            id: 'A370923A26',
+            paymentDates: ['2027-09-23'],
+            source: { id: 'x', host: 'h', document: 'd', disclaimer: 'd' }
+          }
+        }
+      },
+      // Same shape ingest uses: tip coupons + prospective seeds.
+      couponsByFamily: {
+        ktv: { A370923A26: coupons('A370923A26', 6.25) }
+      },
+      seriesByFamily: {
+        ktv: [
+          {
+            id: 'A370923A26',
+            name: '2037/A',
+            iType: 'FIX',
+            status: 'active',
+            issue: '2026-02-18',
+            mat: '2037-09-23'
+          }
+        ]
+      }
+    })
+    expect(refreshUuids.size).toBe(0)
+  })
+
   it('collects one newest transcribed ISSUE per incomplete series', () => {
     const docs: OfferingArchiveDocument[] = [
       {

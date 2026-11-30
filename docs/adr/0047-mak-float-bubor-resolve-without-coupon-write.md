@@ -23,8 +23,8 @@ Related: 0017 (single calculation surface), 0038 (effective-rate market schema),
   3. `nthBusinessDayBefore(turn, 3, HU-VIBER calendar)`,
   4. `refs/bubor.json` tenor `3M` fixing on that observation date.
 - Missing fixing, calendar year, or FLOAT metadata → **null rate / soft hint**; never invent; never back-solve from quote `ai` or WebKincstár payable %.
-- **Never** write BUBOR-derived (or inferred) rates into `families/ktv/coupons/<id>.json`. SPA may set in-session form `annualCouponRatePct` only.
-- FIX MÁK remains on published effective `ga` (2037/A ACT/365F path unchanged). FIX coupon ingest from ÁKK `coupon` stays a separate follow-on.
+- **Never** write BUBOR-derived (or inferred) rates into `families/ktv/coupons/<id>.json`. SPA may set in-session form `annualCouponRatePct` and may overlay resolved rates onto in-session `couponSchedule` Rate % for period-turn Froms on/before purchase (future turns stay null) — still never persist those rates into `families/ktv/coupons/`.
+- FIX MÁK remains on published effective `ga` (2037/A ACT/365F path unchanged). When tip lacks defined FIX coupon rates, ingest may seed a single open-ended `coupons/<id>.json` band from ÁKK catalog / allampapir annual `coupon` (existing GETs; offering PDF `paymentRates` remain authoritative when present — ADR 0044).
 
 ## Consequences
 
@@ -37,6 +37,5 @@ Related: 0017 (single calculation surface), 0038 (effective-rate market schema),
 
 - Persisting resolved FLOAT rates under `families/ktv/coupons/`.
 - Deriving `ga` from quote accrued interest or WebKincstár next-payment %.
-- FIX ktv coupon file ingest from ÁKK `coupon`.
 - Labor-law holiday calendars (VIBER only).
 - Browser CORS to official market hosts.

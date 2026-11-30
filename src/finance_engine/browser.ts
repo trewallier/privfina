@@ -113,10 +113,11 @@ export {
   generateKtvFloatCouponFlows,
   resolveKtvFloatAccrualStartIso,
   isKtvFloatSpecInputs,
+  scaleAkkInterestPayedHuf,
   KTV_FLOAT_DAY_COUNT,
   KTV_FLOAT_DEFAULT_PERIOD_MONTHS
 } from './instruments/ktv'
-export type { KtvRateOutputs, KtvSpecInputs } from './instruments/ktv'
+export type { KtvRateOutputs, KtvSpecInputs, KtvAkkCashflowInterestLeg } from './instruments/ktv'
 
 export {
   lookupBuborFixingPct,

@@ -57,18 +57,36 @@ function mapLegacyKtvPreviewToSpecOutputs(_legacyPreview, specInputs) {
 }
 
 /**
- * Preview approximation: project the *current* resolved period ga onto every
- * future period-end turn (strictly after purchase). Future BUBOR fixings are
- * unknown — multi-period FLOAT cash flows are not period-true (ADR 0047).
+ * Prefer published couponSchedule rates per period-end turn (ADR 0049 cashflow
+ * coupons). Gap-fill remaining future turns with the current resolved ga —
+ * future BUBOR fixings are unknown (ADR 0047 preview caveat).
  */
 function buildFloatPeriodRateMap(specInputs, annualCouponRatePct) {
   const turns = listKtvFloatPeriodTurnsIso(specInputs)
   const rateMap = {}
   const purchaseIso = String(specInputs.purchaseDate || '').trim()
+  const schedule = Array.isArray(specInputs.couponSchedule) ? specInputs.couponSchedule : []
   for (const turn of turns) {
     // Skip purchase-day turn (period start / prior-period payment) — only future ends.
     if (purchaseIso && turn <= purchaseIso) continue
-    rateMap[turn] = annualCouponRatePct
+    let fromSchedule = null
+    for (const row of schedule) {
+      const from = String(row?.from || row?.startDate || '').trim()
+      const to = row?.to == null || row?.to === '' ? null : String(row.to).trim()
+      const rate = row?.rate ?? row?.annualCouponRatePct
+      if (!from || rate == null || !Number.isFinite(Number(rate))) continue
+      // Band covers payment when from < payment <= to (or open-ended to).
+      if (from < turn && (to == null || turn <= to)) {
+        fromSchedule = Number(rate)
+        break
+      }
+      // Inclusive from===payment degenerate bands from cashflow derivation.
+      if (from === turn && (to == null || to === turn)) {
+        fromSchedule = Number(rate)
+        break
+      }
+    }
+    rateMap[turn] = fromSchedule != null ? fromSchedule : annualCouponRatePct
   }
   return rateMap
 }

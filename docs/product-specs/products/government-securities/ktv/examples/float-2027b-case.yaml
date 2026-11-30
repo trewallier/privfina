@@ -25,5 +25,6 @@ notes:
   - Series 2027/B (A270422B20 / HU0000404157); ÁKK interestType FLOAT, referenceCurve BUBOR 3M, interestPeriod 3M.
   - Current period starts on the 2026-10-22 turn; next payment 2027-01-22 (maturity-anniversary quarterly Jan/Apr/Jul/Oct 22).
   - Observation 2026-10-19 = nthBusinessDayBefore(2026-10-22, 3, HU-VIBER); tip bubor 3M that day is 5.5%.
-  - Expected ga is from official ISSUE rules + published refs — not invented and not written to ktv/coupons.
+  - Expected ga matches ÁKK getCashflow interest for 2027-01-22 (ADR 0049). When published coupons/cashflow exist they win; BUBOR T−3 remains the rule authority for gaps / unfixed future turns — never write BUBOR-derived rates into ktv/coupons.
+  - getCashflow interestPayed for 2027-01-22 is 141 Ft per 10 000 face; engine scales by principal/face when cashflow legs are supplied.
   - Purchase on period-turn day → no accrued interest for this example; purchaseAmount equals principal.

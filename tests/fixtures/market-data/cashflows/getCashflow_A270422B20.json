@@ -1,0 +1,68 @@
+{
+  "meta": {
+    "function": "getCashflow",
+    "status": "OK",
+    "message": null
+  },
+  "fields": [
+    {
+      "name": "date"
+    },
+    {
+      "name": "principal"
+    },
+    {
+      "name": "isInterest"
+    },
+    {
+      "name": "interest"
+    },
+    {
+      "name": "interestPayed"
+    },
+    {
+      "name": "isPrincipal"
+    },
+    {
+      "name": "longName"
+    }
+  ],
+  "data": [
+    {
+      "date": "2020-01-15",
+      "principal": -10000.0,
+      "isInterest": false,
+      "interest": null,
+      "interestPayed": null,
+      "isPrincipal": true,
+      "longName": "A270422B20"
+    },
+    {
+      "date": "2026-10-22",
+      "principal": null,
+      "isInterest": true,
+      "interest": 5.65,
+      "interestPayed": 144.0,
+      "isPrincipal": false,
+      "longName": "A270422B20"
+    },
+    {
+      "date": "2027-01-22",
+      "principal": null,
+      "isInterest": true,
+      "interest": 5.5,
+      "interestPayed": 141.0,
+      "isPrincipal": false,
+      "longName": "A270422B20"
+    },
+    {
+      "date": "2027-04-22",
+      "principal": 10000.0,
+      "isInterest": true,
+      "interest": null,
+      "interestPayed": null,
+      "isPrincipal": true,
+      "longName": "A270422B20"
+    }
+  ]
+}

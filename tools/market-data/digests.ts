@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type {
   BuborFile,
+  CashflowArchiveFile,
   InflationFile,
   OfferingArchiveFile,
   PriceCalendarFile,
@@ -123,4 +124,19 @@ export function offeringArchiveContentForDigest(
 
 export function digestOfferingArchive(file: OfferingArchiveFile): string {
   return digestCanonical(offeringArchiveContentForDigest(file))
+}
+
+/**
+ * Cashflow-archive digest excludes `generatedAt` so a stamp-only re-run does not
+ * force a market-data commit (ADR 0049).
+ */
+export function cashflowArchiveContentForDigest(
+  file: CashflowArchiveFile
+): Omit<CashflowArchiveFile, 'generatedAt'> {
+  const { generatedAt: _generatedAt, ...rest } = file
+  return rest
+}
+
+export function digestCashflowArchive(file: CashflowArchiveFile): string {
+  return digestCanonical(cashflowArchiveContentForDigest(file))
 }

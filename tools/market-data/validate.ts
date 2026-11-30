@@ -1,6 +1,7 @@
 import {
   digestBubor,
   digestCanonical,
+  digestCashflowArchive,
   digestInflation,
   digestOfferingArchive,
   digestPriceCalendar,
@@ -13,6 +14,8 @@ import { assertValidListingDiscoveryMap } from './offering-listing-discovery.ts'
 import {
   BUBOR_REF_PATH,
   BUBOR_TENORS,
+  CASHFLOW_ARCHIVE_REF_PATH,
+  CASHFLOW_COLS,
   COUPON_COLS,
   INFLATION_REF_PATH,
   OFFERING_ARCHIVE_REF_PATH,
@@ -122,6 +125,42 @@ export function validateMarketTree(tree: MarketTreeState): void {
         }
       }
     }
+    for (const [id, cf] of Object.entries(fam.cashflows ?? {})) {
+      try {
+        assertSeriesId(id)
+      } catch (err) {
+        throw new ValidateError(
+          `Non-canonical cashflow key in ${family}: ${err instanceof Error ? err.message : String(err)}`
+        )
+      }
+      if (cf.id !== id) throw new ValidateError(`Cashflow id mismatch ${family}/${id}`)
+      if (cf.family !== family) throw new ValidateError(`Cashflow family mismatch ${family}/${id}`)
+      if (!seriesIds.has(id)) {
+        throw new ValidateError(`Cashflow schedule for ${family}/${id} missing from series.json`)
+      }
+      if (cf.cols.join(',') !== CASHFLOW_COLS.join(',')) {
+        throw new ValidateError(`Cashflow cols mismatch ${family}/${id}`)
+      }
+      if (cf.schemaVersion !== SCHEMA_VERSION) {
+        throw new ValidateError(`Bad cashflow schemaVersion for ${family}/${id}`)
+      }
+      if (!cf.source || cf.source.id !== 'akk-getCashflow' || cf.source.query !== 'getCashflow') {
+        throw new ValidateError(`Cashflow source attribution required for ${family}/${id}`)
+      }
+      for (const row of cf.rows) {
+        if (!row[0] || !/^\d{4}-\d{2}-\d{2}$/.test(row[0])) {
+          throw new ValidateError(`Bad cashflow date in ${family}/${id}`)
+        }
+        for (const idx of [1, 2, 3] as const) {
+          if (row[idx] != null && (typeof row[idx] !== 'number' || !Number.isFinite(row[idx]))) {
+            throw new ValidateError(`Bad cashflow numeric cell in ${family}/${id}`)
+          }
+        }
+        if (typeof row[4] !== 'boolean' || typeof row[5] !== 'boolean') {
+          throw new ValidateError(`Bad cashflow flags in ${family}/${id}`)
+        }
+      }
+    }
     for (const [id, o] of Object.entries(fam.offerings ?? {})) {
       try {
         assertSeriesId(id)
@@ -213,6 +252,14 @@ export function validateMarketTree(tree: MarketTreeState): void {
     tree.manifest.digests[OFFERING_ARCHIVE_REF_PATH]
   ) {
     throw new ValidateError('manifest references offeringArchive but file is missing')
+  }
+  if (tree.cashflowArchive) {
+    validateCashflowArchive(tree)
+  } else if (
+    tree.manifest.refs?.cashflowArchive ||
+    tree.manifest.digests[CASHFLOW_ARCHIVE_REF_PATH]
+  ) {
+    throw new ValidateError('manifest references cashflowArchive but file is missing')
   }
   verifyManifestDigests(tree)
 }
@@ -527,6 +574,59 @@ function validatePriceCalendar(tree: MarketTreeState): void {
   }
 }
 
+function validateCashflowArchive(tree: MarketTreeState): void {
+  const file = tree.cashflowArchive
+  if (!file) return
+  if (file.schemaVersion !== SCHEMA_VERSION) {
+    throw new ValidateError(`cashflowArchive schemaVersion must be ${SCHEMA_VERSION}`)
+  }
+  if (!file.source || file.source.id !== 'akk-getCashflow' || file.source.query !== 'getCashflow') {
+    throw new ValidateError('cashflowArchive.source.id must be akk-getCashflow')
+  }
+  if (!file.source.disclaimer || !file.source.disclaimer.trim()) {
+    throw new ValidateError('cashflowArchive.source.disclaimer is required')
+  }
+  if (!Array.isArray(file.documents)) {
+    throw new ValidateError('cashflowArchive.documents must be an array')
+  }
+  const seen = new Set<string>()
+  for (const doc of file.documents) {
+    if (!doc?.seriesId || typeof doc.seriesId !== 'string') {
+      throw new ValidateError('cashflowArchive document missing seriesId')
+    }
+    try {
+      assertSeriesId(doc.seriesId)
+    } catch (err) {
+      throw new ValidateError(
+        `Non-canonical cashflowArchive seriesId: ${err instanceof Error ? err.message : String(err)}`
+      )
+    }
+    if (seen.has(doc.seriesId)) {
+      throw new ValidateError(`Duplicate cashflowArchive seriesId ${doc.seriesId}`)
+    }
+    seen.add(doc.seriesId)
+    if (
+      doc.status !== 'pending' &&
+      doc.status !== 'fetched' &&
+      doc.status !== 'fetch_failed'
+    ) {
+      throw new ValidateError(`Bad cashflowArchive status for ${doc.seriesId}`)
+    }
+    if (
+      doc.fetchedAt != null &&
+      (typeof doc.fetchedAt !== 'string' || doc.fetchedAt.trim().length === 0)
+    ) {
+      throw new ValidateError(`Bad cashflowArchive fetchedAt for ${doc.seriesId}`)
+    }
+  }
+  const refPath = tree.manifest?.refs?.cashflowArchive
+  if (refPath && refPath !== CASHFLOW_ARCHIVE_REF_PATH) {
+    throw new ValidateError(
+      `manifest.refs.cashflowArchive must be ${CASHFLOW_ARCHIVE_REF_PATH}, got ${refPath}`
+    )
+  }
+}
+
 function validateOfferingArchive(tree: MarketTreeState): void {
   const file = tree.offeringArchive
   if (!file) return
@@ -602,6 +702,9 @@ export function computeTreeDigests(tree: MarketTreeState): Record<string, string
     for (const [id, c] of Object.entries(fam.coupons ?? {})) {
       digests[`families/${family}/coupons/${id}.json`] = digestCanonical(c)
     }
+    for (const [id, cf] of Object.entries(fam.cashflows ?? {})) {
+      digests[`families/${family}/cashflows/${id}.json`] = digestCanonical(cf)
+    }
     for (const [id, o] of Object.entries(fam.offerings ?? {})) {
       digests[`families/${family}/offerings/${id}.json`] = digestCanonical(o)
     }
@@ -620,6 +723,9 @@ export function computeTreeDigests(tree: MarketTreeState): Record<string, string
   }
   if (tree.offeringArchive) {
     digests[OFFERING_ARCHIVE_REF_PATH] = digestOfferingArchive(tree.offeringArchive)
+  }
+  if (tree.cashflowArchive) {
+    digests[CASHFLOW_ARCHIVE_REF_PATH] = digestCashflowArchive(tree.cashflowArchive)
   }
   return digests
 }

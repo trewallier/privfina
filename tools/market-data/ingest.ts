@@ -12,6 +12,15 @@ import {
   listUnmatchedWebkincstarInstruments
 } from './combine-webkincstar.ts'
 import { fetchAkkSnapshots } from './fetch-akk.ts'
+import { fetchAkkCashflow } from './fetch-akk-cashflow.ts'
+import {
+  cashflowArchiveBacklogCount,
+  markCashflowFetchFailed,
+  markCashflowFetched,
+  selectCashflowFetches,
+  syncCashflowArchiveFromTipSeries
+} from './cashflow-queue.ts'
+import { cashflowFileFromEnvelope } from './normalize-cashflow.ts'
 import { promoteWkOriginSeries } from './promote-wk-origin.ts'
 import { fetchAkkOfferingListings } from './fetch-akk-offerings.ts'
 import { CsrfSession, fetchAllampapirSnapshots } from './fetch-allampapir.ts'
@@ -92,12 +101,15 @@ import {
   type BuborFile,
   type InflationFile,
   type NormalizedSnapshot,
+  type CashflowArchiveFile,
+  type CashflowFile,
   type CouponsFile,
   type OfferingArchiveFile,
   type OfferingFile,
   type OfferingListingDiscoveryState,
   type PriceCalendarFile,
   type RetailInterestFile,
+  MAX_CASHFLOW_FETCHES_PER_RUN,
   type SaleWindow,
   type SeriesRecord,
   type SettlementCalendarFile
@@ -212,6 +224,13 @@ export interface IngestOptions {
   /** Skip offering listing/merge (keep previous offerings/archive). */
   skipOfferings?: boolean
   /**
+   * Offline getCashflow envelopes keyed by series id (tests).
+   * When set with fixture ÁKK, skips live cashflow GETs for those ids.
+   */
+  cashflowEnvelopesBySeriesId?: Record<string, AkkEnvelope>
+  /** Skip getCashflow queue/fetch (keep previous cashflows/archive). */
+  skipCashflows?: boolean
+  /**
    * Offline pre-extracted `pdftotext -layout` texts keyed by offering path UUID (tests).
    * When set, skips live Poppler extract for that UUID after download (WebKincstár-style).
    */
@@ -316,6 +335,14 @@ export interface IngestReport extends MergeResult {
   offeringPdfsTranscribedSeries: OfferingPdfSeriesRef[]
   /** Series whose PDF parse failed this run. */
   offeringPdfsParseFailedSeries: OfferingPdfSeriesRef[]
+  /** Cashflow queue: newly enqueued tip series this run. */
+  cashflowsEnqueued: number
+  /** Cashflow GETs completed successfully this run. */
+  cashflowsFetched: number
+  /** Cashflow GETs that soft-failed this run. */
+  cashflowsFailed: number
+  /** Remaining pending + fetch_failed after this run. */
+  cashflowsBacklog: number
   /** Series skipped as no-schedule this run (includes resource type). */
   offeringPdfsSkippedSeries: OfferingPdfSeriesRef[]
   /** Tip listing / queue / PDF progress (Actions summary). */
@@ -1287,6 +1314,96 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
     }
   }
 
+  // ADR 0049: ÁKK getCashflow queue (≤20/run) for tip catalog series.
+  const CASHFLOW_FAMILIES: FamilyCode[] = ['dkj', 'pmap', 'bmap', 'ktv']
+  let cashflowArchiveUpdate: CashflowArchiveFile | null | undefined
+  let cashflowUpsertsByFamily:
+    | Partial<Record<FamilyCode, Record<string, CashflowFile>>>
+    | undefined
+  let cashflowsEnqueued = 0
+  let cashflowsFetched = 0
+  let cashflowsFailed = 0
+  let cashflowsBacklog = cashflowArchiveBacklogCount(previous.cashflowArchive)
+
+  if (!options.skipCashflows) {
+    const tipRefs: Array<{ seriesId: string; family: FamilyCode }> = []
+    const seen = new Set<string>()
+    for (const family of CASHFLOW_FAMILIES) {
+      for (const s of previous.families[family].series.series) {
+        if (seen.has(s.id)) continue
+        seen.add(s.id)
+        tipRefs.push({ seriesId: s.id, family })
+      }
+      for (const s of mergeSnapshotInput.byFamily[family]?.series ?? []) {
+        if (seen.has(s.id)) continue
+        seen.add(s.id)
+        tipRefs.push({ seriesId: s.id, family })
+      }
+    }
+    const synced = syncCashflowArchiveFromTipSeries({
+      archive: previous.cashflowArchive,
+      tipSeries: tipRefs,
+      generatedAt
+    })
+    cashflowsEnqueued = synced.enqueued
+    let archive = synced.archive
+    const selected = selectCashflowFetches(archive.documents, MAX_CASHFLOW_FETCHES_PER_RUN)
+    const upserts: Partial<Record<FamilyCode, Record<string, CashflowFile>>> = {}
+
+    for (const doc of selected) {
+      try {
+        let envelope = options.cashflowEnvelopesBySeriesId?.[doc.seriesId]
+        if (!envelope) {
+          if (offlineAkk) {
+            // Offline fixture runs: only drain series with explicit envelopes;
+            // leave others pending for a later live run.
+            continue
+          }
+          const fetched = await fetchAkkCashflow({
+            longName: doc.seriesId,
+            rawDir: path.join(options.rawDir, 'cashflows'),
+            fetchImpl: options.fetchImpl
+          })
+          envelope = fetched.envelope
+        }
+        const file = cashflowFileFromEnvelope({
+          seriesId: doc.seriesId,
+          family: doc.family,
+          envelope
+        })
+        if (!upserts[doc.family]) upserts[doc.family] = {}
+        upserts[doc.family]![doc.seriesId] = file
+        archive = markCashflowFetched({
+          archive,
+          seriesId: doc.seriesId,
+          family: doc.family,
+          cashflow: file,
+          fetchedAt: generatedAt
+        })
+        cashflowsFetched += 1
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err)
+        console.warn(
+          `[market-data] getCashflow soft-fail for ${doc.seriesId}: ${message}`
+        )
+        archive = markCashflowFetchFailed({
+          archive,
+          seriesId: doc.seriesId,
+          family: doc.family,
+          error: message
+        })
+        cashflowsFailed += 1
+      }
+    }
+
+    archive = { ...archive, generatedAt }
+    cashflowArchiveUpdate = archive
+    cashflowsBacklog = cashflowArchiveBacklogCount(archive)
+    if (Object.keys(upserts).length > 0) {
+      cashflowUpsertsByFamily = upserts
+    }
+  }
+
   // Dual-source or WebKincstár overlay may rewrite same settleDate vs prior tip.
   const mergeOptions: Parameters<typeof mergeSnapshot>[2] = {
     generatedAt,
@@ -1321,6 +1438,12 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
   }
   if (couponUpsertsByFamily !== undefined) {
     mergeOptions.couponUpsertsByFamily = couponUpsertsByFamily
+  }
+  if (cashflowUpsertsByFamily !== undefined) {
+    mergeOptions.cashflowUpsertsByFamily = cashflowUpsertsByFamily
+  }
+  if (cashflowArchiveUpdate !== undefined) {
+    mergeOptions.cashflowArchive = cashflowArchiveUpdate
   }
   const merged = mergeSnapshot(previous, mergeSnapshotInput, mergeOptions)
   validateMarketTree(merged.tree)
@@ -1379,7 +1502,11 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
     offeringPdfsSkippedSeries,
     offeringTip,
     offeringBackfill,
-    offeringUnattributed
+    offeringUnattributed,
+    cashflowsEnqueued,
+    cashflowsFetched,
+    cashflowsFailed,
+    cashflowsBacklog
   }
 }
 

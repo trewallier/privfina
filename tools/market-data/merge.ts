@@ -2,6 +2,7 @@ import { assertSeriesId } from './ids.ts'
 import {
   digestBubor,
   digestCanonical,
+  digestCashflowArchive,
   digestInflation,
   digestOfferingArchive,
   digestPriceCalendar,
@@ -20,6 +21,8 @@ import { mergeSettlementCalendarFile } from './merge-settlement-calendar.ts'
 import { joinRetailInterestToCoupons } from './normalize-retail-interest.ts'
 import {
   BUBOR_REF_PATH,
+  CASHFLOW_ARCHIVE_REF_PATH,
+  CASHFLOW_COLS,
   COUPON_COLS,
   FAMILIES,
   INFLATION_REF_PATH,
@@ -32,6 +35,9 @@ import {
   SERIES_IDENTITY_SOURCE_WEBKINCSTAR,
   SETTLEMENT_CALENDAR_REF_PATH,
   type BuborFile,
+  type CashflowArchiveFile,
+  type CashflowFile,
+  type CashflowRow,
   type CouponsFile,
   type CouponRow,
   type FamilyCode,
@@ -66,6 +72,8 @@ export interface FamilyTreeState {
   quotes: Record<string, QuotesFile>
   /** Per-series coupon schedules (`families/{fam}/coupons/<id>.json`). */
   coupons: Record<string, CouponsFile>
+  /** Per-series ÁKK getCashflow schedules (`families/{fam}/cashflows/<id>.json`). */
+  cashflows: Record<string, CashflowFile>
   /** Per-series public-offering transcriptions (`families/{fam}/offerings/<id>.json`). */
   offerings: Record<string, OfferingFile>
 }
@@ -88,6 +96,8 @@ export interface MarketTreeState {
   priceCalendar: PriceCalendarFile | null
   /** ÁKK public-offering document ledger (ADR 0041). */
   offeringArchive: OfferingArchiveFile | null
+  /** ÁKK getCashflow fetch queue / ledger (ADR 0049). */
+  cashflowArchive: CashflowArchiveFile | null
 }
 
 export interface MergeResult {
@@ -134,6 +144,7 @@ export function emptyMarketTree(): MarketTreeState {
       latest: emptyLatest(),
       quotes: {},
       coupons: {},
+      cashflows: {},
       offerings: {}
     }
   }
@@ -145,7 +156,8 @@ export function emptyMarketTree(): MarketTreeState {
     bubor: null,
     settlementCalendar: null,
     priceCalendar: null,
-    offeringArchive: null
+    offeringArchive: null,
+    cashflowArchive: null
   }
 }
 
@@ -298,6 +310,7 @@ export function publishedFamilies(tree: MarketTreeState): FamilyCode[] {
       fam.series.series.length > 0 ||
       Object.keys(fam.quotes).length > 0 ||
       Object.keys(fam.coupons).length > 0 ||
+      Object.keys(fam.cashflows ?? {}).length > 0 ||
       Object.keys(fam.offerings).length > 0 ||
       Object.keys(fam.latest.quotes).length > 0
     if (required || hasContent) out.push(family)
@@ -323,6 +336,9 @@ function buildManifest(tree: MarketTreeState, asOf: string | null, generatedAt: 
     for (const [id, c] of Object.entries(fam.coupons)) {
       digests[`families/${family}/coupons/${id}.json`] = digestCanonical(c)
     }
+    for (const [id, cf] of Object.entries(fam.cashflows ?? {})) {
+      digests[`families/${family}/cashflows/${id}.json`] = digestCanonical(cf)
+    }
     for (const [id, o] of Object.entries(fam.offerings)) {
       digests[`families/${family}/offerings/${id}.json`] = digestCanonical(o)
     }
@@ -347,6 +363,10 @@ function buildManifest(tree: MarketTreeState, asOf: string | null, generatedAt: 
   if (tree.offeringArchive) {
     refs.offeringArchive = OFFERING_ARCHIVE_REF_PATH
     digests[OFFERING_ARCHIVE_REF_PATH] = digestOfferingArchive(tree.offeringArchive)
+  }
+  if (tree.cashflowArchive) {
+    refs.cashflowArchive = CASHFLOW_ARCHIVE_REF_PATH
+    digests[CASHFLOW_ARCHIVE_REF_PATH] = digestCashflowArchive(tree.cashflowArchive)
   }
   const manifest: ManifestFile = {
     schemaVersion: SCHEMA_VERSION,
@@ -378,6 +398,17 @@ function cloneCouponsFile(c: CouponsFile): CouponsFile {
     family: c.family,
     cols: COUPON_COLS,
     rows: c.rows.map((r) => [...r] as CouponRow)
+  }
+}
+
+function cloneCashflowFile(c: CashflowFile): CashflowFile {
+  return {
+    schemaVersion: c.schemaVersion,
+    id: c.id,
+    family: c.family,
+    source: { ...c.source },
+    cols: [...CASHFLOW_COLS],
+    rows: c.rows.map((r) => [...r] as CashflowRow)
   }
 }
 
@@ -477,6 +508,15 @@ export function mergeSnapshot(
      * transcription). Does not clear other ids. When omitted, keep coupons as-is.
      */
     couponUpsertsByFamily?: Partial<Record<FamilyCode, Record<string, CouponsFile>>>
+    /**
+     * Upsert per-series cashflow files (ADR 0049). Does not clear other ids.
+     */
+    cashflowUpsertsByFamily?: Partial<Record<FamilyCode, Record<string, CashflowFile>>>
+    /**
+     * When provided, replace cashflow-archive refs (ADR 0049).
+     * When omitted, keep previous archive.
+     */
+    cashflowArchive?: CashflowArchiveFile | null
   }
 ): MergeResult {
   const tree: MarketTreeState = {
@@ -503,6 +543,9 @@ export function mergeSnapshot(
       : null,
     offeringArchive: previous.offeringArchive
       ? structuredClone(previous.offeringArchive)
+      : null,
+    cashflowArchive: previous.cashflowArchive
+      ? structuredClone(previous.cashflowArchive)
       : null
   }
   for (const family of FAMILIES) {
@@ -675,6 +718,26 @@ export function mergeSnapshot(
       : null
   }
 
+  if (options && 'cashflowArchive' in options) {
+    tree.cashflowArchive = options.cashflowArchive
+      ? structuredClone(options.cashflowArchive)
+      : null
+  }
+
+  if (options?.cashflowUpsertsByFamily) {
+    for (const family of FAMILIES) {
+      const upserts = options.cashflowUpsertsByFamily[family]
+      if (!upserts) continue
+      const fam = tree.families[family]
+      if (!fam.cashflows) fam.cashflows = {}
+      const seriesIds = new Set(fam.series.series.map((s) => s.id))
+      for (const [id, file] of Object.entries(upserts)) {
+        if (!seriesIds.has(id)) continue
+        fam.cashflows[id] = cloneCashflowFile(file)
+      }
+    }
+  }
+
   if (options?.seriesSaleWindows && options.seriesSaleWindows.length > 0) {
     const byFamily = new Map<FamilyCode, Array<{ seriesId: string; saleWindow: SaleWindow }>>()
     for (const patch of options.seriesSaleWindows) {
@@ -782,6 +845,9 @@ function cloneFamily(fam: FamilyTreeState): FamilyTreeState {
     ),
     coupons: Object.fromEntries(
       Object.entries(fam.coupons).map(([id, c]) => [id, cloneCouponsFile(c)])
+    ),
+    cashflows: Object.fromEntries(
+      Object.entries(fam.cashflows ?? {}).map(([id, c]) => [id, cloneCashflowFile(c)])
     ),
     offerings: Object.fromEntries(
       Object.entries(fam.offerings ?? {}).map(([id, o]) => [id, structuredClone(o)])

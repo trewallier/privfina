@@ -611,7 +611,7 @@ describe('market-data-autofill', () => {
     expect(ktv.fields.couponSchedule?.find((r) => r.from === '2029-09-23')?.rate).toBeNull()
   })
 
-  it('ktv FLOAT keeps null schedule rates while merging paymentDates', () => {
+  it('ktv FLOAT keeps null schedule rates when BUBOR refs are absent', () => {
     const ktv = buildMarketAutofillPatch({
       family: 'ktv',
       series: { issue: '2026-01-14', mat: '2036-11-26', iType: 'FLOAT' },
@@ -666,6 +666,15 @@ describe('market-data-autofill', () => {
       },
       quote: { d: '2026-11-02', ask: 100.1, bid: 99.8, ay: null, by: null, ai: 0.4 },
       coupons: null,
+      offering: {
+        paymentDates: [
+          '2026-04-22',
+          '2026-07-22',
+          '2026-10-22',
+          '2027-01-22',
+          '2027-04-22'
+        ]
+      },
       bubor,
       settlementCalendar,
       current: { purchaseDate: '2026-11-02' }
@@ -674,6 +683,11 @@ describe('market-data-autofill', () => {
     expect(float2027.fields.dayCountConvention).toBe('ACT/360')
     expect(float2027.fields.periodMonths).toBe(3)
     expect(float2027.softHints).toEqual([])
+    // Period-turn Froms on/before purchase get resolved Rate %; future stay null.
+    const schedule = float2027.fields.couponSchedule
+    expect(schedule?.find((r) => r.from === '2026-10-22')?.rate).toBe(5.5)
+    expect(schedule?.find((r) => r.from === '2027-01-22')?.rate).toBeNull()
+    expect(schedule?.find((r) => r.from === '2027-04-22')?.rate).toBeNull()
 
     const missingBubor = buildMarketAutofillPatch({
       family: 'ktv',

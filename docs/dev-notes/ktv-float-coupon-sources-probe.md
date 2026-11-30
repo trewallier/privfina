@@ -1,10 +1,10 @@
 # MÁK / ktv coupon & FLOAT (BUBOR) rate sources
 
-Status: **research note** (no ingest / SPA change in this stack)
+Status: **research note** (historical; follow-on ADR 0049 / ROADMAP §6r ingests ÁKK `getCashflow`)
 
-Date: 2026-11-22 (Europe/Budapest)
+Date: 2026-11-22 (Europe/Budapest); amended 2026-11-30
 
-Related: ADR 0038, ADR 0044, ROADMAP §6j, `tools/market-data/`, product `government-securities/ktv`, SPA `pickCouponRatePct`
+Related: ADR 0038, ADR 0044, ADR 0047, ADR 0049, ROADMAP §6j / §6q / §6r, `tools/market-data/`, product `government-securities/ktv`, SPA `pickCouponRatePct`
 
 Machine snapshot: [`ktv-float-coupon-sources-probe.json`](ktv-float-coupon-sources-probe.json)  
 Re-run: [`scripts/probe-ktv-float-coupon-sources.py`](scripts/probe-ktv-float-coupon-sources.py)
@@ -18,7 +18,7 @@ Witnesses: **2027/B** (`A270422B20`, closed FLOAT) and **2036/B** (`A361126B26`,
 | Question | Answer |
 | --- | --- |
 | Can SPA autofill `annualCouponRatePct` for **2027/B** from today’s published tree? | **No** — `families/ktv/coupons/` does not exist on tip; `pickCouponRatePct` soft-nulls. |
-| Does any **current** official feed publish a numeric **annual** FLOAT coupon into a field we already ingest? | **No** for closed FLOAT. ÁKK / allampapir `coupon` is **null**; retailInterest has **no KTV place**; quote yields are **null** / WebKincstár **Vált.** |
+| Does any **current** official feed publish a numeric **annual** FLOAT coupon into a field we already ingest? | **Was no** in the feeds this probe checked (catalog / networkRates / offerings / retailInterest). **Amendment (2026-11-30):** ÁKK security-page `getCashflow&longName=` returns period annual `interest` + `interestPayed` for every fixed coupon (2027/B: 28 periods). That API was **missed** here; ADR 0049 / §6r ingests it. ÁKK / allampapir listing `coupon` remains **null** for FLOAT; retailInterest still has **no KTV place**. |
 | Where does the floating **index** live? | **MNB** `bubor2.xls` (`3hónap` / `3months`). Not in market-data quote columns. |
 | Are rates hiding in an “unexpected” column? | **Partially.** Accrued (`ai`) and WebKincstár’s trailing **következő kifizetés %** imply the period annual rate under ACT/360 + known reset — but they are **not** coupon fields, and ADR 0044 says **do not invent** FLOAT rates. |
 | FIX MÁK annual rate on ÁKK? | **Yes** — catalog / networkRates / offerings `coupon` (e.g. 2037/A = `6.25`). Still **not** written to `coupons/<id>.json` for `ktv` today. |

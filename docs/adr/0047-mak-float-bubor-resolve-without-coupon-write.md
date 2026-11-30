@@ -1,10 +1,10 @@
 # 0047 — FLOAT MÁK resolves BUBOR at runtime (no ktv coupon writes)
 
-Status: accepted
+Status: accepted (partially superseded by ADR 0049 for official ÁKK `getCashflow` coupon writes)
 
 Date: 2026-11-23
 
-Supersedes: none (extends ADR 0044 / 0045 / 0046; product consumer for published BUBOR + HU-VIBER)
+Supersedes: none (extends ADR 0044 / 0045 / 0046; product consumer for published BUBOR + HU-VIBER). **Partial supersession:** ADR 0049 allows writing official ÁKK `getCashflow` rates into `families/*/coupons/`; BUBOR-derived rates still must never be written (this ADR’s core remain).
 
 Related: 0017 (single calculation surface), 0038 (effective-rate market schema), 0040 (composer host), 0044 (MÁK offering ingest — do not invent FLOAT rates), 0045 (BUBOR refs), 0046 (settlement calendar), ROADMAP §6q
 

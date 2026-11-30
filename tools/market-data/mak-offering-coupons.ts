@@ -38,6 +38,41 @@ export function hasDefinedPaymentRates(rates: Array<number | null> | null | unde
 }
 
 /**
+ * True when a coupons file has at least one finite rate (seed / offering gate).
+ */
+export function hasDefinedCouponRates(file: CouponsFile | null | undefined): boolean {
+  if (!file || !Array.isArray(file.rows) || file.rows.length === 0) return false
+  return file.rows.some(
+    (row) => row?.[2] != null && Number.isFinite(Number(row[2]))
+  )
+}
+
+/**
+ * Single open-ended FIX band from ÁKK/allampapir annual coupon (flat ga).
+ * Prefer offering paymentRates upsert when a PDF refresh lands (ADR 0044).
+ * Never call for FLOAT (ADR 0047).
+ */
+export function couponsFileFromMakFixCatalogCoupon(args: {
+  family: FamilyCode
+  seriesId: string
+  issueDate?: string | null
+  annualCouponPct: number
+}): CouponsFile | null {
+  if (args.family !== 'ktv') return null
+  const rate = Number(args.annualCouponPct)
+  if (!Number.isFinite(rate) || rate <= 0) return null
+  const from =
+    isIsoDate(args.issueDate) ? args.issueDate : '1970-01-01'
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    id: args.seriesId,
+    family: args.family,
+    cols: COUPON_COLS,
+    rows: [[from, null, rate]]
+  }
+}
+
+/**
  * Build ADR 0038 coupons rows from a MÁK FIX payment table.
  * - Issue (when before first payment) starts the first band with the first payable rate.
  * - Each payment date is a band start carrying the rate printed for that payment.

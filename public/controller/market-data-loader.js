@@ -1,6 +1,6 @@
 /**
  * Runtime loader for published government-security market JSON
- * (ADR 0034 / 0035 / 0036 / 0038 / 0039 / 0045 / 0046 / 0047 / ROADMAP §6b–§6l / §6p / §6q).
+ * (ADR 0034 / 0035 / 0036 / 0038 / 0039 / 0045 / 0046 / 0047 / 0049 / ROADMAP §6b–§6l / §6p / §6q / §6r).
  * Fetches same-origin Pages files under data/market/v2/ — never official market hosts.
  */
 
@@ -83,6 +83,19 @@ function validateCouponsFile(data, id) {
     return null
   }
   if (data.id !== id || !Array.isArray(data.cols) || !Array.isArray(data.rows)) {
+    return null
+  }
+  return data
+}
+
+function validateCashflowFile(data, id) {
+  if (!isPlainObject(data) || data.schemaVersion !== MARKET_SCHEMA_VERSION) {
+    return null
+  }
+  if (data.id !== id || !Array.isArray(data.cols) || !Array.isArray(data.rows)) {
+    return null
+  }
+  if (!isPlainObject(data.source) || data.source.query !== 'getCashflow') {
     return null
   }
   return data
@@ -246,6 +259,9 @@ export function createMarketDataLoader(options = {}) {
       async loadCoupons() {
         return null
       },
+      async loadCashflow() {
+        return null
+      },
       async loadPriceCalendar() {
         return null
       },
@@ -293,6 +309,26 @@ export function createMarketDataLoader(options = {}) {
         const relative = `families/${family}/coupons/${encodeURIComponent(id)}.json`
         return await cachedFetch(joinUrl(baseUrl, relative), fetchImpl, (data) =>
           validateCouponsFile(data, id)
+        )
+      } catch {
+        return null
+      }
+    },
+
+    /**
+     * Per-series ÁKK getCashflow schedule (ADR 0049). Soft-null when missing.
+     * @param {string} family
+     * @param {string} id
+     * @returns {Promise<object|null>}
+     */
+    async loadCashflow(family, id) {
+      if (!MARKET_FAMILIES.includes(family) || !id) {
+        return null
+      }
+      try {
+        const relative = `families/${family}/cashflows/${encodeURIComponent(id)}.json`
+        return await cachedFetch(joinUrl(baseUrl, relative), fetchImpl, (data) =>
+          validateCashflowFile(data, id)
         )
       } catch {
         return null

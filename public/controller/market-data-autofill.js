@@ -678,9 +678,10 @@ export function pickCurrentFloatPeriodTurnIso(turns, purchaseIso) {
 }
 
 /**
- * Overlay BUBOR-resolved FLOAT rates onto coupon schedule From rows that match
- * period turns on/before purchase. Future turns stay null. Never persists to
- * families/ktv/coupons (ADR 0047) — form/autofill only.
+ * Overlay BUBOR-resolved FLOAT rates onto coupon schedule rows that still have
+ * **null** Rate % and whose From matches a period turn on/before purchase.
+ * Published cashflow/coupon rates win (ADR 0049). Future turns stay null.
+ * Never persists BUBOR-derived rates to families/ktv/coupons (ADR 0047).
  *
  * @param {Array<{ from: string, to: string|null, rate: number|null }>|null|undefined} schedule
  * @param {string[]} turns
@@ -712,12 +713,17 @@ export function overlayKtvFloatRatesOntoCouponSchedule(
 
   return schedule.map((row) => {
     const from = String(row?.from || '').trim()
+    const existingRate = row?.rate
     if (!turnSet.has(from)) {
-      return { from: row.from, to: row.to ?? null, rate: row.rate ?? null }
+      return { from: row.from, to: row.to ?? null, rate: existingRate ?? null }
     }
     // Future period turns stay null — do not invent ahead of BUBOR.
     if (from > on) {
       return { from: row.from, to: row.to ?? null, rate: null }
+    }
+    // ADR 0049: keep published cashflow/coupon rates; BUBOR only fills nulls.
+    if (existingRate != null && Number.isFinite(Number(existingRate))) {
+      return { from: row.from, to: row.to ?? null, rate: Number(existingRate) }
     }
     const resolved = resolveMakFloatAnnualRatePct({
       periodTurnIso: from,
@@ -728,9 +734,54 @@ export function overlayKtvFloatRatesOntoCouponSchedule(
     return {
       from: row.from,
       to: row.to ?? null,
-      rate: resolved != null ? resolved : (row.rate ?? null)
+      rate: resolved != null ? resolved : null
     }
   })
+}
+
+/**
+ * Payment dates from ÁKK getCashflow rows (interest or principal events).
+ * @param {object|null|undefined} cashflow
+ * @returns {string[]}
+ */
+export function paymentDatesFromCashflow(cashflow) {
+  if (!cashflow || !Array.isArray(cashflow.rows)) return []
+  const cols = Array.isArray(cashflow.cols) ? cashflow.cols : []
+  const dateIdx = cols.indexOf('date')
+  const d = dateIdx >= 0 ? dateIdx : 0
+  const out = []
+  for (const row of cashflow.rows) {
+    const iso = Array.isArray(row) ? String(row[d] || '').trim() : String(row?.date || '').trim()
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && !out.includes(iso)) out.push(iso)
+  }
+  return out.sort()
+}
+
+/**
+ * Map getCashflow interestPayed by payment date for engine scaling (ADR 0049).
+ * @param {object|null|undefined} cashflow
+ * @returns {Record<string, { interestPayed: number, interest: number|null }>|null}
+ */
+export function akkCashflowInterestByPaymentIsoFromFile(cashflow) {
+  if (!cashflow || !Array.isArray(cashflow.rows)) return null
+  const cols = Array.isArray(cashflow.cols) ? cashflow.cols : []
+  const dateIdx = cols.indexOf('date') >= 0 ? cols.indexOf('date') : 0
+  const interestIdx = cols.indexOf('interest') >= 0 ? cols.indexOf('interest') : 2
+  const payedIdx = cols.indexOf('interestPayed') >= 0 ? cols.indexOf('interestPayed') : 3
+  const out = {}
+  for (const row of cashflow.rows) {
+    if (!Array.isArray(row)) continue
+    const iso = String(row[dateIdx] || '').trim()
+    const payed = row[payedIdx]
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) continue
+    if (payed == null || !Number.isFinite(Number(payed))) continue
+    const interest = row[interestIdx]
+    out[iso] = {
+      interestPayed: Number(payed),
+      interest: interest == null || !Number.isFinite(Number(interest)) ? null : Number(interest)
+    }
+  }
+  return Object.keys(out).length > 0 ? out : null
 }
 
 /**
@@ -750,6 +801,7 @@ export function buildMarketAutofillPatch({
   quote,
   coupons = null,
   offering = null,
+  cashflow = null,
   current = {},
   bubor = null,
   settlementCalendar = null,
@@ -802,15 +854,17 @@ export function buildMarketAutofillPatch({
     family === 'ktv'
   ) {
     // ADR 0038: effective rate + full schedule from coupons/<id>.json — not quote ay/by.
-    // ADR 0047: FLOAT ktv resolves from BUBOR + VIBER + indexReset (form only; never coupons).
+    // ADR 0049: FLOAT prefers published cashflow-derived coupons; BUBOR fills null gaps only.
     const onIso = String(current.purchaseDate || series?.issue || '').trim()
     const isKtvFloat =
       family === 'ktv' && String(series?.iType || '').toUpperCase() === 'FLOAT'
 
-    if (!isKtvFloat) {
-      // MÁK FIX: prefer modal published ga when the table includes an irregular stub.
-      const couponRate =
-        family === 'ktv'
+    // Prefer published coupon rates when present. FIX ktv uses modal ga
+    // (stub vs covering); FLOAT uses purchase-date covering band (ADR 0049).
+    {
+      const couponRate = isKtvFloat
+        ? pickCouponRatePct(coupons, onIso)
+        : family === 'ktv'
           ? pickModalCouponRatePct(coupons) ?? pickCouponRatePct(coupons, onIso)
           : pickCouponRatePct(coupons, onIso)
       if (couponRate != null) {
@@ -818,18 +872,41 @@ export function buildMarketAutofillPatch({
       }
     }
 
+    const cashflowDates = paymentDatesFromCashflow(cashflow)
+    const offeringWithCashflowDates =
+      cashflowDates.length > 0
+        ? {
+            ...(offering || {}),
+            paymentDates:
+              Array.isArray(offering?.paymentDates) && offering.paymentDates.length > 0
+                ? offering.paymentDates
+                : cashflowDates
+          }
+        : offering
+
     const merged = mergeCouponScheduleWithOfferingPayments({
       coupons,
-      offering,
+      offering: offeringWithCashflowDates,
       issueDate: series?.issue
     })
     if (merged.schedule) {
       setField('couponSchedule', merged.schedule)
     }
-    if (merged.missingPaymentCalendar && couponsFileToCouponSchedule(coupons)) {
+    if (
+      merged.missingPaymentCalendar &&
+      couponsFileToCouponSchedule(coupons) &&
+      cashflowDates.length === 0
+    ) {
       softHints.push(
         'Full coupon calendar unavailable — offering payment dates missing.'
       )
+    }
+    const interestByPayment = akkCashflowInterestByPaymentIsoFromFile(cashflow)
+    if (interestByPayment) {
+      setField('akkCashflowInterestByPaymentIso', interestByPayment)
+    }
+    if (series?.face != null && Number.isFinite(Number(series.face))) {
+      setField('face', Number(series.face))
     }
     if (series?.mat) {
       setField('maturityDate', series.mat)
@@ -837,7 +914,7 @@ export function buildMarketAutofillPatch({
     if (series?.issue) {
       setField('issueDate', series.issue)
     }
-    // ROADMAP §6l: prefer offering payment calendar over anniversary heuristic.
+    // ROADMAP §6l / §6r: prefer offering or cashflow payment calendar over anniversary invent.
     // BMÁP / FixMÁP quarterly (3); PMÁP/Babakötvény annual (12); MÁP Plusz series-authored
     // (12 newer annual default; 6 older semi-annual inferred from paymentDates).
     // FLOAT ktv uses indexReset.periodMonths (3).
@@ -847,11 +924,11 @@ export function buildMarketAutofillPatch({
         ? Number((indexReset || KTV_INDEX_RESET).periodMonths) || 3
         : 3
     } else if (family === 'mapp') {
-      frequencyMonths = inferMappCouponFrequencyMonths(offering)
+      frequencyMonths = inferMappCouponFrequencyMonths(offeringWithCashflowDates)
       setField('couponFrequencyMonths', frequencyMonths)
     }
     const firstCoupon =
-      pickFirstOfferingPaymentDate(offering) ||
+      pickFirstOfferingPaymentDate(offeringWithCashflowDates) ||
       deriveFirstCouponDate(series?.issue, series?.mat, frequencyMonths)
     if (firstCoupon) {
       setField('firstCouponDate', firstCoupon)
@@ -868,8 +945,8 @@ export function buildMarketAutofillPatch({
           'FLOAT period rate unavailable — enter annual coupon rate manually (series issue/maturity missing).'
         )
       } else {
-        const paymentDates = Array.isArray(offering?.paymentDates)
-          ? offering.paymentDates
+        const paymentDates = Array.isArray(offeringWithCashflowDates?.paymentDates)
+          ? offeringWithCashflowDates.paymentDates
           : undefined
         const turns = listKtvFloatPeriodTurnsIso({
           issueDate: issueIso,
@@ -878,46 +955,49 @@ export function buildMarketAutofillPatch({
           periodMonths: reset.periodMonths,
           firstCouponDate: firstCoupon
         })
-        const periodTurnIso = pickCurrentFloatPeriodTurnIso(turns, onIso)
-        if (periodTurnIso == null) {
-          softHints.push(
-            'FLOAT period rate unavailable — enter annual coupon rate manually (no period turn on/before purchase date).'
-          )
-        } else if (!bubor) {
-          softHints.push(
-            'FLOAT period rate unavailable — enter annual coupon rate manually (BUBOR refs missing).'
-          )
-        } else if (!settlementCalendar) {
-          softHints.push(
-            'FLOAT period rate unavailable — enter annual coupon rate manually (settlement calendar missing).'
-          )
-        } else {
-          const resolved = resolveMakFloatAnnualRatePct({
-            periodTurnIso,
-            indexReset: reset,
-            bubor,
-            calendar: settlementCalendar
-          })
-          if (resolved != null) {
-            setField('annualCouponRatePct', resolved)
-          } else {
+        // Prefer published coupon rate; BUBOR only when still unset (ADR 0049).
+        if (fields.annualCouponRatePct == null) {
+          const periodTurnIso = pickCurrentFloatPeriodTurnIso(turns, onIso)
+          if (periodTurnIso == null) {
             softHints.push(
-              'FLOAT period rate unavailable — enter annual coupon rate manually (no BUBOR fixing on observation date).'
+              'FLOAT period rate unavailable — enter annual coupon rate manually (no period turn on/before purchase date).'
             )
-          }
-          // Paint Rate % on period-turn Froms on/before purchase (form only).
-          if (fields.couponSchedule) {
-            const overlaid = overlayKtvFloatRatesOntoCouponSchedule(
-              fields.couponSchedule,
-              turns,
-              onIso,
-              reset,
+          } else if (!bubor) {
+            softHints.push(
+              'FLOAT period rate unavailable — enter annual coupon rate manually (BUBOR refs missing).'
+            )
+          } else if (!settlementCalendar) {
+            softHints.push(
+              'FLOAT period rate unavailable — enter annual coupon rate manually (settlement calendar missing).'
+            )
+          } else {
+            const resolved = resolveMakFloatAnnualRatePct({
+              periodTurnIso,
+              indexReset: reset,
               bubor,
-              settlementCalendar
-            )
-            if (overlaid) {
-              fields.couponSchedule = overlaid
+              calendar: settlementCalendar
+            })
+            if (resolved != null) {
+              setField('annualCouponRatePct', resolved)
+            } else {
+              softHints.push(
+                'FLOAT period rate unavailable — enter annual coupon rate manually (no BUBOR fixing on observation date).'
+              )
             }
+          }
+        }
+        // Paint Rate % on null period-turn Froms only (form only; published rates win).
+        if (fields.couponSchedule && bubor && settlementCalendar) {
+          const overlaid = overlayKtvFloatRatesOntoCouponSchedule(
+            fields.couponSchedule,
+            turns,
+            onIso,
+            reset,
+            bubor,
+            settlementCalendar
+          )
+          if (overlaid) {
+            fields.couponSchedule = overlaid
           }
         }
       }

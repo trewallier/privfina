@@ -22,7 +22,11 @@ function buildCouponBearingMarketFieldSelectors(prefix) {
     couponFrequencyMonths: `#${prefix}-coupon-frequency-months`,
     dayCountConvention: `#${prefix}-day-count-convention`,
     /** FLOAT MÁK (ktv) period length; absent for FIX / other families. */
-    periodMonths: `#${prefix}-period-months`
+    periodMonths: `#${prefix}-period-months`,
+    /** ÁKK alapcímlet for interestPayed scaling (ADR 0049); ktv-only in HTML. */
+    face: `#${prefix}-face`,
+    /** getCashflow interestPayed by payment ISO (ADR 0049); ktv-only in HTML. */
+    akkCashflowInterestByPaymentIso: `#${prefix}-akk-cashflow-interest`
   }
 }
 
@@ -38,7 +42,9 @@ function buildCouponBearingInputIds(prefix) {
     `${prefix}-coupon-schedule`,
     `${prefix}-day-count-convention`,
     `${prefix}-coupon-frequency-months`,
-    `${prefix}-period-months`
+    `${prefix}-period-months`,
+    `${prefix}-face`,
+    `${prefix}-akk-cashflow-interest`
   ]
 }
 
@@ -91,6 +97,8 @@ function populateCouponBearingEditFields(
   const couponFrequencyMonths = form.querySelector(`#${prefix}-coupon-frequency-months`)
   const dayCountConvention = form.querySelector(`#${prefix}-day-count-convention`)
   const periodMonths = form.querySelector(`#${prefix}-period-months`)
+  const face = form.querySelector(`#${prefix}-face`)
+  const akkCashflowInterest = form.querySelector(`#${prefix}-akk-cashflow-interest`)
 
   if (principal) {
     principal.value =
@@ -136,6 +144,17 @@ function populateCouponBearingEditFields(
     periodMonths.value =
       migrated.periodMonths !== undefined && migrated.periodMonths !== null
         ? String(migrated.periodMonths)
+        : ''
+  }
+  if (face) {
+    face.value =
+      migrated.face !== undefined && migrated.face !== null ? String(migrated.face) : ''
+  }
+  if (akkCashflowInterest) {
+    akkCashflowInterest.value =
+      migrated.akkCashflowInterestByPaymentIso &&
+      typeof migrated.akkCashflowInterestByPaymentIso === 'object'
+        ? JSON.stringify(migrated.akkCashflowInterestByPaymentIso)
         : ''
   }
 

@@ -124,9 +124,24 @@ function setKtvFieldVisibility(investmentForm, visible) {
   void visible
 }
 
+function parseAkkCashflowInterestField(raw) {
+  const text = String(raw || '').trim()
+  if (!text) return undefined
+  try {
+    const parsed = JSON.parse(text)
+    return parsed != null && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
 function mapFormDataToKtvSpecInputs(formData) {
   const periodMonthsRaw = String(formData.get('periodMonths') || '').trim()
   const periodMonths = periodMonthsRaw ? Number(periodMonthsRaw) : undefined
+  const faceRaw = String(formData.get('face') || '').trim()
+  const face = faceRaw ? Number(faceRaw) : undefined
   return {
     principal: parseMoneyAmount(formData.get('principal')),
     annualCouponRatePct: Number(formData.get('annualCouponRatePct')),
@@ -139,7 +154,11 @@ function mapFormDataToKtvSpecInputs(formData) {
     periodMonths:
       periodMonths != null && Number.isFinite(periodMonths) && periodMonths > 0
         ? periodMonths
-        : undefined
+        : undefined,
+    face: face != null && Number.isFinite(face) && face > 0 ? face : undefined,
+    akkCashflowInterestByPaymentIso: parseAkkCashflowInterestField(
+      formData.get('akkCashflowInterestByPaymentIso')
+    )
   }
 }
 
@@ -172,7 +191,9 @@ function mapKtvSpecInputsToInvestmentBundleInput(specInputs, meta = {}) {
     firstCouponDate: specInputs.firstCouponDate,
     dayCountConvention: specInputs.dayCountConvention,
     couponSchedule: specInputs.couponSchedule,
-    periodMonths: specInputs.periodMonths
+    periodMonths: specInputs.periodMonths,
+    face: specInputs.face,
+    akkCashflowInterestByPaymentIso: specInputs.akkCashflowInterestByPaymentIso
   }
 }
 

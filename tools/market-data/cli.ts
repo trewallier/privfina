@@ -309,7 +309,9 @@ async function main(argv: string[]): Promise<number> {
         offeringPdfsDownloaded: report.offeringPdfsDownloaded,
         offeringPdfsPending: report.offeringPdfsPending,
         offeringPdfsParseFailed: report.offeringPdfsParseFailed,
-        offeringPdfsSkippedNoSchedule: report.offeringPdfsSkippedNoSchedule
+        offeringPdfsSkippedNoSchedule: report.offeringPdfsSkippedNoSchedule,
+        offeringPdfsRefreshQueued: report.offeringPdfsRefreshQueued,
+        offeringPdfsRefreshDownloaded: report.offeringPdfsRefreshDownloaded
       })}\n`
     )
     return report.changed ? EXIT_UPDATED : EXIT_UNCHANGED
@@ -357,6 +359,8 @@ async function main(argv: string[]): Promise<number> {
         offeringPdfsPending: result.offeringPdfsPending,
         offeringPdfsParseFailed: result.offeringPdfsParseFailed,
         offeringPdfsSkippedNoSchedule: result.offeringPdfsSkippedNoSchedule,
+        offeringPdfsRefreshQueued: result.offeringPdfsRefreshQueued,
+        offeringPdfsRefreshDownloaded: result.offeringPdfsRefreshDownloaded,
         offeringBackfillFrontier: result.offeringBackfillFrontier,
         offeringGateFrontier: result.offeringGateFrontier,
         offeringsSoftFailed: result.offeringsSoftFailed,

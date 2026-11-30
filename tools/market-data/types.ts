@@ -439,6 +439,11 @@ export interface OfferingFile {
   id: string
   saleWindow?: SaleWindow | null
   paymentDates?: string[]
+  /**
+   * Parallel rates for `paymentDates` when the PDF prints them (MÁK FIX).
+   * Additive; SPA still prefers `families/ktv/coupons/` for Rate % display.
+   */
+  paymentRates?: Array<number | null>
   dayCount?: OfferingDayCount | string | null
   /** Maturity date from ISSUE PDF when parsed (YYYY-MM-DD). */
   maturity?: string | null

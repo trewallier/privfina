@@ -65,6 +65,7 @@ import {
 import type { OfferingFamilyCode } from './offering-families.ts'
 import { couponsFileFromMakPaymentTable } from './mak-offering-coupons.ts'
 import { collectKtvFixCouponSeeds } from './ktv-fix-coupon-seed.ts'
+import { collectOfferingPdfRefreshCandidates } from './offering-pdf-refresh.ts'
 import {
   classifyOfferingPdfText,
   extractIssueDate,
@@ -246,7 +247,7 @@ export interface IngestReport extends MergeResult {
   offeringsUpdated: boolean
   /** True when offering listing soft-failed and previous offerings were kept. */
   offeringsSoftFailed: boolean
-  /** PDF downloads completed this run (unknown path UUIDs only; 0 on quiet archive-match days). */
+  /** PDF downloads completed this run (unknown + incomplete refresh; 0 on quiet days). */
   offeringPdfsDownloaded: number
   /** Unknown docs left as pending_download due to the per-family cap. */
   offeringPdfsPending: number
@@ -254,6 +255,10 @@ export interface IngestReport extends MergeResult {
   offeringPdfsParseFailed: number
   /** PDF downloads classified as no-schedule (KÖZLEMÉNY / amendment) this run. */
   offeringPdfsSkippedNoSchedule: number
+  /** Incomplete transcribed series candidates queued for leftover-slot refresh. */
+  offeringPdfsRefreshQueued: number
+  /** Refresh candidates actually downloaded this run (subset of offeringPdfsDownloaded). */
+  offeringPdfsRefreshDownloaded: number
   /** WebKincstár (report, datum) rows appended as fetch_failed this run. */
   webkincstarFetchFailedDays: number
   /**
@@ -859,6 +864,8 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
   let offeringPdfsPending = 0
   let offeringPdfsParseFailed = 0
   let offeringPdfsSkippedNoSchedule = 0
+  let offeringPdfsRefreshQueued = 0
+  let offeringPdfsRefreshDownloaded = 0
   const offeringPdfsTranscribedSeries: OfferingPdfSeriesRef[] = []
   const offeringPdfsParseFailedSeries: OfferingPdfSeriesRef[] = []
   const offeringPdfsSkippedSeries: OfferingPdfSeriesRef[] = []
@@ -1025,25 +1032,43 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
         const offeringUpdates: OfferingFile[] = []
         const couponUpserts: Partial<Record<FamilyCode, Record<string, CouponsFile>>> = {}
 
+        // Incomplete transcribed refresh: fill leftover slots under the same
+        // ≤20/family/day cap (unknowns rank first).
+        const refresh = collectOfferingPdfRefreshCandidates({
+          documents: previous.offeringArchive?.documents,
+          offeringsByFamily: Object.fromEntries(
+            FAMILIES.map((family) => [family, previous.families[family].offerings ?? {}])
+          ),
+          couponsByFamily: Object.fromEntries(
+            FAMILIES.map((family) => [family, previous.families[family].coupons ?? {}])
+          ),
+          seriesByFamily: Object.fromEntries(
+            FAMILIES.map((family) => [family, previous.families[family].series.series])
+          ),
+          alreadyQueuedUuids: queuedUuids
+        })
+        offeringPdfsRefreshQueued = refresh.rows.length
+        const pdfQueueRows = [...diff.unknownDocuments, ...refresh.rows]
+
         // Offline fixture runs without a live fetchImpl for PDFs: only download when
         // not purely offline, or when a custom fetchImpl is supplied for tests.
         const shouldDownloadPdfs = !offlineAkk || Boolean(options.fetchImpl)
-        if (shouldDownloadPdfs && diff.unknownDocuments.length > 0) {
-          const pdfResult = await fetchOfferingPdfsForListings(
-            diff.unknownDocuments,
-            knownByUuid,
-            {
-              rawDir: path.join(options.rawDir, 'offerings', 'pdf'),
-              fetchImpl: options.fetchImpl,
-              reparseParseFailed,
-              transcribedSeriesIds
-            }
-          )
+        if (shouldDownloadPdfs && pdfQueueRows.length > 0) {
+          const pdfResult = await fetchOfferingPdfsForListings(pdfQueueRows, knownByUuid, {
+            rawDir: path.join(options.rawDir, 'offerings', 'pdf'),
+            fetchImpl: options.fetchImpl,
+            reparseParseFailed,
+            refreshUuids: refresh.refreshUuids,
+            transcribedSeriesIds
+          })
           offeringPdfsDownloaded = pdfResult.downloadedCount
           offeringPdfsPending = pdfResult.pendingCount
+          offeringPdfsRefreshDownloaded = pdfResult.downloaded.filter((d) =>
+            refresh.refreshUuids.has((d.row.pathUuid ?? '').toLowerCase())
+          ).length
 
           const unknownByUuid = new Map(
-            diff.unknownDocuments
+            pdfQueueRows
               .filter((r) => r.pathUuid)
               .map((r) => [r.pathUuid!.toLowerCase(), r])
           )
@@ -1084,6 +1109,7 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
                 null
               const stub = offeringStubFromListing(dl.row, {
                 paymentDates: parsed.paymentDates,
+                paymentRates: parsed.paymentRates,
                 dayCount: parsed.dayCount,
                 maturity: parsed.maturity,
                 issue: issueDate
@@ -1295,6 +1321,8 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
     offeringPdfsPending,
     offeringPdfsParseFailed,
     offeringPdfsSkippedNoSchedule,
+    offeringPdfsRefreshQueued,
+    offeringPdfsRefreshDownloaded,
     webkincstarFetchFailedDays,
     webkincstarHistoricalEnabled: shouldFetchWebkincstar ? webkincstarHistoricalEnabled : false,
     webkincstarHistoricalGateOpen: offeringGateOpen,

@@ -4,10 +4,12 @@
  * existing ≤20 PDF/family/day cap — unknowns rank first.
  */
 
+import { cashflowHasDefinedInterestRates } from './cashflow-coupons.ts'
 import { hasDefinedCouponRates } from './mak-offering-coupons.ts'
 import { listingRowFromArchiveDocument } from './normalize-offerings.ts'
 import type { OfferingFamilyCode } from './offering-families.ts'
 import type {
+  CashflowFile,
   CouponsFile,
   FamilyCode,
   OfferingArchiveDocument,
@@ -39,19 +41,25 @@ export function isSeriesIncompleteForOfferingRefresh(args: {
   series?: SeriesRecord | null
   offering: OfferingFile | null | undefined
   coupons: CouponsFile | null | undefined
+  /** ADR 0049: official getCashflow rates count as defined coupon rates. */
+  cashflow?: CashflowFile | null | undefined
 }): boolean {
-  const { family, series, offering, coupons } = args
+  const { family, series, offering, coupons, cashflow } = args
   if (!COUPON_BEARING_REFRESH_FAMILIES.has(family)) return false
 
   const missingCalendar = !offeringHasPaymentDates(offering)
+  const hasOfficialRates =
+    hasDefinedCouponRates(coupons) || cashflowHasDefinedInterestRates(cashflow)
   if (family === 'ktv') {
     const iType = String(series?.iType || '').toUpperCase()
     if (iType === 'FLOAT') {
-      // FLOAT never gets coupon files; only refresh when payment calendar missing.
+      // FLOAT rates come from getCashflow / BUBOR; only refresh when offering
+      // payment calendar is missing and cashflow schedule is also absent.
+      if (cashflowHasDefinedInterestRates(cashflow)) return false
       return missingCalendar
     }
     // FIX (or unset): refresh when calendar missing OR no defined coupon rates.
-    return missingCalendar || !hasDefinedCouponRates(coupons)
+    return missingCalendar || !hasOfficialRates
   }
 
   // Retail coupon-bearing: refresh when rates exist (or offering stub) but calendar empty.
@@ -70,6 +78,7 @@ export function collectOfferingPdfRefreshCandidates(args: {
   offeringsByFamily: Partial<Record<FamilyCode, Record<string, OfferingFile>>>
   couponsByFamily: Partial<Record<FamilyCode, Record<string, CouponsFile>>>
   seriesByFamily: Partial<Record<FamilyCode, SeriesRecord[]>>
+  cashflowsByFamily?: Partial<Record<FamilyCode, Record<string, CashflowFile>>>
   /** UUIDs already queued as unknowns this run. */
   alreadyQueuedUuids?: ReadonlySet<string>
 }): {
@@ -92,12 +101,14 @@ export function collectOfferingPdfRefreshCandidates(args: {
     const series = seriesList.find((s) => s.id === doc.seriesId) ?? null
     const offering = args.offeringsByFamily[doc.family]?.[doc.seriesId]
     const coupons = args.couponsByFamily[doc.family]?.[doc.seriesId]
+    const cashflow = args.cashflowsByFamily?.[doc.family]?.[doc.seriesId]
     if (
       !isSeriesIncompleteForOfferingRefresh({
         family: doc.family,
         series,
         offering,
-        coupons
+        coupons,
+        cashflow
       })
     ) {
       continue

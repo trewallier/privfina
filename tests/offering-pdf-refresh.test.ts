@@ -37,7 +37,7 @@ describe('offering-pdf-refresh', () => {
     ).toBe(false)
   })
 
-  it('marks FLOAT incomplete only when calendar missing', () => {
+  it('never PDF-refreshes FLOAT for missing calendar (ADR 0050 getCashflow path)', () => {
     expect(
       isSeriesIncompleteForOfferingRefresh({
         family: 'ktv',
@@ -53,7 +53,18 @@ describe('offering-pdf-refresh', () => {
         offering: { schemaVersion: SCHEMA, id: 'A270422B20', source: { id: 'x', host: 'h', document: 'd', disclaimer: 'd' } },
         coupons: null
       })
-    ).toBe(true)
+    ).toBe(false)
+  })
+
+  it('never PDF-refreshes Babakötvény for missing calendar (ADR 0050)', () => {
+    expect(
+      isSeriesIncompleteForOfferingRefresh({
+        family: 'baba',
+        series: { id: 'A450201S26', name: '2045/S', status: 'active', issue: null, mat: null },
+        offering: { schemaVersion: SCHEMA, id: 'A450201S26', source: { id: 'x', host: 'h', document: 'd', disclaimer: 'd' } },
+        coupons: coupons('A450201S26', 7.4)
+      })
+    ).toBe(false)
   })
 
   it('skips rate-only ktv FIX when prospective seed coupons already define rates', () => {

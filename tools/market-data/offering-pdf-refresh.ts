@@ -53,16 +53,23 @@ export function isSeriesIncompleteForOfferingRefresh(args: {
   if (family === 'ktv') {
     const iType = String(series?.iType || '').toUpperCase()
     if (iType === 'FLOAT') {
-      // FLOAT rates come from getCashflow / BUBOR; only refresh when offering
-      // payment calendar is missing and cashflow schedule is also absent.
-      if (cashflowHasDefinedInterestRates(cashflow)) return false
-      return missingCalendar
+      // ADR 0050: FLOAT calendars come from getCashflow (or a printed annual
+      // table on first parse) — do not burn PDF slots re-reading wording-only
+      // rábocsátás ISSUES that will stay empty.
+      return false
     }
     // FIX (or unset): refresh when calendar missing OR no defined coupon rates.
     return missingCalendar || !hasOfficialRates
   }
 
-  // Retail coupon-bearing: refresh when rates exist (or offering stub) but calendar empty.
+  // ADR 0050: Babakötvény wording expansion removed; no getCashflow family yet.
+  // Re-downloading transcribed ISSUES will not invent a table calendar.
+  if (family === 'baba') {
+    return false
+  }
+
+  // Retail coupon-bearing with PDF tables (PMÁP / BMÁP / FixMÁP / MÁP+):
+  // refresh when rates exist (or offering stub) but calendar empty.
   if (missingCalendar && (hasDefinedCouponRates(coupons) || offering != null)) {
     return true
   }

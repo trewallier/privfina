@@ -1,7 +1,9 @@
 /**
- * Pure text parser for ÁKK nyilvános ajánlattétel PDFs (ADR 0041).
+ * Pure text parser for ÁKK nyilvános ajánlattétel PDFs (ADR 0041 / 0050).
  * Operates on `pdftotext -layout` / equivalent extracted text — reusable by §6m.
+ * Published calendars come from PDF tables / explicit date lists only.
  */
+import type { PaymentDatesSource } from './types.ts'
 
 const HU_MONTHS: Record<string, number> = {
   januar: 1,
@@ -49,6 +51,11 @@ export interface ParsedOfferingPdf {
    * never invent coupon rates (ADR 0044).
    */
   paymentRates?: Array<number | null>
+  /**
+   * Set when `paymentDates` came from a PDF table / explicit date list (ADR 0050).
+   * Omitted when the calendar is empty.
+   */
+  paymentDatesSource?: PaymentDatesSource
 }
 
 function pad2(n: number): string {
@@ -116,61 +123,6 @@ export function extractIssueDate(text: string): string | null {
     if (iso) return iso
   }
   return null
-}
-
-const HU_MONTH_NAME =
-  '(január|február|március|április|május|június|július|augusztus|szeptember|október|november|december|januar|februar|marcius|aprilis|majus|junius|julius|oktober)'
-
-/**
- * FLOAT MÁK rábocsátás layout: period turns named as
- * "minden év február 26., május 26., augusztus 26. és november 26. napja"
- * (under kamatperiódus fordulónapja / Kamatfizetési napok) — expand through maturity.
- * Rates stay unpublished (Aktuális kamatláb is current-auction only; ADR 0044 / 0047).
- */
-export function extractMakRecurringPeriodTurns(text: string): {
-  paymentDates: string[]
-  paymentRates: Array<number | null>
-} | null {
-  const monthDayRe = new RegExp(`${HU_MONTH_NAME}\\s+(\\d{1,2})\\.?`, 'gi')
-  const turnBlock =
-    /kamatperiódus\s+fordulónapja[\s\S]{0,220}?minden\s+év\s+([\s\S]{0,220}?napja)/i.exec(text) ||
-    /Kamatfizetési\s+napok\s*:[\s\S]{0,220}?minden\s+év\s+([\s\S]{0,220}?napja)/i.exec(text)
-  if (!turnBlock) return null
-  const listBlock = turnBlock[1] ?? ''
-  const mds: Array<{ month: number; day: number }> = []
-  const seen = new Set<string>()
-  for (const m of listBlock.matchAll(monthDayRe)) {
-    const month = HU_MONTHS[m[1].toLowerCase()]
-    const day = Number(m[2])
-    if (!month || !day) continue
-    const key = `${month}-${day}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    mds.push({ month, day })
-  }
-  if (mds.length < 2) return null
-
-  const issue = extractIssueDate(text)
-  const maturity = extractMaturity(text)
-  if (!issue || !maturity) return null
-
-  const dates: string[] = []
-  const startY = Number(issue.slice(0, 4))
-  const endY = Number(maturity.slice(0, 4))
-  for (let y = startY; y <= endY + 1; y += 1) {
-    for (const { month, day } of mds) {
-      const iso = `${y}-${pad2(month)}-${pad2(day)}`
-      if (iso > issue && iso <= maturity) {
-        dates.push(iso)
-      }
-    }
-  }
-  const uniq = [...new Set(dates)].sort()
-  if (uniq.length === 0) return null
-  return {
-    paymentDates: uniq,
-    paymentRates: uniq.map(() => null)
-  }
 }
 
 function isDiscountTreasuryBill(text: string): boolean {
@@ -361,72 +313,12 @@ function extractMappTablePaymentDates(text: string): string[] {
 }
 
 /**
- * Recurring annual pattern: "minden év <month> <day>" + first period end + maturity.
- */
-function extractRecurringPaymentDates(text: string): string[] {
-  const recur =
-    /A\s+kamat\s+fizetése\s+a\s+futamidő\s+alatt\s+minden\s+év\s+(január|február|március|április|május|június|július|augusztus|szeptember|október|november|december)\s+(\d{1,2})\.?/i.exec(
-      text
-    )
-  if (!recur) return []
-  const month = HU_MONTHS[recur[1].toLowerCase()]
-  const day = Number(recur[2])
-  if (!month || !day) return []
-
-  // First kamatperiódus end date is the first payment (… napjáig …).
-  let first: string | null = null
-  const periodEnd =
-    /kamatperiódus[\s\S]{0,400}?napjától[\s\S]{0,120}?(\d{4})\.\s*(január|február|március|április|május|június|július|augusztus|szeptember|október|november|december)\s+(\d{1,2})\.?\s*[\s\S]{0,40}?napjáig/i.exec(
-      text
-    )
-  if (periodEnd) {
-    first = parseHungarianDate(`${periodEnd[1]}. ${periodEnd[2]} ${periodEnd[3]}`)
-  }
-  if (!first) {
-    // Fallback: anniversary of month/day in the year after issue start.
-    const issueLabel =
-      /kibocsátásának\s+kezdő\s+időpontja\s*:/i.exec(text) ||
-      /kezdő\s+időpontja\s*:/i.exec(text)
-    if (issueLabel && issueLabel.index != null) {
-      const after = text.slice(
-        issueLabel.index + issueLabel[0].length,
-        issueLabel.index + issueLabel[0].length + 120
-      )
-      const issueIso = firstDateInWindow(after)
-      if (issueIso) {
-        const y = Number(issueIso.slice(0, 4)) + 1
-        first = `${y}-${pad2(month)}-${pad2(day)}`
-      }
-    }
-  }
-  const maturity = extractMaturity(text)
-  if (!first || !maturity) return []
-
-  const dates: string[] = []
-  let y = Number(first.slice(0, 4))
-  const endY = Number(maturity.slice(0, 4))
-  const firstMd = first.slice(5)
-  const matMd = maturity.slice(5)
-  // Start at first payment year; include maturity anniversary when it matches coupon md.
-  while (y <= endY) {
-    const iso = `${y}-${pad2(month)}-${pad2(day)}`
-    if (iso >= first && iso <= maturity) {
-      dates.push(iso)
-    }
-    y += 1
-  }
-  // Ensure maturity date is included when it is a coupon anniversary.
-  if (matMd === firstMd && !dates.includes(maturity)) {
-    dates.push(maturity)
-  }
-  return [...new Set(dates)].sort()
-}
-
-/**
- * Parse offering PDF text into payment dates + day-count (ADR 0041 / 0044).
+ * Parse offering PDF text into payment dates + day-count (ADR 0041 / 0044 / 0050).
  * Throws OfferingPdfParseError when neither dates nor dayCount can be recovered
  * (except DKJ zero-coupon offerings, which succeed with empty paymentDates + ACT/360).
  * MÁK/KTV auction tables may omit Kamatszámítás — dayCount stays null when absent.
+ * ADR 0050: only PDF **tables** / explicit date lists populate paymentDates —
+ * wording→anniversary expansion is not a publish path.
  */
 export function parseOfferingPdfText(text: string): ParsedOfferingPdf {
   const normalized = text.replace(/\u00a0/g, ' ')
@@ -442,17 +334,7 @@ export function parseOfferingPdfText(text: string): ParsedOfferingPdf {
     }
   }
   if (paymentDates.length === 0) {
-    const makTurns = extractMakRecurringPeriodTurns(normalized)
-    if (makTurns) {
-      paymentDates = makTurns.paymentDates
-      paymentRates = makTurns.paymentRates
-    }
-  }
-  if (paymentDates.length === 0) {
     paymentDates = extractMappTablePaymentDates(normalized)
-  }
-  if (paymentDates.length === 0) {
-    paymentDates = extractRecurringPaymentDates(normalized)
   }
 
   if (paymentDates.length === 0 && !dayCount && isDiscountTreasuryBill(normalized) && maturity) {
@@ -465,6 +347,9 @@ export function parseOfferingPdfText(text: string): ParsedOfferingPdf {
   const result: ParsedOfferingPdf = { paymentDates, dayCount, maturity }
   if (paymentRates) {
     result.paymentRates = paymentRates
+  }
+  if (paymentDates.length > 0) {
+    result.paymentDatesSource = 'pdf-table'
   }
   return result
 }

@@ -10,6 +10,7 @@ import type {
   OfferingArchiveDocument,
   OfferingDocumentStatus,
   OfferingFile,
+  PaymentDatesSource,
   SaleWindow
 } from './types.ts'
 import {
@@ -307,6 +308,7 @@ export function offeringStubFromListing(
   options?: {
     paymentDates?: string[]
     paymentRates?: Array<number | null>
+    paymentDatesSource?: PaymentDatesSource
     dayCount?: string | null
     maturity?: string | null
     issue?: string | null
@@ -331,6 +333,9 @@ export function offeringStubFromListing(
   }
   if (options?.paymentDates && options.paymentDates.length > 0) {
     file.paymentDates = [...options.paymentDates]
+    if (options.paymentDatesSource) {
+      file.paymentDatesSource = options.paymentDatesSource
+    }
   }
   if (options?.paymentRates && options.paymentRates.length > 0) {
     file.paymentRates = [...options.paymentRates]

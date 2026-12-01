@@ -132,7 +132,7 @@ describe('cashflow → coupons (ADR 0049)', () => {
     ).toBe(true) // still missing offering paymentDates calendar
   })
 
-  it('skips FLOAT PDF refresh when cashflow defines rates', () => {
+  it('skips FLOAT PDF refresh (ADR 0050 calendars from getCashflow)', () => {
     expect(
       isSeriesIncompleteForOfferingRefresh({
         family: 'ktv',

@@ -501,6 +501,9 @@ export interface OfferingSourceMeta {
   disclaimer: string
 }
 
+/** Provenance for published offering calendars (ADR 0050). */
+export type PaymentDatesSource = 'pdf-table' | 'getCashflow'
+
 /**
  * Per-series public-offering transcription (ADR 0041 → ROADMAP §6l SPA).
  * `paymentDates` / `dayCount` optional until PDF parse succeeds.
@@ -516,6 +519,11 @@ export interface OfferingFile {
    * Additive; SPA still prefers `families/ktv/coupons/` for Rate % display.
    */
   paymentRates?: Array<number | null>
+  /**
+   * How `paymentDates` were produced (ADR 0050). Omit when calendar empty.
+   * `getCashflow` wins over `pdf-table` when both exist.
+   */
+  paymentDatesSource?: PaymentDatesSource
   dayCount?: OfferingDayCount | string | null
   /** Maturity date from ISSUE PDF when parsed (YYYY-MM-DD). */
   maturity?: string | null

@@ -198,6 +198,18 @@ export function validateMarketTree(tree: MarketTreeState): void {
           }
         }
       }
+      if (o.paymentDatesSource != null) {
+        if (o.paymentDatesSource !== 'pdf-table' && o.paymentDatesSource !== 'getCashflow') {
+          throw new ValidateError(
+            `Bad offering paymentDatesSource for ${family}/${id} (expected pdf-table|getCashflow)`
+          )
+        }
+        if (!Array.isArray(o.paymentDates) || o.paymentDates.length === 0) {
+          throw new ValidateError(
+            `Offering paymentDatesSource set without paymentDates for ${family}/${id}`
+          )
+        }
+      }
       if (
         o.maturity != null &&
         o.maturity !== '' &&

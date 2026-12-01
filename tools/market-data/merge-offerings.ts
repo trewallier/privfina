@@ -219,6 +219,7 @@ export function mergeOfferingsState(
     const stub = offeringStubFromListing(row, {
       paymentDates: prev?.paymentDates,
       paymentRates: prev?.paymentRates,
+      paymentDatesSource: prev?.paymentDatesSource,
       dayCount: prev?.dayCount ?? null,
       maturity: prev?.maturity ?? null,
       issue: prev?.issue ?? null
@@ -226,6 +227,7 @@ export function mergeOfferingsState(
     // Preserve transcribed fields when listing refresh only updates saleWindow/source.
     if (prev?.paymentDates?.length) stub.paymentDates = [...prev.paymentDates]
     if (prev?.paymentRates?.length) stub.paymentRates = [...prev.paymentRates]
+    if (prev?.paymentDatesSource) stub.paymentDatesSource = prev.paymentDatesSource
     if (prev?.dayCount) stub.dayCount = prev.dayCount
     if (prev?.maturity) stub.maturity = prev.maturity
     if (prev?.issue) stub.issue = prev.issue

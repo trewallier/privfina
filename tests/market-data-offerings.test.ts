@@ -667,7 +667,10 @@ describe('offering ingest budget (quiet day) + paymentDates E2E', () => {
     const tree = await loadMarketTree(tmp)
     expect(tree.families.pmap.offerings.A360221I26?.paymentDates?.[0]).toBe('2027-02-21')
     expect(tree.families.pmap.offerings.A360221I26?.dayCount).toBe('ACT/ACT')
-    expect(tree.families.baba.offerings.A450201S26?.paymentDates?.[0]).toBe('2027-02-01')
+    expect(tree.families.pmap.offerings.A360221I26?.paymentDatesSource).toBe('pdf-table')
+    // ADR 0050: baba wording-only calendars are not published.
+    expect(tree.families.baba.offerings.A450201S26?.paymentDates).toBeUndefined()
+    expect(tree.families.baba.offerings.A450201S26?.dayCount).toBe('ACT/ACT')
     expect(
       tree.offeringArchive?.documents.filter((d) => d.sha256 != null).length
     ).toBeGreaterThanOrEqual(2)
@@ -1115,7 +1118,7 @@ describe('parseOfferingPdfText', () => {
     expect(parsed.paymentDates).toHaveLength(10)
   })
 
-  it('expands Babakötvény recurring Feb-1 coupons through maturity', async () => {
+  it('Babakötvény wording-only calendar yields empty paymentDates (ADR 0050)', async () => {
     const { parseOfferingPdfText } = await import('../tools/market-data/parse-offering-pdf.ts')
     const text = await readFile(
       path.join(fixtures, 'offerings/pdf-text/baba-2045-s.txt'),
@@ -1123,9 +1126,8 @@ describe('parseOfferingPdfText', () => {
     )
     const parsed = parseOfferingPdfText(text)
     expect(parsed.dayCount).toBe('ACT/ACT')
-    expect(parsed.paymentDates[0]).toBe('2027-02-01')
-    expect(parsed.paymentDates.at(-1)).toBe('2045-02-01')
-    expect(parsed.paymentDates.length).toBeGreaterThan(10)
+    expect(parsed.paymentDates).toEqual([])
+    expect(parsed.paymentDatesSource).toBeUndefined()
   })
 
   it('parses FixMAP split kamatfizetés date list', async () => {
@@ -1262,7 +1264,7 @@ describe('parseOfferingPdfText', () => {
     expect(parsed.paymentRates).toEqual(Array(10).fill(null))
   })
 
-  it('FLOAT MÁK rábocsátás expands quarterly fordulónap turns (live tip layout)', async () => {
+  it('FLOAT MÁK rábocsátás wording-only fordulónap yields empty paymentDates (ADR 0050)', async () => {
     const { classifyOfferingPdfText, parseOfferingPdfText } = await import(
       '../tools/market-data/parse-offering-pdf.ts'
     )
@@ -1274,15 +1276,19 @@ describe('parseOfferingPdfText', () => {
     const parsed = parseOfferingPdfText(text)
     expect(parsed.maturity).toBe('2036-11-26')
     expect(parsed.dayCount).toBe('ACT/360')
-    // Issue 2026-01-14 → first turn 2026-02-26; maturity anniversary included.
-    expect(parsed.paymentDates[0]).toBe('2026-02-26')
-    expect(parsed.paymentDates).toContain('2026-05-26')
-    expect(parsed.paymentDates).toContain('2026-08-26')
-    expect(parsed.paymentDates).toContain('2026-11-26')
-    expect(parsed.paymentDates.at(-1)).toBe('2036-11-26')
-    // 4 turns/year × ~11 years from Feb 2026 through Nov 2036.
-    expect(parsed.paymentDates.length).toBeGreaterThan(40)
-    expect(parsed.paymentRates).toEqual(Array(parsed.paymentDates.length).fill(null))
+    expect(parsed.paymentDates).toEqual([])
+    expect(parsed.paymentDatesSource).toBeUndefined()
+  })
+
+  it('stamps paymentDatesSource pdf-table when a date table is parsed', async () => {
+    const { parseOfferingPdfText } = await import('../tools/market-data/parse-offering-pdf.ts')
+    const text = await readFile(
+      path.join(fixtures, 'offerings/pdf-text/pmap-2036-i1.txt'),
+      'utf8'
+    )
+    const parsed = parseOfferingPdfText(text)
+    expect(parsed.paymentDates.length).toBeGreaterThan(0)
+    expect(parsed.paymentDatesSource).toBe('pdf-table')
   })
 })
 

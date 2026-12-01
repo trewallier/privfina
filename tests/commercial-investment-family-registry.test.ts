@@ -146,7 +146,9 @@ describe('commercial investment family registry (ADR 0040)', () => {
         couponSchedule: `#${code}-coupon-schedule`,
         couponFrequencyMonths: `#${code}-coupon-frequency-months`,
         dayCountConvention: `#${code}-day-count-convention`,
-        periodMonths: `#${code}-period-months`
+        periodMonths: `#${code}-period-months`,
+        face: `#${code}-face`,
+        akkCashflowInterestByPaymentIso: `#${code}-akk-cashflow-interest`
       })
       expect(entry?.inputIds).toEqual([
         `${code}-principal`,
@@ -158,7 +160,9 @@ describe('commercial investment family registry (ADR 0040)', () => {
         `${code}-coupon-schedule`,
         `${code}-day-count-convention`,
         `${code}-coupon-frequency-months`,
-        `${code}-period-months`
+        `${code}-period-months`,
+        `${code}-face`,
+        `${code}-akk-cashflow-interest`
       ])
     }
   })

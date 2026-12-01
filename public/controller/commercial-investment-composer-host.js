@@ -113,6 +113,7 @@ function createCommercialInvestmentComposerHost({
     asOf: null,
     generatedAt: null,
     couponsById: {},
+    cashflowsById: {},
     offeringsById: {},
     priceCalendar: null,
     bubor: null,
@@ -476,6 +477,9 @@ function createCommercialInvestmentComposerHost({
       }
       if (name === 'couponSchedule') {
         input.value = Array.isArray(value) ? JSON.stringify(value) : ''
+      } else if (name === 'akkCashflowInterestByPaymentIso') {
+        input.value =
+          value != null && typeof value === 'object' ? JSON.stringify(value) : ''
       } else {
         input.value = value == null ? '' : String(value)
       }
@@ -566,6 +570,7 @@ function createCommercialInvestmentComposerHost({
       asOf: null,
       generatedAt: null,
       couponsById: {},
+      cashflowsById: {},
       offeringsById: {},
       priceCalendar: null,
       bubor: null,
@@ -600,6 +605,7 @@ function createCommercialInvestmentComposerHost({
       asOf: loaded.asOf,
       generatedAt: loaded.generatedAt || null,
       couponsById: {},
+      cashflowsById: {},
       offeringsById: {},
       priceCalendar: priceCalendar || null,
       bubor: bubor || null,
@@ -780,17 +786,45 @@ function createCommercialInvestmentComposerHost({
       }
     }
 
+    let cashflow = commercialMarketFamilyState.cashflowsById?.[seriesId] || null
+    if (!cashflow && familyEntry?.composerProfile === 'coupon-bearing') {
+      cashflow = await marketDataLoader.loadCashflow(family, seriesId)
+      if (token !== commercialMarketApplyToken) {
+        return
+      }
+      if (cashflow) {
+        commercialMarketFamilyState.cashflowsById = {
+          ...(commercialMarketFamilyState.cashflowsById || {}),
+          [seriesId]: cashflow
+        }
+      }
+    }
+
     const patch = buildMarketAutofillPatch({
       family,
       series,
       quote: lookup.quote,
       coupons,
       offering,
+      cashflow,
       current,
       bubor: commercialMarketFamilyState.bubor,
       settlementCalendar: commercialMarketFamilyState.settlementCalendar
     })
     clearMarketableFieldsMissingFromPatch(family, patch.sourced)
+    // Engine-sync cashflow fields are not marketable-required; clear when absent
+    // so series switches cannot leave stale interestPayed maps (ADR 0049).
+    const sourcedSet = new Set(patch.sourced || [])
+    for (const name of ['face', 'akkCashflowInterestByPaymentIso', 'periodMonths']) {
+      if (sourcedSet.has(name)) continue
+      const selector = commercialMarketFieldSelectors(family)?.[name]
+      if (!selector || !commercialInvestmentForm) continue
+      const input = commercialInvestmentForm.querySelector(selector)
+      if (!input) continue
+      input.value = ''
+      delete input.dataset.marketSourced
+      input.removeAttribute('title')
+    }
     applyCommercialMarketFields(family, patch.fields)
     syncCommercialMarketFieldChrome(family, patch.sourced)
     const periodRate =

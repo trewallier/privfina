@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 2,
+  "id": "A270422B20",
+  "family": "ktv",
+  "source": {
+    "id": "akk-getCashflow",
+    "host": "www.akk.hu",
+    "query": "getCashflow",
+    "disclaimer": "ÁKK getCashflow schedule (period rates and interestPayed per face)."
+  },
+  "cols": ["date", "principal", "interest", "interestPayed", "isInterest", "isPrincipal"],
+  "rows": [
+    ["2020-01-15", -10000, null, null, false, true],
+    ["2026-10-22", null, 5.65, 144, true, false],
+    ["2027-01-22", null, 5.5, 141, true, false],
+    ["2027-04-22", 10000, null, null, true, true]
+  ]
+}

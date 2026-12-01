@@ -25,6 +25,8 @@ import {
   pickCouponRatePct,
   pickFirstOfferingPaymentDate,
   pickPurchasePricePct,
+  paymentDatesFromCashflow,
+  akkCashflowInterestByPaymentIsoFromFile,
   inferMappCouponFrequencyMonths,
   resolveCommercialDayCountAutofill,
   resolveSaleWindow
@@ -633,7 +635,7 @@ describe('market-data-autofill', () => {
     expect(ktv.fields.annualCouponRatePct).toBeUndefined()
   })
 
-  it('resolves FLOAT ktv annualCouponRatePct from BUBOR + VIBER (ADR 0047)', () => {
+  it('resolves FLOAT ktv annualCouponRatePct from BUBOR + VIBER when coupons absent (ADR 0047/0049)', () => {
     const bubor = {
       series: {
         '3M': {
@@ -719,6 +721,118 @@ describe('market-data-autofill', () => {
       current: { purchaseDate: '2026-11-02' }
     })
     expect(missingCalendar.softHints?.[0]).toMatch(/settlement calendar missing/i)
+  })
+
+  it('FLOAT prefers cashflow-derived coupons and only BUBOR-fills null Rate % (ADR 0049)', () => {
+    const bubor = {
+      series: {
+        '3M': {
+          rows: [
+            ['2026-08-19', 5.54],
+            ['2026-10-19', 9.99]
+          ]
+        }
+      }
+    }
+    const settlementCalendar = {
+      years: [
+        {
+          year: 2026,
+          closed: ['2026-08-20', '2026-08-21', '2026-10-23'],
+          open: ['2026-08-08']
+        }
+      ]
+    }
+    const cashflow = {
+      schemaVersion: 2,
+      id: 'A270422B20',
+      family: 'ktv',
+      source: { query: 'getCashflow' },
+      cols: ['date', 'principal', 'interest', 'interestPayed', 'isInterest', 'isPrincipal'],
+      rows: [
+        ['2020-01-15', -10000, null, null, false, true],
+        ['2026-10-22', null, 5.65, 144, true, false],
+        ['2027-01-22', null, 5.5, 141, true, false],
+        ['2027-04-22', 10000, null, null, true, true]
+      ]
+    }
+    expect(paymentDatesFromCashflow(cashflow)).toEqual([
+      '2020-01-15',
+      '2026-10-22',
+      '2027-01-22',
+      '2027-04-22'
+    ])
+    expect(akkCashflowInterestByPaymentIsoFromFile(cashflow)?.['2027-01-22']).toEqual({
+      interestPayed: 141,
+      interest: 5.5
+    })
+
+    const couponsFromCashflow = {
+      cols: ['from', 'to', 'rate'],
+      // Exclusive ends (payment − 1) — no shared day with the next From.
+      rows: [
+        ['2020-01-15', '2026-10-21', 5.65],
+        ['2026-10-22', '2027-01-21', 5.5],
+        ['2027-01-22', '2027-04-21', 5.4]
+      ]
+    }
+    const patch = buildMarketAutofillPatch({
+      family: 'ktv',
+      series: {
+        id: 'A270422B20',
+        issue: '2020-01-15',
+        mat: '2027-04-22',
+        iType: 'FLOAT',
+        face: 10000
+      },
+      quote: { d: '2026-11-02', ask: 100.1, bid: 99.8 },
+      coupons: couponsFromCashflow,
+      cashflow,
+      offering: null,
+      bubor,
+      settlementCalendar,
+      current: { purchaseDate: '2026-11-02' }
+    })
+    // Published covering coupon rate wins over BUBOR (9.99).
+    expect(patch.fields.annualCouponRatePct).toBe(5.5)
+    expect(patch.fields.face).toBe(10000)
+    expect(patch.fields.akkCashflowInterestByPaymentIso?.['2027-01-22']?.interestPayed).toBe(141)
+    // Cashflow payment dates drive the schedule when offering is absent.
+    expect(patch.fields.couponSchedule?.map((r) => r.from)).toEqual([
+      '2020-01-15',
+      '2026-10-22',
+      '2027-01-22',
+      '2027-04-22'
+    ])
+    // Period starting 2026-10-22 carries published 5.5 — must not be overwritten by BUBOR 9.99.
+    expect(patch.fields.couponSchedule?.find((r) => r.from === '2020-01-15')?.rate).toBe(5.65)
+    expect(patch.fields.couponSchedule?.find((r) => r.from === '2026-10-22')?.rate).toBe(5.5)
+    // Future From with a published cashflow rate must not be wiped to null.
+    expect(patch.fields.couponSchedule?.find((r) => r.from === '2027-01-22')?.rate).toBe(5.4)
+    expect(patch.softHints).toEqual([])
+  })
+
+  it('period-turn purchase prefers cashflow coupon rate over prior band (ADR 0049)', () => {
+    const coupons = {
+      cols: ['from', 'to', 'rate'],
+      rows: [
+        ['2020-01-15', '2026-10-21', 5.65],
+        ['2026-10-22', '2027-01-21', 5.5]
+      ]
+    }
+    const onTurn = buildMarketAutofillPatch({
+      family: 'ktv',
+      series: {
+        id: 'A270422B20',
+        issue: '2020-01-15',
+        mat: '2027-04-22',
+        iType: 'FLOAT'
+      },
+      quote: { d: '2026-10-22' },
+      coupons,
+      current: { purchaseDate: '2026-10-22' }
+    })
+    expect(onTurn.fields.annualCouponRatePct).toBe(5.5)
   })
 
   it('does not invent FLOAT rates from coupons for FIX ktv without coupons', () => {

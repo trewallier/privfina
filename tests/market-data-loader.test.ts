@@ -222,6 +222,34 @@ describe('market-data-loader', () => {
     expect(await loader.loadRetailInterest()).toBeNull()
   })
 
+  it('loads ÁKK getCashflow schedules when present (ADR 0049)', async () => {
+    const loader = createMarketDataLoader({
+      baseUrl: '/privfina/',
+      fetchImpl: createFixtureFetch()
+    })
+    const cashflow = await loader.loadCashflow('ktv', 'A270422B20')
+    expect(cashflow?.schemaVersion).toBe(2)
+    expect(cashflow?.id).toBe('A270422B20')
+    expect(cashflow?.source?.query).toBe('getCashflow')
+    expect(cashflow?.cols).toEqual([
+      'date',
+      'principal',
+      'interest',
+      'interestPayed',
+      'isInterest',
+      'isPrincipal'
+    ])
+    expect(cashflow?.rows.find((r: unknown[]) => r[0] === '2027-01-22')).toEqual([
+      '2027-01-22',
+      null,
+      5.5,
+      141,
+      true,
+      false
+    ])
+    expect(await loader.loadCashflow('ktv', 'MISSING')).toBeNull()
+  })
+
   it('loads offering records when present (ROADMAP §6l)', async () => {
     const loader = createMarketDataLoader({
       baseUrl: '/privfina/',
@@ -266,6 +294,7 @@ describe('market-data-loader', () => {
       generatedAt: null
     })
     expect(await loader.loadCoupons('dkj', 'D261223')).toBeNull()
+    expect(await loader.loadCashflow('ktv', 'A270422B20')).toBeNull()
     expect(await loader.loadPriceCalendar()).toBeNull()
     expect(await loader.loadSettlementCalendar()).toBeNull()
     expect(await loader.loadOffering('pmap', 'A270324I22')).toBeNull()

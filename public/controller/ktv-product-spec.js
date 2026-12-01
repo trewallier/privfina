@@ -37,7 +37,7 @@ const KTV_PRODUCT_SPEC = {
       required: true,
       unit: 'percent',
       description:
-        'Published effective annual coupon rate (ga) for FIX, or the FLOAT period rate resolved from indexReset + refs/bubor.json + refs/settlement-calendar.json at calculation / SPA autofill time. Never invent rates; never persist resolved FLOAT rates into families/ktv/coupons.',
+        'Published effective annual coupon rate (ga) for FIX, or the FLOAT period rate from published cashflow-derived coupons when present, else indexReset + refs/bubor.json + refs/settlement-calendar.json at calculation / SPA autofill time. Never invent rates; never persist BUBOR-derived FLOAT rates into families/ktv/coupons (official getCashflow rates may — ADR 0049).',
       constraints: { minimum: 0, maximum: 100 }
     },
     {

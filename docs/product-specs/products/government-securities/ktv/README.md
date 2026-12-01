@@ -36,7 +36,7 @@ Commercial preview may project that current `ga` onto later quarterly turns (fut
 ## Out of Scope
 
 This iteration excludes:
-- Persisting resolved FLOAT (or inferred) rates under `families/ktv/coupons/`
+- Persisting **BUBOR-derived** FLOAT rates under `families/ktv/coupons/` (official ÁKK getCashflow rates may — ADR 0049)
 - Deriving `ga` from quote `ai` or WebKincstár payable %
 - Renaming published market folder `ktv` → `mak`
 - ÖMÁK / other non-KTV ÁKK labels

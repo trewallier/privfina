@@ -5,7 +5,7 @@ family: government-security
 variant: ktv
 productCode: ktv
 displayName: Hungarian Government Bond (MÁK)
-description: Hungarian government bond (Magyar Államkötvény / MÁK; machine id ktv). FIX annual cash coupons from published effective rates; Green series share this host. FLOAT period rates resolve at calculation / SPA time from BUBOR + HU-VIBER via indexReset (ADR 0047) — never written into families/ktv/coupons.
+description: Hungarian government bond (Magyar Államkötvény / MÁK; machine id ktv). FIX annual cash coupons from published effective rates; Green series share this host. FLOAT period rates prefer ÁKK getCashflow-derived coupons (ADR 0049); BUBOR + HU-VIBER via indexReset (ADR 0047) fills gaps only — never write BUBOR-derived rates into families/ktv/coupons.
 
 category: retail-government-bond
 denominationCurrency: HUF
@@ -44,7 +44,7 @@ inputs:
     label: Annual Coupon Rate
     required: true
     unit: percent
-    description: Published effective annual coupon rate (ga) for FIX, or the FLOAT period rate resolved from indexReset + refs/bubor.json + refs/settlement-calendar.json at calculation / SPA autofill time. Never invent rates; never persist resolved FLOAT rates into families/ktv/coupons.
+    description: Published effective annual coupon rate (ga) for FIX, or the FLOAT period rate from published cashflow-derived coupons when present, else indexReset + refs/bubor.json + refs/settlement-calendar.json at calculation / SPA autofill time. Never invent rates; never persist BUBOR-derived FLOAT rates into families/ktv/coupons (official getCashflow rates may — ADR 0049).
     constraints:
       minimum: 0
       maximum: 100
@@ -91,7 +91,7 @@ inputs:
     label: Coupon Schedule
     required: false
     unit: text
-    description: Optional interest periods. Each row needs a start date; end date and rate may be empty for future unknown / FLOAT periods. Commercial autofill maps published coupons and offering paymentDates into this schedule. FLOAT rates resolve via indexReset + published refs — never invent or write into families/ktv/coupons.
+    description: Optional interest periods. Each row needs a start date; end date and rate may be empty for future unknown / FLOAT periods. Commercial autofill maps published coupons, cashflow paymentDates, and offering paymentDates into this schedule. FLOAT prefers cashflow-derived coupon rates; BUBOR fills null Rate % only — never invent or write BUBOR-derived rates into families/ktv/coupons.
     constraints:
       items:
         type: object
@@ -109,6 +109,22 @@ inputs:
           rate:
             type: ["number", "null"]
             description: Annual coupon percent for the period, or null when not yet published / FLOAT fixing missing.
+
+  - name: face
+    type: number
+    label: Face (alapcímlet)
+    required: false
+    unit: currency
+    description: Official ÁKK face / alapcímlet used to scale getCashflow interestPayed to the investor principal (usually 10 000). Engine-sync autofill from series.face; not a user amount field.
+    constraints:
+      minimum: 1
+
+  - name: akkCashflowInterestByPaymentIso
+    type: string
+    label: ÁKK cashflow interest by payment
+    required: false
+    unit: text
+    description: Optional JSON map of payment ISO date → { interestPayed, interest } from published families/*/cashflows/<id>.json. When present, HUF coupon legs scale interestPayed × principal/face (ADR 0049).
 
 outputs:
   - name: annualCouponRatePct
@@ -135,9 +151,9 @@ outputs:
 assumptions:
   - couponModel is floating-coupon because the host also serves FLOAT (BUBOR indexReset). FIX / Green series still use published effective ga with Babakötvény-style first-period stub under ACT/365F (not a FixMÁP ACT/360 covering-band wrap).
   - Machine id stays ktv (ÁKK/allampapir label KTV); display name is Hungarian Government Bond (MÁK).
-  - FIX commercial inputs use the published effective annual coupon rate (ga). FLOAT period ga resolves via indexReset + refs/bubor.json + refs/settlement-calendar.json; null when fixing or calendar year is missing — never invent from quote ai or WebKincstár payable percent.
-  - Do not persist resolved FLOAT (or inferred) rates into families/ktv/coupons; SPA may set in-session form annualCouponRatePct only (ADR 0047).
-  - FLOAT coupon frequency follows indexReset.periodMonths (3); period turns prefer offering paymentDates when present, else maturity-anniversary every periodMonths.
+  - FIX commercial inputs use the published effective annual coupon rate (ga). FLOAT period ga prefers published getCashflow-derived coupons; else indexReset + refs/bubor.json + refs/settlement-calendar.json; null when fixing or calendar year is missing — never invent from quote ai or WebKincstár payable percent.
+  - Never persist BUBOR-derived FLOAT rates into families/ktv/coupons (ADR 0047). Official ÁKK getCashflow rates may populate coupons (ADR 0049). SPA may set in-session form annualCouponRatePct from published coupons or BUBOR gap-fill.
+  - FLOAT coupon frequency follows indexReset.periodMonths (3); period turns prefer cashflow or offering paymentDates when present, else maturity-anniversary every periodMonths.
   - FIX coupon payment frequency is annual (product-type constant for FIX path; not a calculated output).
   - Offering price is par on the first day of offering and par plus accrued interest afterwards.
   - MÁK denominationUnit is 10 000 HUF (official ÁKK alapcímlet); composer principal must be a multiple of 10 000 (DKJ-style).

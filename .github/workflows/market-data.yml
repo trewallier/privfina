@@ -29,6 +29,11 @@ on:
         required: false
         type: boolean
         default: false
+      invalidate_wording_calendars:
+        description: "ADR 0050 cutover — clear tip offering calendars without paymentDatesSource; restore from getCashflow"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: market-data-ingest
@@ -127,6 +132,7 @@ jobs:
           MARKET_OUT_ROOT: ${{ github.workspace }}/out
           MARKET_RAW_DIR: ${{ runner.temp }}/market-raw
           MARKET_REPARSE_PARSE_FAILED: ${{ github.event_name == 'workflow_dispatch' && inputs.reparse_parse_failed && '1' || '' }}
+          MARKET_INVALIDATE_WORDING_CALENDARS: ${{ github.event_name == 'workflow_dispatch' && inputs.invalidate_wording_calendars && '1' || '' }}
         run: ./node_modules/.bin/tsx tools/market-data/cli.ts ci-ingest
 
       - name: Upload published market-data artifact

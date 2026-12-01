@@ -165,7 +165,9 @@ describe('formatCiIngestStepSummary', () => {
       offeringPdfsParseFailed: 1,
       offeringPdfsSkippedNoSchedule: 1,
       offeringsSoftFailed: false,
-      retailInterestSoftFailed: false
+      retailInterestSoftFailed: false,
+      wordingCalendarsCleared: 12,
+      cashflowCalendarsRestored: 4
     })
     expect(md).toContain('#### Offerings — tip')
     expect(md).toContain('#### Offerings — backfill')
@@ -189,6 +191,8 @@ describe('formatCiIngestStepSummary', () => {
     expect(md).toContain('deepest tip-success frontier (archive depth, min)')
     expect(md).toContain('deepest tip-success frontier holders | pmap/P260421/ISSUE')
     expect(md).toContain('shallowest tip-success frontier holders | baba/B260706/ISSUE')
+    expect(md).toContain('wording calendars cleared (ADR 0050) | 12')
+    expect(md).toContain('cashflow calendars restored (ADR 0050) | 4')
     expect(md).toContain('Totals: pdfs tip=1 bf=0 unk=0 | queue tip=1 bf=2 unk=0 | pending tip=0 bf=1 unk=0')
   })
 

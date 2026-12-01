@@ -43,6 +43,7 @@ export interface CiIngestOptions {
   offeringEnvelopesByFamily?: Partial<Record<OfferingFamilyCode, AkkEnvelope>>
   skipOfferings?: boolean
   reparseParseFailed?: boolean
+  invalidateWordingCalendars?: boolean
   promoteWkOrigin?: boolean
   fetchImpl?: typeof fetch
   generatedAt?: string
@@ -90,6 +91,8 @@ export interface CiIngestResult {
   wkOriginSoftFail: number
   webkincstarSoftFailed: boolean
   retailInterestSoftFailed: boolean
+  wordingCalendarsCleared: number
+  cashflowCalendarsRestored: number
   exitCode: typeof EXIT_UPDATED | typeof EXIT_UNCHANGED | typeof EXIT_ERROR
 }
 
@@ -181,6 +184,7 @@ export async function runCiIngest(options: CiIngestOptions): Promise<CiIngestRes
     offeringEnvelopesByFamily: options.offeringEnvelopesByFamily,
     skipOfferings: options.skipOfferings,
     reparseParseFailed: options.reparseParseFailed,
+    invalidateWordingCalendars: options.invalidateWordingCalendars,
     promoteWkOrigin: options.promoteWkOrigin,
     fetchImpl: options.fetchImpl,
     generatedAt: options.generatedAt
@@ -223,6 +227,8 @@ export async function runCiIngest(options: CiIngestOptions): Promise<CiIngestRes
     wkOriginSoftFail: report.wkOriginSoftFail,
     webkincstarSoftFailed: report.webkincstarSoftFailed,
     retailInterestSoftFailed: report.retailInterestSoftFailed,
+    wordingCalendarsCleared: report.wordingCalendarsCleared,
+    cashflowCalendarsRestored: report.cashflowCalendarsRestored,
     exitCode: report.changed ? EXIT_UPDATED : EXIT_UNCHANGED
   }
 

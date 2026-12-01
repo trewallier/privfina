@@ -117,6 +117,10 @@ export interface CiIngestSummaryInput {
   offeringPdfsRefreshDownloaded?: number
   offeringsSoftFailed: boolean
   retailInterestSoftFailed: boolean
+  /** ADR 0050: tip offerings cleared of unknown-source calendars this run. */
+  wordingCalendarsCleared?: number
+  /** ADR 0050: offerings whose paymentDates were upserted from getCashflow. */
+  cashflowCalendarsRestored?: number
 }
 
 function escapeMdCell(value: string): string {
@@ -314,6 +318,8 @@ export function formatCiIngestStepSummary(result: CiIngestSummaryInput): string 
     `| soft-failed | ${result.offeringsSoftFailed} |`,
     `| incomplete PDF refresh queued | ${result.offeringPdfsRefreshQueued ?? 0} |`,
     `| incomplete PDF refresh downloaded | ${result.offeringPdfsRefreshDownloaded ?? 0} |`,
+    `| wording calendars cleared (ADR 0050) | ${result.wordingCalendarsCleared ?? 0} |`,
+    `| cashflow calendars restored (ADR 0050) | ${result.cashflowCalendarsRestored ?? 0} |`,
     '',
     `Totals: pdfs tip=${tip.pdfsDownloaded} bf=${bf.pdfsDownloaded} unk=${unkPdfs} | queue tip=${tip.pdfQueue} bf=${bf.pdfQueue} unk=${unkQueue} | pending tip=${tip.pdfsPending} bf=${bf.pdfsPending} unk=${unkPending}`,
     '',

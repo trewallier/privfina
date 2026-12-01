@@ -78,10 +78,14 @@ import {
   mergeOfferingsState,
   type SeriesIdentityEnrichment
 } from './merge-offerings.ts'
-import type { OfferingFamilyCode } from './offering-families.ts'
+import { OFFERING_FAMILIES, type OfferingFamilyCode } from './offering-families.ts'
 import { couponsFileFromMakPaymentTable } from './mak-offering-coupons.ts'
 import { collectKtvFixCouponSeeds } from './ktv-fix-coupon-seed.ts'
 import { collectOfferingPdfRefreshCandidates } from './offering-pdf-refresh.ts'
+import {
+  applyCashflowCalendarsToOfferings,
+  clearUnknownSourceOfferingCalendars
+} from './offering-calendars.ts'
 import {
   classifyOfferingPdfText,
   extractIssueDate,
@@ -249,6 +253,12 @@ export interface IngestOptions {
    */
   reparseParseFailed?: boolean
   /**
+   * ADR 0050 cutover: clear tip offering calendars that lack a known
+   * `paymentDatesSource` (`pdf-table` | `getCashflow`). Also honored via
+   * `MARKET_INVALIDATE_WORDING_CALENDARS=1`.
+   */
+  invalidateWordingCalendars?: boolean
+  /**
    * Force tip WK-origin promote/rename-merge this run (ADR 0048 cutover).
    * Default ingest already promotes; also honored via `MARKET_PROMOTE_WK_ORIGIN=1`.
    */
@@ -350,6 +360,10 @@ export interface IngestReport extends MergeResult {
   cashflowsFailed: number
   /** Remaining pending + fetch_failed after this run. */
   cashflowsBacklog: number
+  /** ADR 0050: tip offerings cleared of unknown-source calendars this run. */
+  wordingCalendarsCleared: number
+  /** ADR 0050: offerings whose paymentDates were upserted from getCashflow. */
+  cashflowCalendarsRestored: number
   /** Series skipped as no-schedule this run (includes resource type). */
   offeringPdfsSkippedSeries: OfferingPdfSeriesRef[]
   /** Tip listing / queue / PDF progress (Actions summary). */
@@ -922,6 +936,10 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
     options.reparseParseFailed === true ||
     process.env.MARKET_REPARSE_PARSE_FAILED === '1' ||
     process.env.MARKET_REPARSE_PARSE_FAILED === 'true'
+  const invalidateWordingCalendars =
+    options.invalidateWordingCalendars === true ||
+    process.env.MARKET_INVALIDATE_WORDING_CALENDARS === '1' ||
+    process.env.MARKET_INVALIDATE_WORDING_CALENDARS === 'true'
 
   const shouldFetchOfferings =
     !options.skipOfferings &&
@@ -1345,6 +1363,10 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
   let cashflowsFetched = 0
   let cashflowsFailed = 0
   let cashflowsBacklog = cashflowArchiveBacklogCount(previous.cashflowArchive)
+  let wordingCalendarsCleared = 0
+  let cashflowCalendarsRestored = 0
+  let tipCashflowsByFamily: Partial<Record<FamilyCode, Record<string, CashflowFile>>> =
+    {}
 
   if (!options.skipCashflows) {
     // ADR 0049: previous tip + this-run snapshot, ÁKK-identity only (skip WK stubs).
@@ -1423,9 +1445,6 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
     }
 
     // Derive official coupon bands from tip cashflows (previous + this run).
-    const tipCashflowsByFamily: Partial<
-      Record<FamilyCode, Record<string, CashflowFile>>
-    > = {}
     for (const family of CASHFLOW_FAMILIES) {
       tipCashflowsByFamily[family] = {
         ...(previous.families[family].cashflows ?? {}),
@@ -1437,6 +1456,47 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
       couponUpsertsByFamily,
       fromCashflow
     )
+  } else {
+    for (const family of CASHFLOW_FAMILIES) {
+      tipCashflowsByFamily[family] = {
+        ...(previous.families[family].cashflows ?? {})
+      }
+    }
+  }
+
+  // ADR 0050: scrub unknown-source calendars; persist getCashflow paymentDates.
+  {
+    let calendarOfferings: Partial<Record<FamilyCode, Record<string, OfferingFile>>> =
+      offeringsByFamily
+        ? structuredClone(offeringsByFamily)
+        : {}
+    for (const family of OFFERING_FAMILIES) {
+      if (!calendarOfferings[family]) {
+        calendarOfferings[family] = structuredClone(
+          previous.families[family]?.offerings ?? {}
+        )
+      }
+    }
+
+    if (invalidateWordingCalendars) {
+      const scrubbed = clearUnknownSourceOfferingCalendars({
+        offeringsByFamily: calendarOfferings
+      })
+      calendarOfferings = scrubbed.offeringsByFamily
+      wordingCalendarsCleared = scrubbed.cleared
+    }
+
+    const applied = applyCashflowCalendarsToOfferings({
+      offeringsByFamily: calendarOfferings,
+      cashflowsByFamily: tipCashflowsByFamily
+    })
+    calendarOfferings = applied.offeringsByFamily
+    cashflowCalendarsRestored = applied.restored
+
+    if (wordingCalendarsCleared > 0 || cashflowCalendarsRestored > 0) {
+      offeringsByFamily = calendarOfferings
+      offeringsUpdated = true
+    }
   }
 
   // Dual-source or WebKincstár overlay may rewrite same settleDate vs prior tip.
@@ -1541,7 +1601,9 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
     cashflowsEnqueued,
     cashflowsFetched,
     cashflowsFailed,
-    cashflowsBacklog
+    cashflowsBacklog,
+    wordingCalendarsCleared,
+    cashflowCalendarsRestored
   }
 }
 

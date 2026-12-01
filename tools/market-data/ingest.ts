@@ -1175,6 +1175,7 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
               const stub = offeringStubFromListing(dl.row, {
                 paymentDates: parsed.paymentDates,
                 paymentRates: parsed.paymentRates,
+                paymentDatesSource: parsed.paymentDatesSource,
                 dayCount: parsed.dayCount,
                 maturity: parsed.maturity,
                 issue: issueDate

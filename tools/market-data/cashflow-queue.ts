@@ -38,6 +38,7 @@ export function syncCashflowArchiveFromTipSeries(args: {
       family: ref.family,
       status: 'pending',
       fetchedAt: null,
+      failedAt: null,
       contentDigest: null,
       lastError: null
     })
@@ -59,7 +60,8 @@ export function syncCashflowArchiveFromTipSeries(args: {
 
 /**
  * Rank drain candidates: never-fetched (`pending`) first (stable by seriesId),
- * then oldest `fetch_failed` (by seriesId as tie-break when fetchedAt null).
+ * then oldest `fetch_failed` by `failedAt` ascending (missing failedAt last),
+ * seriesId as tie-break.
  */
 export function rankCashflowFetchCandidates(
   documents: CashflowArchiveDocument[]
@@ -69,7 +71,14 @@ export function rankCashflowFetchCandidates(
     .sort((a, b) => a.seriesId.localeCompare(b.seriesId))
   const failed = documents
     .filter((d) => d.status === 'fetch_failed')
-    .sort((a, b) => a.seriesId.localeCompare(b.seriesId))
+    .sort((a, b) => {
+      const aFail = a.failedAt || ''
+      const bFail = b.failedAt || ''
+      if (aFail && bFail && aFail !== bFail) return aFail.localeCompare(bFail)
+      if (aFail && !bFail) return -1
+      if (!aFail && bFail) return 1
+      return a.seriesId.localeCompare(b.seriesId)
+    })
   return [...pending, ...failed]
 }
 
@@ -97,6 +106,7 @@ export function markCashflowFetched(args: {
       family: args.family,
       status: 'fetched' as const,
       fetchedAt: args.fetchedAt,
+      failedAt: null,
       contentDigest,
       lastError: null
     }
@@ -107,6 +117,7 @@ export function markCashflowFetched(args: {
       family: args.family,
       status: 'fetched',
       fetchedAt: args.fetchedAt,
+      failedAt: null,
       contentDigest,
       lastError: null
     })
@@ -120,13 +131,16 @@ export function markCashflowFetchFailed(args: {
   seriesId: string
   family: FamilyCode
   error: string
+  failedAt?: string
 }): CashflowArchiveFile {
+  const failedAt = args.failedAt || new Date().toISOString()
   const documents = args.archive.documents.map((d) => {
     if (d.seriesId !== args.seriesId) return d
     return {
       ...d,
       family: args.family,
       status: 'fetch_failed' as const,
+      failedAt,
       lastError: args.error.slice(0, 500)
     }
   })
@@ -136,6 +150,7 @@ export function markCashflowFetchFailed(args: {
       family: args.family,
       status: 'fetch_failed',
       fetchedAt: null,
+      failedAt,
       contentDigest: null,
       lastError: args.error.slice(0, 500)
     })

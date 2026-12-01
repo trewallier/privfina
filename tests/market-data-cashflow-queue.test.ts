@@ -48,14 +48,36 @@ describe('ÁKK getCashflow queue (ADR 0049)', () => {
       archive,
       seriesId: 'D260930',
       family: 'dkj',
-      error: 'HTTP 500'
+      error: 'HTTP 500',
+      failedAt: '2026-11-30T12:00:00.000Z'
     })
+    expect(withFail.documents.find((d) => d.seriesId === 'D260930')?.failedAt).toBe(
+      '2026-11-30T12:00:00.000Z'
+    )
     const ranked = rankCashflowFetchCandidates(withFail.documents)
     expect(ranked[0]?.seriesId).toBe('A270422B20')
     expect(ranked[1]?.seriesId).toBe('D260930')
     expect(selectCashflowFetches(withFail.documents, 1)).toHaveLength(1)
     expect(selectCashflowFetches(withFail.documents, 1)[0]?.seriesId).toBe('A270422B20')
     expect(MAX_CASHFLOW_FETCHES_PER_RUN).toBe(20)
+
+    // Oldest failures drain before newer ones (failedAt ascending).
+    let twoFails = markCashflowFetchFailed({
+      archive,
+      seriesId: 'D260930',
+      family: 'dkj',
+      error: 'old',
+      failedAt: '2026-11-01T00:00:00.000Z'
+    })
+    twoFails = markCashflowFetchFailed({
+      archive: twoFails,
+      seriesId: 'A270422B20',
+      family: 'ktv',
+      error: 'new',
+      failedAt: '2026-11-30T00:00:00.000Z'
+    })
+    const failedRank = rankCashflowFetchCandidates(twoFails.documents)
+    expect(failedRank.map((d) => d.seriesId)).toEqual(['D260930', 'A270422B20'])
   })
 
   it('normalizes fixture envelope and merges into tree digests', async () => {

@@ -1328,14 +1328,18 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
   if (!options.skipCashflows) {
     const tipRefs: Array<{ seriesId: string; family: FamilyCode }> = []
     const seen = new Set<string>()
+    // ADR 0049 catalog-join scope: skip ADR 0048 WK-origin invent stubs so they
+    // do not compete for the shared ≤20 getCashflow budget.
+    const isAkkCatalogSeries = (s: { id: string; identitySource?: string }) =>
+      s.identitySource !== 'webkincstar.allamkincstar.gov.hu'
     for (const family of CASHFLOW_FAMILIES) {
       for (const s of previous.families[family].series.series) {
-        if (seen.has(s.id)) continue
+        if (seen.has(s.id) || !isAkkCatalogSeries(s)) continue
         seen.add(s.id)
         tipRefs.push({ seriesId: s.id, family })
       }
       for (const s of mergeSnapshotInput.byFamily[family]?.series ?? []) {
-        if (seen.has(s.id)) continue
+        if (seen.has(s.id) || !isAkkCatalogSeries(s)) continue
         seen.add(s.id)
         tipRefs.push({ seriesId: s.id, family })
       }
@@ -1390,7 +1394,8 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
           archive,
           seriesId: doc.seriesId,
           family: doc.family,
-          error: message
+          error: message,
+          failedAt: generatedAt
         })
         cashflowsFailed += 1
       }

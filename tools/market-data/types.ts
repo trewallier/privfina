@@ -95,6 +95,11 @@ export interface CashflowArchiveDocument {
   status: CashflowDocumentStatus
   /** ISO timestamp when last successfully fetched (null while pending/failed). */
   fetchedAt: string | null
+  /**
+   * ISO timestamp of the most recent fetch_failed transition (null until a
+   * failure). Used to drain oldest failures first (ADR 0049).
+   */
+  failedAt?: string | null
   /** Content digest of last successful CashflowFile (null until fetched). */
   contentDigest: string | null
   lastError: string | null

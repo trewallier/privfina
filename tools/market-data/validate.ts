@@ -618,6 +618,12 @@ function validateCashflowArchive(tree: MarketTreeState): void {
     ) {
       throw new ValidateError(`Bad cashflowArchive fetchedAt for ${doc.seriesId}`)
     }
+    if (
+      doc.failedAt != null &&
+      (typeof doc.failedAt !== 'string' || doc.failedAt.trim().length === 0)
+    ) {
+      throw new ValidateError(`Bad cashflowArchive failedAt for ${doc.seriesId}`)
+    }
   }
   const refPath = tree.manifest?.refs?.cashflowArchive
   if (refPath && refPath !== CASHFLOW_ARCHIVE_REF_PATH) {

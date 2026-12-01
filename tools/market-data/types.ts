@@ -45,6 +45,76 @@ export type CouponCol = (typeof COUPON_COLS)[number]
 /** Period window + rate; `to` and `rate` nullable (future / unknown). */
 export type CouponRow = [string, string | null, number | null]
 
+/** ÁKK getCashflow published cols (ADR 0049). */
+export const CASHFLOW_COLS = [
+  'date',
+  'principal',
+  'interest',
+  'interestPayed',
+  'isInterest',
+  'isPrincipal'
+] as const
+export type CashflowCol = (typeof CASHFLOW_COLS)[number]
+/**
+ * One cashflow event: ISO date, principal Δ per face, annual interest %,
+ * HUF paid per face, interest/principal flags.
+ */
+export type CashflowRow = [
+  string,
+  number | null,
+  number | null,
+  number | null,
+  boolean,
+  boolean
+]
+
+export const CASHFLOW_ARCHIVE_REF_PATH = 'refs/cashflow-archive.json' as const
+export const MAX_CASHFLOW_FETCHES_PER_RUN = 20 as const
+
+export type CashflowDocumentStatus = 'pending' | 'fetched' | 'fetch_failed'
+
+export interface CashflowSourceMeta {
+  id: 'akk-getCashflow'
+  host: 'www.akk.hu'
+  query: 'getCashflow'
+  disclaimer: string
+}
+
+export interface CashflowFile {
+  schemaVersion: typeof SCHEMA_VERSION
+  id: string
+  family: FamilyCode
+  source: CashflowSourceMeta
+  cols: typeof CASHFLOW_COLS
+  rows: CashflowRow[]
+}
+
+export interface CashflowArchiveDocument {
+  seriesId: string
+  family: FamilyCode
+  status: CashflowDocumentStatus
+  /** ISO timestamp when last successfully fetched (null while pending/failed). */
+  fetchedAt: string | null
+  /**
+   * ISO timestamp of the most recent fetch_failed transition (null until a
+   * failure). Used to drain oldest failures first (ADR 0049).
+   */
+  failedAt?: string | null
+  /** Content digest of last successful CashflowFile (null until fetched). */
+  contentDigest: string | null
+  lastError: string | null
+}
+
+export interface CashflowArchiveFile {
+  schemaVersion: typeof SCHEMA_VERSION
+  generatedAt: string
+  source: CashflowSourceMeta
+  documents: CashflowArchiveDocument[]
+}
+
+export const CASHFLOW_DISCLAIMER =
+  'Informational republish of ÁKK getCashflow schedule rows; may lag the live security page; not investment advice.' as const
+
 export type DayCountConvention = 'ACT/360' | 'ACT/365F' | '30E/360'
 
 /**
@@ -167,6 +237,8 @@ export interface ManifestRefsPaths {
   priceCalendar?: string
   /** ÁKK public-offering document ledger (ADR 0041). */
   offeringArchive?: string
+  /** ÁKK getCashflow fetch queue / ledger (ADR 0049). */
+  cashflowArchive?: string
 }
 
 export interface ManifestFile {

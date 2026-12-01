@@ -601,6 +601,9 @@ describe('retail interest join → coupons + merge', () => {
       skipWebkincstar: true,
       skipOfferings: true,
       skipSettlementCalendar: true,
+      // Soft-fail case mocks akk.hu only for catalog/rates; skip cashflow queue
+      // so getCashflow 404 retries do not burn the test timeout (ADR 0049).
+      skipCashflows: true,
       generatedAt: '2026-11-03T12:00:00.000Z'
     })
     expect(report.retailInterestSoftFailed).toBe(true)

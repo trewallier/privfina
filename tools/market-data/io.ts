@@ -9,12 +9,16 @@ import {
 } from './normalize-retail-interest.ts'
 import {
   BUBOR_REF_PATH,
+  CASHFLOW_ARCHIVE_REF_PATH,
+  CASHFLOW_COLS,
   FAMILIES,
   INFLATION_REF_PATH,
   OFFERING_ARCHIVE_REF_PATH,
   PRICE_CALENDAR_REF_PATH,
   SETTLEMENT_CALENDAR_REF_PATH,
   type BuborFile,
+  type CashflowArchiveFile,
+  type CashflowFile,
   type PriceCalendarFile,
   MARKET_PATH_SEGMENT,
   QUOTE_COLS,
@@ -82,12 +86,14 @@ function v2TreeHasContent(tree: MarketTreeState): boolean {
     if (fam.series.series.length > 0) return true
     if (Object.keys(fam.quotes).length > 0) return true
     if (Object.keys(fam.coupons).length > 0) return true
+    if (Object.keys(fam.cashflows ?? {}).length > 0) return true
   }
   return (
     tree.inflation != null ||
     tree.bubor != null ||
     tree.settlementCalendar != null ||
     tree.priceCalendar != null ||
+    tree.cashflowArchive != null ||
     tree.offeringArchive != null
   )
 }
@@ -164,6 +170,35 @@ async function loadFamilyDir(
     const code = (err as NodeJS.ErrnoException).code
     if (code !== 'ENOENT') throw err
   }
+  const cashflows: Record<string, CashflowFile> = {}
+  const cashflowsDir = path.join(famDir, 'cashflows')
+  try {
+    const files = await readdir(cashflowsDir)
+    for (const name of files) {
+      if (!name.endsWith('.json')) continue
+      const id = name.slice(0, -'.json'.length)
+      assertSeriesId(id)
+      const c = await readJsonIfExists<CashflowFile>(path.join(cashflowsDir, name))
+      if (!c) continue
+      if (c.id !== id) {
+        throw new Error(`Cashflow file ${name} id mismatch: body.id=${c.id}`)
+      }
+      cashflows[id] = {
+        schemaVersion,
+        id: c.id,
+        family: c.family || family,
+        source: c.source,
+        cols:
+          c.cols?.length === CASHFLOW_COLS.length
+            ? (c.cols as typeof CASHFLOW_COLS)
+            : [...CASHFLOW_COLS],
+        rows: c.rows || []
+      }
+    }
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code
+    if (code !== 'ENOENT') throw err
+  }
   const offerings: Record<string, OfferingFile> = {}
   const offeringsDir = path.join(famDir, 'offerings')
   try {
@@ -186,7 +221,7 @@ async function loadFamilyDir(
     const code = (err as NodeJS.ErrnoException).code
     if (code !== 'ENOENT') throw err
   }
-  return { series, latest, quotes, coupons, offerings }
+  return { series, latest, quotes, coupons, cashflows, offerings }
 }
 
 async function loadTreeAtPath(
@@ -256,6 +291,17 @@ async function loadTreeAtPath(
     ? options?.forceSchemaVersion
       ? bumpSchemaVersion(offeringArchive)
       : offeringArchive
+    : null
+
+  const cashflowArchivePath =
+    tree.manifest?.refs?.cashflowArchive ?? CASHFLOW_ARCHIVE_REF_PATH
+  const cashflowArchive = await readJsonIfExists<CashflowArchiveFile>(
+    path.join(rootDir, cashflowArchivePath)
+  )
+  tree.cashflowArchive = cashflowArchive
+    ? options?.forceSchemaVersion
+      ? bumpSchemaVersion(cashflowArchive)
+      : cashflowArchive
     : null
 
   // Internal-only: load flat retail-interest when present (v1 tip) for coupon lift.
@@ -403,6 +449,13 @@ export async function writeMarketTree(root: string, tree: MarketTreeState): Prom
     await writeFile(abs, canonicalJson(tree.offeringArchive), 'utf8')
   }
 
+  if (tree.cashflowArchive) {
+    const rel = tree.manifest.refs?.cashflowArchive ?? CASHFLOW_ARCHIVE_REF_PATH
+    const abs = path.join(v2, rel)
+    await mkdir(path.dirname(abs), { recursive: true })
+    await writeFile(abs, canonicalJson(tree.cashflowArchive), 'utf8')
+  }
+
   // Never re-publish flat retail-interest under v2.
   const legacyRetail = path.join(v2, 'refs', 'retail-interest.json')
   try {
@@ -428,9 +481,11 @@ async function writeFamily(v2: string, family: FamilyCode, fam: FamilyTreeState)
   const famDir = path.join(v2, 'families', family)
   const quotesDir = path.join(famDir, 'quotes')
   const couponsDir = path.join(famDir, 'coupons')
+  const cashflowsDir = path.join(famDir, 'cashflows')
   const offeringsDir = path.join(famDir, 'offerings')
   await mkdir(quotesDir, { recursive: true })
   await mkdir(couponsDir, { recursive: true })
+  await mkdir(cashflowsDir, { recursive: true })
   await mkdir(offeringsDir, { recursive: true })
   await writeFile(path.join(famDir, 'series.json'), canonicalJson(fam.series), 'utf8')
   await writeFile(path.join(famDir, 'latest.json'), canonicalJson(fam.latest), 'utf8')
@@ -461,6 +516,20 @@ async function writeFamily(v2: string, family: FamilyCode, fam: FamilyTreeState)
     await writeFile(path.join(couponsDir, `${id}.json`), canonicalJson(c), 'utf8')
   }
   await pruneOrphans(couponsDir, couponIds)
+
+  const cashflowIds = new Set<string>()
+  for (const [id, c] of Object.entries(fam.cashflows ?? {})) {
+    assertSeriesId(id)
+    if (c.id !== id) {
+      throw new Error(`Cashflow map key ${id} !== body.id ${c.id}`)
+    }
+    if (c.cols.join(',') !== CASHFLOW_COLS.join(',')) {
+      throw new Error(`Invalid cashflow cols for ${family}/${id}`)
+    }
+    cashflowIds.add(id)
+    await writeFile(path.join(cashflowsDir, `${id}.json`), canonicalJson(c), 'utf8')
+  }
+  await pruneOrphans(cashflowsDir, cashflowIds)
 
   const offeringIds = new Set<string>()
   for (const [id, o] of Object.entries(fam.offerings ?? {})) {

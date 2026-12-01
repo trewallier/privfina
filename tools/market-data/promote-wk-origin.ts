@@ -271,6 +271,16 @@ export async function promoteWkOriginSeries(
       if (mergedCoupons) fam.coupons[canonicalId] = mergedCoupons
       delete fam.coupons[series.id]
 
+      if (!fam.cashflows) fam.cashflows = {}
+      const oldCashflows = fam.cashflows[series.id]
+      const canCashflows = fam.cashflows[canonicalId]
+      if (canCashflows) {
+        fam.cashflows[canonicalId] = { ...canCashflows, id: canonicalId, family }
+      } else if (oldCashflows) {
+        fam.cashflows[canonicalId] = { ...oldCashflows, id: canonicalId, family }
+      }
+      delete fam.cashflows[series.id]
+
       const mergedOffering = mergeOfferingFiles(
         fam.offerings[canonicalId],
         fam.offerings[series.id],

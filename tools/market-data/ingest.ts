@@ -78,7 +78,7 @@ import {
   mergeOfferingsState,
   type SeriesIdentityEnrichment
 } from './merge-offerings.ts'
-import type { OfferingFamilyCode } from './offering-families.ts'
+import { OFFERING_FAMILIES, type OfferingFamilyCode } from './offering-families.ts'
 import { couponsFileFromMakPaymentTable } from './mak-offering-coupons.ts'
 import { collectKtvFixCouponSeeds } from './ktv-fix-coupon-seed.ts'
 import { collectOfferingPdfRefreshCandidates } from './offering-pdf-refresh.ts'
@@ -1466,15 +1466,6 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
 
   // ADR 0050: scrub unknown-source calendars; persist getCashflow paymentDates.
   {
-    const OFFERING_FAMILIES: FamilyCode[] = [
-      'dkj',
-      'pmap',
-      'bmap',
-      'fixmap',
-      'mapp',
-      'baba',
-      'ktv'
-    ]
     let calendarOfferings: Partial<Record<FamilyCode, Record<string, OfferingFile>>> =
       offeringsByFamily
         ? structuredClone(offeringsByFamily)

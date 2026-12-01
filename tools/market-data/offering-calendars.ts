@@ -72,8 +72,9 @@ export function clearUnknownSourceOfferingCalendars(args: {
 }
 
 /**
- * Upsert offering paymentDates from cashflow interest dates.
- * getCashflow wins over pdf-table (ADR 0050). Creates minimal stubs when absent.
+ * Upsert paymentDates onto **existing** tip offerings from cashflow interest dates.
+ * getCashflow wins over pdf-table (ADR 0050). Does **not** invent offering stubs
+ * when no tip offering exists (SPA can still overlay cashflow dates).
  */
 export function applyCashflowCalendarsToOfferings(args: {
   offeringsByFamily: Partial<Record<FamilyCode, Record<string, OfferingFile>>>
@@ -92,22 +93,11 @@ export function applyCashflowCalendarsToOfferings(args: {
     if (!out[fam]) out[fam] = { ...(args.offeringsByFamily[fam] ?? {}) }
     else out[fam] = { ...out[fam] }
     for (const [id, cashflow] of Object.entries(map)) {
+      const prev = out[fam]![id]
+      if (!prev) continue
       const dates = interestPaymentDatesFromCashflow(cashflow)
       if (dates.length === 0) continue
-      const prev = out[fam]![id]
-      const next: OfferingFile = prev
-        ? { ...prev }
-        : {
-            schemaVersion: cashflow.schemaVersion,
-            id,
-            source: {
-              id: 'akk-nyilvanos-ajanlattetel',
-              host: 'www.akk.hu',
-              document: `ÁKK getCashflow calendar for ${id}`,
-              disclaimer:
-                'Informational calendar from ÁKK getCashflow; may be incomplete vs the authoritative PDF; not investment advice.'
-            }
-          }
+      const next: OfferingFile = { ...prev }
       const prevDates = Array.isArray(next.paymentDates) ? next.paymentDates.join(',') : ''
       const nextDates = dates.join(',')
       const already =

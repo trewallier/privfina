@@ -91,6 +91,8 @@ export interface CiIngestResult {
   wkOriginSoftFail: number
   webkincstarSoftFailed: boolean
   retailInterestSoftFailed: boolean
+  wordingCalendarsCleared: number
+  cashflowCalendarsRestored: number
   exitCode: typeof EXIT_UPDATED | typeof EXIT_UNCHANGED | typeof EXIT_ERROR
 }
 
@@ -225,6 +227,8 @@ export async function runCiIngest(options: CiIngestOptions): Promise<CiIngestRes
     wkOriginSoftFail: report.wkOriginSoftFail,
     webkincstarSoftFailed: report.webkincstarSoftFailed,
     retailInterestSoftFailed: report.retailInterestSoftFailed,
+    wordingCalendarsCleared: report.wordingCalendarsCleared,
+    cashflowCalendarsRestored: report.cashflowCalendarsRestored,
     exitCode: report.changed ? EXIT_UPDATED : EXIT_UNCHANGED
   }
 

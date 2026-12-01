@@ -87,4 +87,13 @@ describe('offering calendars from cashflow (ADR 0050)', () => {
     expect(offeringsByFamily.ktv?.A270422B20?.paymentDatesSource).toBe('getCashflow')
     expect(offeringsByFamily.ktv?.A270422B20?.dayCount).toBe('ACT/360')
   })
+
+  it('does not invent an offering stub when tip offering is absent', () => {
+    const { offeringsByFamily, restored } = applyCashflowCalendarsToOfferings({
+      offeringsByFamily: { ktv: {} },
+      cashflowsByFamily: { ktv: { A270422B20: cashflow2027b() } }
+    })
+    expect(restored).toBe(0)
+    expect(offeringsByFamily.ktv?.A270422B20).toBeUndefined()
+  })
 })

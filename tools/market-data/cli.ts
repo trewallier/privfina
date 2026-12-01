@@ -40,6 +40,7 @@ function printHelp(): void {
       [--settlement-calendar-dir <dir>] [--skip-settlement-calendar]
       [--webkincstar-dir <dir>] [--datum YYYY-MM-DD] [--skip-webkincstar]
       [--offerings-dir <dir>] [--skip-offerings] [--reparse-parse-failed]
+      [--invalidate-wording-calendars]
       [--promote-wk-origin]
   market-data ci-ingest --out-root <path> [--baseline-root <path>] [--raw-dir <dir>]
       [--catalog <json>] [--rates <json>] [--allampapir-dir <dir>] [--skip-allampapir]
@@ -49,6 +50,7 @@ function printHelp(): void {
       [--settlement-calendar-dir <dir>] [--skip-settlement-calendar]
       [--webkincstar-dir <dir>] [--datum YYYY-MM-DD] [--skip-webkincstar]
       [--offerings-dir <dir>] [--skip-offerings] [--reparse-parse-failed]
+      [--invalidate-wording-calendars]
       [--promote-wk-origin]
   market-data backfill-webkincstar --root <repo-or-v2> --from YYYY-MM-DD [--to YYYY-MM-DD]
       [--reports name,name] [--weekdays-only] [--skip-durable] [--raw-dir <dir>]
@@ -174,6 +176,7 @@ async function loadOptionalSources(args: string[]): Promise<{
   offeringEnvelopesByFamily?: Partial<Record<OfferingFamilyCode, AkkEnvelope>>
   skipOfferings?: boolean
   reparseParseFailed?: boolean
+  invalidateWordingCalendars?: boolean
 }> {
   const catalogPath = getFlag(args, '--catalog')
   const ratesPath = getFlag(args, '--rates')
@@ -218,6 +221,7 @@ async function loadOptionalSources(args: string[]): Promise<{
     throw new Error('Use either --offerings-dir or --skip-offerings, not both.')
   }
   const reparseParseFailed = hasFlag(args, '--reparse-parse-failed')
+  const invalidateWordingCalendars = hasFlag(args, '--invalidate-wording-calendars')
   const promoteWkOrigin = hasFlag(args, '--promote-wk-origin')
   const webkincstarDatum = getFlag(args, '--datum')
   return {
@@ -243,6 +247,7 @@ async function loadOptionalSources(args: string[]): Promise<{
     offeringEnvelopesByFamily: offeringsDir ? await loadOfferingsDir(offeringsDir) : undefined,
     skipOfferings,
     reparseParseFailed,
+    invalidateWordingCalendars,
     promoteWkOrigin
   }
 }
@@ -281,6 +286,7 @@ async function main(argv: string[]): Promise<number> {
       offeringEnvelopesByFamily: sources.offeringEnvelopesByFamily,
       skipOfferings: sources.skipOfferings,
       reparseParseFailed: sources.reparseParseFailed,
+      invalidateWordingCalendars: sources.invalidateWordingCalendars,
       promoteWkOrigin: sources.promoteWkOrigin
     })
     process.stdout.write(
@@ -349,6 +355,7 @@ async function main(argv: string[]): Promise<number> {
       offeringEnvelopesByFamily: sources.offeringEnvelopesByFamily,
       skipOfferings: sources.skipOfferings,
       reparseParseFailed: sources.reparseParseFailed,
+      invalidateWordingCalendars: sources.invalidateWordingCalendars,
       promoteWkOrigin: sources.promoteWkOrigin
     })
     process.stdout.write(
@@ -441,7 +448,8 @@ async function main(argv: string[]): Promise<number> {
       skipWebkincstar: false,
       offeringEnvelopesByFamily: sources.offeringEnvelopesByFamily,
       skipOfferings: sources.skipOfferings ?? true,
-      reparseParseFailed: sources.reparseParseFailed
+      reparseParseFailed: sources.reparseParseFailed,
+      invalidateWordingCalendars: sources.invalidateWordingCalendars
     })
     process.stdout.write(
       `${JSON.stringify({

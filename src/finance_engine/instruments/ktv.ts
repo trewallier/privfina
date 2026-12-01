@@ -6,7 +6,9 @@
  * the stub as a FixMÁP covering annual band. ADR 0044 ingest ACT/360-when-null
  * is quote fallback only, not product math for the 2037/A witness.
  * FLOAT (§6q / ADR 0047): quarterly ACT/360 payable from resolved period ga;
- * skip periods with null rate; never invent / never write ktv coupons.
+ * skip periods with null rate; never invent / never write BUBOR-derived ktv coupons.
+ * ADR 0049: when ÁKK getCashflow `interestPayed` is supplied for a payment date,
+ * scale HUF by principal/face instead of formula accrual.
  * No productCode forks.
  */
 
@@ -37,6 +39,16 @@ export type KtvRateOutputs = {
   annualCouponRatePct: number
 }
 
+/**
+ * Optional ÁKK getCashflow interest leg keyed by payment ISO (ADR 0049).
+ * `interestPayed` is HUF per published face (usually 10 000).
+ */
+export type KtvAkkCashflowInterestLeg = {
+  interestPayed: number
+  /** Optional annual ga % from cashflow (informational / rate prefer). */
+  interest?: number | null
+}
+
 export type KtvSpecInputs = {
   principal: number
   annualCouponRatePct: number
@@ -53,6 +65,16 @@ export type KtvSpecInputs = {
   paymentDates?: string[]
   /** FLOAT interest period length in months (default 3). */
   periodMonths?: number
+  /**
+   * Official ÁKK alapcímlet / face for scaling getCashflow `interestPayed`
+   * (ADR 0049). Defaults to 10 000 when cashflow legs are present.
+   */
+  face?: number | null
+  /**
+   * Official getCashflow interest legs by payment date. When present with
+   * finite `interestPayed`, coupon HUF uses scaleAkkInterestPayedHuf.
+   */
+  akkCashflowInterestByPaymentIso?: Readonly<Record<string, KtvAkkCashflowInterestLeg>>
 }
 
 function addYearsUtc(date: Date, years: number): Date {
@@ -299,6 +321,44 @@ function periodRatePctForPayment(args: {
 }
 
 /**
+ * Scale ÁKK getCashflow `interestPayed` (HUF per face) to the investor principal.
+ * Returns null when inputs are unusable — caller should fall back to formula.
+ */
+export function scaleAkkInterestPayedHuf(args: {
+  interestPayed: number
+  principal: number
+  face?: number | null
+}): number | null {
+  const payed = Number(args.interestPayed)
+  const principal = Number(args.principal)
+  const face = args.face == null ? 10000 : Number(args.face)
+  if (!Number.isFinite(payed) || payed < 0) return null
+  if (!Number.isFinite(principal) || principal < 0) return null
+  if (!Number.isFinite(face) || !(face > 0)) return null
+  // Exact for multiples of face; otherwise keep proportional (not invented rounding).
+  return (payed * principal) / face
+}
+
+function couponAmountFromCashflowOrFormula(args: {
+  paymentIso: string
+  principal: number
+  face?: number | null
+  cashflowByPayment?: Readonly<Record<string, KtvAkkCashflowInterestLeg>> | null
+  formulaAmount: number
+}): number {
+  const leg = args.cashflowByPayment?.[args.paymentIso]
+  if (leg && leg.interestPayed != null) {
+    const scaled = scaleAkkInterestPayedHuf({
+      interestPayed: Number(leg.interestPayed),
+      principal: args.principal,
+      face: args.face
+    })
+    if (scaled != null) return scaled
+  }
+  return args.formulaAmount
+}
+
+/**
  * Customer cash flows: purchase outflow; annual HUF coupon inflows; principal at maturity.
  * First cash uses payable stub from ga × days/365; later coupons use ga (or schedule bands).
  */
@@ -343,7 +403,14 @@ export function generateKtvAnnualCouponFlows(
       fallbackAnnualRatePct
     })
     if (gp == null) continue
-    const couponAmount = (principal * gp) / 100
+    const formulaAmount = (principal * gp) / 100
+    const couponAmount = couponAmountFromCashflowOrFormula({
+      paymentIso,
+      principal,
+      face: specInputs.face,
+      cashflowByPayment: specInputs.akkCashflowInterestByPaymentIso,
+      formulaAmount
+    })
     flows.push(
       createCashFlow(paymentIso, couponAmount, CashFlowDirection.Inflow, 'investment', description)
     )
@@ -449,12 +516,19 @@ export function generateKtvFloatCouponFlows(
     if (rateRaw == null || !Number.isFinite(Number(rateRaw))) continue
     const ratePct = ensureNonNegativeNumber(Number(rateRaw), 'periodRatePct')
     const periodStartIso = i === 0 ? issueDateIso : turns[i - 1]
-    const amount = accrueInterestAmount({
+    const formulaAmount = accrueInterestAmount({
       principal,
       annualRatePct: ratePct,
       fromIso: periodStartIso,
       toIso: paymentIso,
       dayCount: convention
+    })
+    const amount = couponAmountFromCashflowOrFormula({
+      paymentIso,
+      principal,
+      face: specInputs.face,
+      cashflowByPayment: specInputs.akkCashflowInterestByPaymentIso,
+      formulaAmount
     })
     if (amount > 0) {
       flows.push(

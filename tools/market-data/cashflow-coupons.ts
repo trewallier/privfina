@@ -46,8 +46,12 @@ export function cashflowHasDefinedInterestRates(
 
 /**
  * Build coupon bands from getCashflow rows.
- * Each interest row with a rate becomes `[prevEventDate, paymentDate, interest]`.
+ * Each interest row with a rate becomes
+ * `[prevEventDate, paymentDate − 1, interest]` (exclusive end, same as offering
+ * FIX bands — adjacent periods must not share an inclusive `to`/`from` day).
  * Previous event is the prior cashflow date (issue or last payment).
+ * Period-turn purchase dates therefore pick the rate of the period *starting*
+ * that day (ADR 0049 / locked FLOAT 2027/B witness).
  */
 export function couponsFileFromAkkCashflow(
   cashflow: CashflowFile
@@ -62,14 +66,17 @@ export function couponsFileFromAkkCashflow(
     if (!isIsoDate(paymentDate)) continue
     const prev = i > 0 ? rows[i - 1]![0] : null
     const from = isIsoDate(prev) ? prev : paymentDate
-    // Closed band ending on the payment date (inclusive display via SPA merge).
-    // Prefer `to` = paymentDate so pickCouponRatePct on payment day matches.
-    // When from === paymentDate (degenerate), use paymentDate as from and null to.
+    // Degenerate (no prior event): open-ended from the payment date.
     if (from === paymentDate) {
       couponRows.push([paymentDate, null, Number(row[2])])
-    } else {
-      couponRows.push([from, paymentDate, Number(row[2])])
+      continue
     }
+    const to = cashflowCouponBandEndExclusive(paymentDate)
+    if (!to || to < from) {
+      // Pathological same-day / bad calendar — skip rather than invent overlap.
+      continue
+    }
+    couponRows.push([from, to, Number(row[2])])
   }
   if (couponRows.length === 0) return null
   return {

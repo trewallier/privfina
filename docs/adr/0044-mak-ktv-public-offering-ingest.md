@@ -4,9 +4,9 @@ Status: accepted
 
 Date: 2026-11-22
 
-Supersedes: ADR 0041 in part — in-scope offering **family list** (six → seven families). Per-family PDF cap and busy-day budget further amended by ADR 0041 §6m follow-on (10 → 20; ≤70 → ≤140). Discovery / archive / soft-fail otherwise remain as in 0041.
+Supersedes: ADR 0041 in part — in-scope offering **family list** (six → seven families). Per-family PDF cap and busy-day budget further amended by ADR 0041 §6m follow-on (10 → 20; ≤70 → ≤140). Discovery / archive / soft-fail otherwise remain as in 0041. **Calendar path:** FLOAT quarterly fordulónap wording expansion is withdrawn by [ADR 0050](0050-official-coupon-calendars-pdf-table-or-getcashflow.md) (tables + getCashflow only).
 
-Related: 0034, 0035, 0038, 0039, 0041, 0042, ROADMAP §6j / §6k
+Related: 0034, 0035, 0038, 0039, 0041, 0042, 0049, 0050, ROADMAP §6j / §6k / §6s
 
 ## Context
 

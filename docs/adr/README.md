@@ -45,7 +45,8 @@ Recent decisions
 - `0046-mnb-settlement-calendar-published-refs.md` — same workflow also fetches MNB elszámolásforgalmi XLSX calendars; publishes `refs/settlement-calendar.json` (`HU-VIBER` closed/open exceptions; year-replace on revision; ROADMAP §6p).
 - `0047-mak-float-bubor-resolve-without-coupon-write.md` — FLOAT MÁK resolves 3M BUBOR via YAML `indexReset` + VIBER T−3 at runtime; never writes **derived** rates to `families/ktv/coupons/` (ROADMAP §6q). Partially superseded by ADR 0049 for official ÁKK `getCashflow` coupon writes.
 - `0048-webkincstar-backfill-series-identity.md` — historical WebKincstár backfill may create marked `identitySource: 'webkincstar.allamkincstar.gov.hu'` series stubs; ÁKK still preferred; ISSUE offerings null-fill WK-origin only (ROADMAP §6m).
-- `0049-akk-getcashflow-ingest-and-official-coupon-rates.md` — Actions-only ÁKK `getCashflow` ≤20/run queue; publish `cashflows/<id>.json` + official rate bands into coupons; BUBOR remains gap-fill only (ROADMAP §6r).
+- `0049-akk-getcashflow-ingest-and-official-coupon-rates.md` — Actions-only ÁKK `getCashflow` ≤20/run queue; publish `cashflows/<id>.json` + official rate bands into coupons; BUBOR remains gap-fill only (ROADMAP §6r). Partially extended by ADR 0050 (cashflow may persist offering calendars).
+- `0050-official-coupon-calendars-pdf-table-or-getcashflow.md` — published `paymentDates` only from PDF tables or getCashflow; wording expansion forbidden; cutover scrub + `paymentDatesSource` (ROADMAP §6s).
 - Bundle lineage persistence (ADR 0012 / 0013 consequences) is implemented in code; see `InstrumentBundle` in `src/finance_engine/models.ts`.
 - Evaluation-result caching lives in `src/finance_engine/eval_cache.ts` (browser dual-surface `public/eval-cache.js` retired under ROADMAP §6a / ADR 0032).
 

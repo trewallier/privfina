@@ -1,0 +1,41 @@
+# 0050 — Official coupon calendars (PDF table or getCashflow only)
+
+Status: accepted
+
+Date: 2026-12-01
+
+Supersedes: ADR 0041 / 0044 **in part** — wording→anniversary expansion of offering PDF prose (“minden év …”) is **no longer** an allowed path to published `paymentDates`. Extends ADR 0049 — ÁKK `getCashflow` may **persist** coupon payment calendars onto `offerings/<id>.json` (not SPA-only overlay).
+
+Related: 0034, 0038, 0041, 0044, 0047, 0049, ROADMAP §6s / §6k / §6r
+
+## Context
+
+- Tip `families/*/offerings/<id>.json` stored `paymentDates` from the offering PDF parser fallback chain. Two steps **synthesized** calendars from recurring wording rather than printed tables:
+  - FLOAT MÁK rábocsátás: “kamatperiódus fordulónapja … minden év január 22., április 22. …” expanded every turn after issue (2027/B invents `2020-01-22` though getCashflow’s first interest pay is `2020-04-22`).
+  - Babakötvény: “A kamat fizetése … minden év …” annual expansion.
+- Official ÁKK security-page cashflow (`getCashflow`, ADR 0049) and true PDF **tables** / explicit date lists are authoritative. Runtime anniversary invent (SPA `deriveFirstCouponDate`, FLOAT maturity-back turns) remains gap-fill only and must never be written to tip offerings/coupons.
+- Speculated tip calendars are sticky: listing merge preserves prior `paymentDates`, so a parser fix alone does not scrub live tip without an explicit cutover.
+
+## Decision
+
+- **Allowed published coupon calendars**
+  1. PDF **table / explicit date-list** extractors: FixMÁP/PMÁP kamatfizetés lists, MÁK annual date±rate tables, MÁPP Kamatteljesítés tables.
+  2. ÁKK xpose **`getCashflow`** interest (and principal repayment) event dates.
+- **Forbidden as published sources:** wording→anniversary expansion of fordulónap / “minden év …” prose; BUBOR- or quote-inferred calendars.
+- **Provenance:** optional additive `paymentDatesSource: 'pdf-table' | 'getCashflow'` on offering JSON (schemaVersion 2). Omit when calendar empty. Precedence when both exist: **getCashflow > pdf-table**.
+- **Ingest:** table parse success stamps `pdf-table`. After cashflow publish, upsert matching offering `paymentDates` from cashflow interest dates and stamp `getCashflow`. Engine/SPA anniversary invent stays runtime-only.
+- **Cutover:** `workflow_dispatch` input `invalidate_wording_calendars` (env `MARKET_INVALIDATE_WORDING_CALENDARS=1`) clears tip offering calendars that lack a known `paymentDatesSource`; same run restores from cashflow where drained; incomplete PDF refresh re-fills table-capable series under the existing ≤20/family cap. Do not leave the flag on for routine schedules after the first successful scrub.
+- Families without getCashflow today (`baba` / `fixmap` / `mapp`) may have empty published calendars until a table parse or a later ADR extends cashflow — soft-hint, not wording invent.
+
+## Consequences
+
+- FLOAT rábocsátás / baba wording-only PDFs no longer populate tip `paymentDates`.
+- 2027/B and peers take calendars from getCashflow once fetched; SPA continues to prefer cashflow dates when present.
+- Incomplete offering refresh sees cleared calendars as incomplete and may re-download transcribed ISSUEs for table re-parse.
+- Extending getCashflow to `baba` / FixMÁP / MÁP+ is a follow-on, not required to land this ADR.
+
+## Out of scope
+
+- Extending the getCashflow family list.
+- Re-downloading every historical PDF on day one.
+- Changing ADR 0034 quote budget or cashflow ≤20/run cap.

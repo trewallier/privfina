@@ -656,6 +656,26 @@ Plan slices (implement in order; each slice should stay PR-sized)
 Out of scope for §6q
 - Writing FLOAT or FIX rates into `families/ktv/coupons/`; FIX coupon ingest from ÁKK `coupon`; labor-law calendars; browser CORS to official hosts.
 
+#### 6r) ÁKK getCashflow ingest — official rates + interestPayed (ADR 0049)
+Goal: ingest ÁKK xpose3 `getCashflow` for ÁKK-identity tip catalog series (`DKJ` / `PMÁP` / `BMÁP` / `KTV`; exclude ADR 0048 WK-origin invent stubs), publish `families/*/cashflows/<id>.json` (including `interestPayed`), and upsert official period rates into `coupons/<id>.json`. Retire heuristics where cashflow is present: BUBOR overlay only fills **null** Rate % rows; FIX catalog seed / incomplete-PDF refresh skip series with cashflow-defined rates; prefer cashflow payment dates over anniversary invent. Partially supersedes ADR 0047’s “never write FLOAT rates” for **official ÁKK cashflow only** (BUBOR-derived still never written). Deliver as a **gh-stack**. Temporary tip→`master` CI head PR only if needed (close, do not merge). Authoritative queue semantics: ADR 0049.
+
+Constraints
+- Actions-only; browser never calls akk.hu.
+- Separate capped queue: **≤20** `getCashflow` GETs per run (`refs/cashflow-archive.json`); do not expand ADR 0034’s two-GET quote budget.
+- Each run syncs ÁKK-identity tip series into the queue (`pending` when missing); drain never-fetched first, then oldest `fetch_failed` by archive `failedAt`. Pre-existing tip backlog drains across subsequent daily runs. `fetched` is terminal in v1 (no periodic refresh).
+- Precedence when cashflow defines rates: getCashflow > offering PDF `paymentRates` > retailInterest / FIX catalog seed > BUBOR T−3 gap-fill (runtime only).
+- Out of scope: `getAuctionSecurity`, `getOutstanding`, `getMarketMakers`.
+
+Plan slices (implement in order; each slice should stay PR-sized)
+- [x] ADR 0049 + ROADMAP / ownership / spec / probe note: getCashflow boundary + partial supersession of ADR 0047.
+- [ ] Market-data: cashflow archive queue ≤20, fetch `getCashflow`, publish `cashflows/<id>.json`, fixtures + validate (no coupon upsert yet).
+- [ ] Market-data: derive coupon upserts from cashflow; precedence over FIX seed / offering PDF; skip redundant seed/refresh.
+- [ ] Engine: prefer published coupon rates; scale `interestPayed` by `principal/face`; BUBOR gap-fill only; goldens vs 2027/B.
+- [ ] SPA: load cashflows (soft-miss); autofill prefers coupons; FLOAT BUBOR overlay only on null Rate %; prefer cashflow/offering dates over anniversary invent; tests + docs.
+
+Out of scope for §6r
+- Auction / outstanding / market-maker ingest; writing BUBOR-derived rates into coupons; browser CORS to official hosts.
+
 ### 7) Client Storage Hardening And Multi-Backend Architecture
 Goal: keep private data device-local and GitHub Pages–compatible, relieve `localStorage` pressure before analytics/CSV/scenario growth (§5–§6), and introduce one persistence port that can host `localStorage`, IndexedDB, and (later) encrypted cloud without controller rewrites. Builds on ADR 0004 (unsynced browser storage + export/import), ADR 0012 / 0018 (instrument bundle persistence); new ADR required for the storage port. Consistency debt today: `public/storage.js` swallows load errors and does not surface `QuotaExceededError` (address in the port slices below).
 

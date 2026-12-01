@@ -758,8 +758,8 @@ describe('market-data-autofill', () => {
         ['2027-04-22', 10000, null, null, true, true]
       ]
     }
+    // Interest-filtered (excludes issue-only principal 2020-01-15) — matches tip upsert.
     expect(paymentDatesFromCashflow(cashflow)).toEqual([
-      '2020-01-15',
       '2020-04-22',
       '2026-10-22',
       '2027-01-22',

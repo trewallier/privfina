@@ -745,33 +745,20 @@ export function overlayKtvFloatRatesOntoCouponSchedule(
  * @param {object|null|undefined} cashflow
  * @returns {string[]}
  */
+/**
+ * Interest payment dates from ÁKK getCashflow (isInterest / interest / interestPayed).
+ * Excludes issue-only principal legs — matches tip offering upsert (ADR 0050).
+ * @param {object|null|undefined} cashflow
+ * @returns {string[]}
+ */
 export function paymentDatesFromCashflow(cashflow) {
   if (!cashflow || !Array.isArray(cashflow.rows)) return []
-  const cols = Array.isArray(cashflow.cols) ? cashflow.cols : []
-  const dateIdx = cols.indexOf('date')
-  const d = dateIdx >= 0 ? dateIdx : 0
-  const out = []
-  for (const row of cashflow.rows) {
-    const iso = Array.isArray(row) ? String(row[d] || '').trim() : String(row?.date || '').trim()
-    if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && !out.includes(iso)) out.push(iso)
-  }
-  return out.sort()
-}
-
-/**
- * First ÁKK getCashflow interest payment date (isInterest / interest / interestPayed).
- * Prefer over offering-only anniversary turns (ADR 0050).
- * @param {object|null|undefined} cashflow
- * @returns {string|null}
- */
-export function pickFirstCashflowInterestPaymentDate(cashflow) {
-  if (!cashflow || !Array.isArray(cashflow.rows)) return null
   const cols = Array.isArray(cashflow.cols) ? cashflow.cols : []
   const dateIdx = cols.indexOf('date') >= 0 ? cols.indexOf('date') : 0
   const interestFlagIdx = cols.indexOf('isInterest')
   const interestIdx = cols.indexOf('interest') >= 0 ? cols.indexOf('interest') : 2
   const payedIdx = cols.indexOf('interestPayed') >= 0 ? cols.indexOf('interestPayed') : 3
-  const dates = []
+  const out = []
   for (const row of cashflow.rows) {
     if (!Array.isArray(row)) continue
     const iso = String(row[dateIdx] || '').trim()
@@ -781,9 +768,19 @@ export function pickFirstCashflowInterestPaymentDate(cashflow) {
       row[interestIdx] != null && Number.isFinite(Number(row[interestIdx]))
     const hasPayed =
       row[payedIdx] != null && Number.isFinite(Number(row[payedIdx]))
-    if (flagged || hasRate || hasPayed) dates.push(iso)
+    if ((flagged || hasRate || hasPayed) && !out.includes(iso)) out.push(iso)
   }
-  dates.sort()
+  return out.sort()
+}
+
+/**
+ * First ÁKK getCashflow interest payment date.
+ * Prefer over offering-only anniversary turns (ADR 0050).
+ * @param {object|null|undefined} cashflow
+ * @returns {string|null}
+ */
+export function pickFirstCashflowInterestPaymentDate(cashflow) {
+  const dates = paymentDatesFromCashflow(cashflow)
   return dates[0] || null
 }
 

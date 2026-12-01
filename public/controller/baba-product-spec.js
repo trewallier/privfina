@@ -58,7 +58,7 @@ const BABA_PRODUCT_SPEC = {
       required: false,
       unit: 'date',
       description:
-        'First interest payment date. Prefer PDF-table offering paymentDates when present (2045/S — every 1 February; first 2027-02-01). Wording-only “minden év …” expansion is not published (ADR 0050); soft-hint until a table or later cashflow source lands.'
+        'First interest payment date. Prefer PDF-table offering paymentDates when present. Wording-only “minden év …” expansion is not published (ADR 0050) — tip calendars may be empty until a table parse or later cashflow source; runtime anniversary invent remains gap-fill only.'
     },
     {
       name: 'dayCountConvention',

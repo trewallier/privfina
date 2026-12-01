@@ -3,6 +3,8 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   cashflowArchiveBacklogCount,
+  collectAkkCashflowTipSeriesRefs,
+  isAkkCatalogCashflowSeries,
   markCashflowFetchFailed,
   markCashflowFetched,
   rankCashflowFetchCandidates,
@@ -30,6 +32,34 @@ describe('ÁKK getCashflow queue (ADR 0049)', () => {
   it('builds getCashflow URL with longName', () => {
     expect(buildCashflowUrl('A270422B20')).toContain('query=getCashflow')
     expect(buildCashflowUrl('A270422B20')).toContain('longName=A270422B20')
+  })
+
+  it('skips WK-origin invent stubs from cashflow tip enqueue (ADR 0049)', () => {
+    expect(isAkkCatalogCashflowSeries({})).toBe(true)
+    expect(isAkkCatalogCashflowSeries({ identitySource: 'www.akk.hu' })).toBe(true)
+    expect(
+      isAkkCatalogCashflowSeries({
+        identitySource: 'webkincstar.allamkincstar.gov.hu'
+      })
+    ).toBe(false)
+
+    const tipRefs = collectAkkCashflowTipSeriesRefs({
+      ktv: [
+        { id: 'A270422B20', identitySource: 'www.akk.hu' },
+        { id: 'WKSTUB001', identitySource: 'webkincstar.allamkincstar.gov.hu' },
+        { id: 'LEGACY001' }
+      ],
+      dkj: [
+        { id: 'D260930' },
+        { id: 'A270422B20', identitySource: 'www.akk.hu' } // dedupe across families
+      ]
+    })
+    expect(tipRefs.map((r) => r.seriesId).sort()).toEqual([
+      'A270422B20',
+      'D260930',
+      'LEGACY001'
+    ])
+    expect(tipRefs.some((r) => r.seriesId === 'WKSTUB001')).toBe(false)
   })
 
   it('syncs tip series as pending and ranks never-fetched first', () => {

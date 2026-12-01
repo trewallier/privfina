@@ -15,6 +15,7 @@ import { fetchAkkSnapshots } from './fetch-akk.ts'
 import { fetchAkkCashflow } from './fetch-akk-cashflow.ts'
 import {
   cashflowArchiveBacklogCount,
+  collectAkkCashflowTipSeriesRefs,
   markCashflowFetchFailed,
   markCashflowFetched,
   selectCashflowFetches,
@@ -1326,24 +1327,17 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
   let cashflowsBacklog = cashflowArchiveBacklogCount(previous.cashflowArchive)
 
   if (!options.skipCashflows) {
-    const tipRefs: Array<{ seriesId: string; family: FamilyCode }> = []
-    const seen = new Set<string>()
-    // ADR 0049 catalog-join scope: skip ADR 0048 WK-origin invent stubs so they
-    // do not compete for the shared ≤20 getCashflow budget.
-    const isAkkCatalogSeries = (s: { id: string; identitySource?: string }) =>
-      s.identitySource !== 'webkincstar.allamkincstar.gov.hu'
+    // ADR 0049: previous tip + this-run snapshot, ÁKK-identity only (skip WK stubs).
+    const tipSeriesByFamily: Partial<
+      Record<FamilyCode, Array<{ id: string; identitySource?: string }>>
+    > = {}
     for (const family of CASHFLOW_FAMILIES) {
-      for (const s of previous.families[family].series.series) {
-        if (seen.has(s.id) || !isAkkCatalogSeries(s)) continue
-        seen.add(s.id)
-        tipRefs.push({ seriesId: s.id, family })
-      }
-      for (const s of mergeSnapshotInput.byFamily[family]?.series ?? []) {
-        if (seen.has(s.id) || !isAkkCatalogSeries(s)) continue
-        seen.add(s.id)
-        tipRefs.push({ seriesId: s.id, family })
-      }
+      tipSeriesByFamily[family] = [
+        ...previous.families[family].series.series,
+        ...(mergeSnapshotInput.byFamily[family]?.series ?? [])
+      ]
     }
+    const tipRefs = collectAkkCashflowTipSeriesRefs(tipSeriesByFamily)
     const synced = syncCashflowArchiveFromTipSeries({
       archive: previous.cashflowArchive,
       tipSeries: tipRefs,

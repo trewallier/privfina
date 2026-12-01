@@ -6,15 +6,50 @@ import { CASHFLOW_SOURCE_META } from './normalize-cashflow.ts'
 import {
   MAX_CASHFLOW_FETCHES_PER_RUN,
   SCHEMA_VERSION,
+  SERIES_IDENTITY_SOURCE_WEBKINCSTAR,
   type CashflowArchiveDocument,
   type CashflowArchiveFile,
   type CashflowFile,
-  type FamilyCode
+  type FamilyCode,
+  type SeriesIdentitySource
 } from './types.ts'
 
 export interface CashflowQueueSeriesRef {
   seriesId: string
   family: FamilyCode
+}
+
+/**
+ * ADR 0049 catalog-join scope: ÁKK-identity tip series only.
+ * Legacy rows omit identitySource (treat as ÁKK). Skip ADR 0048 WK invent stubs.
+ */
+export function isAkkCatalogCashflowSeries(series: {
+  identitySource?: SeriesIdentitySource | string | null
+}): boolean {
+  return series.identitySource !== SERIES_IDENTITY_SOURCE_WEBKINCSTAR
+}
+
+/**
+ * Build unique tip refs for cashflow enqueue from tip series lists.
+ * Filters out WK-origin invent stubs so they do not share the ≤20 budget.
+ */
+export function collectAkkCashflowTipSeriesRefs(
+  seriesByFamily: Partial<
+    Record<FamilyCode, ReadonlyArray<{ id: string; identitySource?: SeriesIdentitySource | string }>>
+  >
+): CashflowQueueSeriesRef[] {
+  const tipRefs: CashflowQueueSeriesRef[] = []
+  const seen = new Set<string>()
+  for (const [family, seriesList] of Object.entries(seriesByFamily)) {
+    if (!seriesList) continue
+    const fam = family as FamilyCode
+    for (const s of seriesList) {
+      if (!s?.id || seen.has(s.id) || !isAkkCatalogCashflowSeries(s)) continue
+      seen.add(s.id)
+      tipRefs.push({ seriesId: s.id, family: fam })
+    }
+  }
+  return tipRefs
 }
 
 /**

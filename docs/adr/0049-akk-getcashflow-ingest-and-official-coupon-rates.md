@@ -18,8 +18,9 @@ Related: 0034, 0038, 0041, 0044, 0045, 0046, 0047, ROADMAP §6r
 ## Decision
 
 - **Actions-only** ingest calls ÁKK `GET …/xpose3-dwh/data?query=getCashflow&longName=<seriesId>` (no browser → akk.hu).
-- **Scope:** tip series from `AKK_SECURITY_TYPES` (`DKJ`, `PMÁP`, `BMÁP`, `KTV`) present in the catalog join — one shared queue.
-- Persist queue state in `refs/cashflow-archive.json`. Each run syncs tip catalog series into the archive as `pending` when missing; drains **≤20** `pending` / `fetch_failed` GETs per run. Rank never-fetched discoveries first, then oldest failures. Pre-existing tip backlog drains across subsequent daily runs.
+- **Scope:** tip series from `AKK_SECURITY_TYPES` (`DKJ`, `PMÁP`, `BMÁP`, `KTV`) present in the **ÁKK catalog join** — one shared queue. Exclude ADR 0048 WebKincstár-origin invent stubs (`identitySource: webkincstar.allamkincstar.gov.hu`) so they do not consume the ≤20 budget until promoted to ÁKK identity.
+- Persist queue state in `refs/cashflow-archive.json`. Each run syncs tip catalog series into the archive as `pending` when missing; drains **≤20** `pending` / `fetch_failed` GETs per run. Rank never-fetched discoveries first (stable by `seriesId`), then oldest failures by archive `failedAt` ascending (`seriesId` tie-break). Pre-existing tip backlog drains across subsequent daily runs.
+- **v1 refresh:** `fetched` is terminal — no periodic re-fetch / digest refresh of already-fetched cashflows in this ADR. Content changes after first success wait for a later ADR/slice that defines stale policy.
 - Publish `data/market/v2/families/{family}/cashflows/<id>.json` (schemaVersion 2) with cols `date`, `principal`, `interest`, `interestPayed`, `isInterest`, `isPrincipal` (compact row tuples). Source attribution `www.akk.hu` / `getCashflow`.
 - When cashflow rows define non-null `interest`, **upsert** derived rate bands into `families/{family}/coupons/<id>.json` (`from` / `to` / `rate`). These are official ÁKK rates — not inventions. Precedence when cashflow defines rates: **getCashflow > offering PDF paymentRates > retailInterest / FIX catalog seed**. BUBOR T−3 remains runtime gap-fill for null / unfixed future periods and **must never** be persisted into coupons.
 - Engine / SPA prefer published coupon rates (and may scale `interestPayed × principal/face` for HUF legs). Overlay BUBOR only onto **null** Rate % rows. Do not invent anniversary calendars when cashflow (or offering) payment dates exist.
@@ -30,7 +31,7 @@ Related: 0034, 0038, 0041, 0044, 0045, 0046, 0047, ROADMAP §6r
 - FLOAT MÁK historical / current fixed rates land in published coupons without inventing from BUBOR; digests grow only from official ÁKK cashflow.
 - ADR 0047 gap-fill path stays for future unfixed turns and for series not yet drained by the ≤20 queue.
 - FIX catalog seed and incomplete-PDF refresh skip series that already have cashflow-defined coupon rates.
-- Ingest report exposes cashflow enqueue / fetch / fail / backlog counters. Soft-fail per series (`fetch_failed`) retries next run; does not block quote publish.
+- Ingest report exposes cashflow enqueue / fetch / fail / backlog counters. Soft-fail per series (`fetch_failed`, with `failedAt`) retries next run; does not block quote publish.
 - Live tip cutover remains `workflow_dispatch` after merge (same posture as other market-data slices).
 
 ## Out of scope

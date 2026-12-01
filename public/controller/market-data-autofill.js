@@ -717,13 +717,13 @@ export function overlayKtvFloatRatesOntoCouponSchedule(
     if (!turnSet.has(from)) {
       return { from: row.from, to: row.to ?? null, rate: existingRate ?? null }
     }
-    // Future period turns stay null — do not invent ahead of BUBOR.
-    if (from > on) {
-      return { from: row.from, to: row.to ?? null, rate: null }
-    }
-    // ADR 0049: keep published cashflow/coupon rates; BUBOR only fills nulls.
+    // ADR 0049: keep published cashflow/coupon rates first (incl. future Froms).
     if (existingRate != null && Number.isFinite(Number(existingRate))) {
       return { from: row.from, to: row.to ?? null, rate: Number(existingRate) }
+    }
+    // Future period turns stay null when unpublished — do not invent ahead of BUBOR.
+    if (from > on) {
+      return { from: row.from, to: row.to ?? null, rate: null }
     }
     const resolved = resolveMakFloatAnnualRatePct({
       periodTurnIso: from,

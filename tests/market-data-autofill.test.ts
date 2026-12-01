@@ -769,9 +769,11 @@ describe('market-data-autofill', () => {
 
     const couponsFromCashflow = {
       cols: ['from', 'to', 'rate'],
+      // Exclusive ends (payment − 1) — no shared day with the next From.
       rows: [
-        ['2020-01-15', '2026-10-22', 5.65],
-        ['2026-10-22', '2027-01-22', 5.5]
+        ['2020-01-15', '2026-10-21', 5.65],
+        ['2026-10-22', '2027-01-21', 5.5],
+        ['2027-01-22', '2027-04-21', 5.4]
       ]
     }
     const patch = buildMarketAutofillPatch({
@@ -805,8 +807,32 @@ describe('market-data-autofill', () => {
     // Period starting 2026-10-22 carries published 5.5 — must not be overwritten by BUBOR 9.99.
     expect(patch.fields.couponSchedule?.find((r) => r.from === '2020-01-15')?.rate).toBe(5.65)
     expect(patch.fields.couponSchedule?.find((r) => r.from === '2026-10-22')?.rate).toBe(5.5)
-    expect(patch.fields.couponSchedule?.find((r) => r.from === '2027-01-22')?.rate).toBeNull()
+    // Future From with a published cashflow rate must not be wiped to null.
+    expect(patch.fields.couponSchedule?.find((r) => r.from === '2027-01-22')?.rate).toBe(5.4)
     expect(patch.softHints).toEqual([])
+  })
+
+  it('period-turn purchase prefers cashflow coupon rate over prior band (ADR 0049)', () => {
+    const coupons = {
+      cols: ['from', 'to', 'rate'],
+      rows: [
+        ['2020-01-15', '2026-10-21', 5.65],
+        ['2026-10-22', '2027-01-21', 5.5]
+      ]
+    }
+    const onTurn = buildMarketAutofillPatch({
+      family: 'ktv',
+      series: {
+        id: 'A270422B20',
+        issue: '2020-01-15',
+        mat: '2027-04-22',
+        iType: 'FLOAT'
+      },
+      quote: { d: '2026-10-22' },
+      coupons,
+      current: { purchaseDate: '2026-10-22' }
+    })
+    expect(onTurn.fields.annualCouponRatePct).toBe(5.5)
   })
 
   it('does not invent FLOAT rates from coupons for FIX ktv without coupons', () => {

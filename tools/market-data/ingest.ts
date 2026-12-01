@@ -22,6 +22,12 @@ import {
   syncCashflowArchiveFromTipSeries
 } from './cashflow-queue.ts'
 import { cashflowFileFromEnvelope } from './normalize-cashflow.ts'
+import {
+  cashflowHasDefinedInterestRates,
+  collectCashflowCouponUpserts,
+  couponsFileFromAkkCashflow,
+  mergeCouponUpsertsPreferring
+} from './cashflow-coupons.ts'
 import { promoteWkOriginSeries } from './promote-wk-origin.ts'
 import { fetchAkkOfferingListings } from './fetch-akk-offerings.ts'
 import { CsrfSession, fetchAllampapirSnapshots } from './fetch-allampapir.ts'
@@ -1101,6 +1107,9 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
           seriesByFamily: Object.fromEntries(
             FAMILIES.map((family) => [family, previous.families[family].series.series])
           ),
+          cashflowsByFamily: Object.fromEntries(
+            FAMILIES.map((family) => [family, previous.families[family].cashflows ?? {}])
+          ),
           alreadyQueuedUuids: queuedUuids
         })
         offeringPdfsRefreshQueued = refresh.rows.length
@@ -1172,10 +1181,14 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
               })
               offeringUpdates.push(stub)
               // ADR 0044: FIX paymentRates → coupons/<id>.json; FLOAT all-null → skip.
+              // ADR 0049: skip when tip already has official getCashflow rates.
+              const tipCashflow =
+                previous.families[dl.row.family]?.cashflows?.[dl.row.seriesId]
               if (
                 dl.row.family === 'ktv' &&
                 Array.isArray(parsed.paymentRates) &&
-                parsed.paymentDates.length > 0
+                parsed.paymentDates.length > 0 &&
+                !cashflowHasDefinedInterestRates(tipCashflow)
               ) {
                 const coupons = couponsFileFromMakPaymentTable({
                   family: 'ktv',
@@ -1296,11 +1309,17 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
       seen.add(s.id)
       return true
     })
+    // Treat tip cashflow-defined rates as already-present (ADR 0049 precedence).
+    const existingForSeed = { ...tipKtv.coupons }
+    for (const [id, cf] of Object.entries(tipKtv.cashflows ?? {})) {
+      const fromCf = couponsFileFromAkkCashflow(cf)
+      if (fromCf) existingForSeed[id] = fromCf
+    }
     const seeds = collectKtvFixCouponSeeds({
       catalog,
       allampapirPricesByPaper,
       series: deduped,
-      existingCoupons: tipKtv.coupons,
+      existingCoupons: existingForSeed,
       offeringCouponUpserts: couponUpsertsByFamily?.ktv
     })
     if (Object.keys(seeds).length > 0) {
@@ -1401,6 +1420,22 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
     if (Object.keys(upserts).length > 0) {
       cashflowUpsertsByFamily = upserts
     }
+
+    // Derive official coupon bands from tip cashflows (previous + this run).
+    const tipCashflowsByFamily: Partial<
+      Record<FamilyCode, Record<string, CashflowFile>>
+    > = {}
+    for (const family of CASHFLOW_FAMILIES) {
+      tipCashflowsByFamily[family] = {
+        ...(previous.families[family].cashflows ?? {}),
+        ...(upserts[family] ?? {})
+      }
+    }
+    const fromCashflow = collectCashflowCouponUpserts({ tipCashflowsByFamily })
+    couponUpsertsByFamily = mergeCouponUpsertsPreferring(
+      couponUpsertsByFamily,
+      fromCashflow
+    )
   }
 
   // Dual-source or WebKincstár overlay may rewrite same settleDate vs prior tip.

@@ -669,7 +669,7 @@ Constraints
 Plan slices (implement in order; each slice should stay PR-sized)
 - [x] ADR 0049 + ROADMAP / ownership / spec / probe note: getCashflow boundary + partial supersession of ADR 0047.
 - [x] Market-data: cashflow archive queue ≤20, fetch `getCashflow`, publish `cashflows/<id>.json`, fixtures + validate (no coupon upsert yet).
-- [ ] Market-data: derive coupon upserts from cashflow; precedence over FIX seed / offering PDF; skip redundant seed/refresh.
+- [x] Market-data: derive coupon upserts from cashflow; precedence over FIX seed / offering PDF; skip redundant seed/refresh.
 - [ ] Engine: prefer published coupon rates; scale `interestPayed` by `principal/face`; BUBOR gap-fill only; goldens vs 2027/B.
 - [ ] SPA: load cashflows (soft-miss); autofill prefers coupons; FLOAT BUBOR overlay only on null Rate %; prefer cashflow/offering dates over anniversary invent; tests + docs.
 

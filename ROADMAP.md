@@ -657,12 +657,12 @@ Out of scope for §6q
 - Writing FLOAT or FIX rates into `families/ktv/coupons/`; FIX coupon ingest from ÁKK `coupon`; labor-law calendars; browser CORS to official hosts.
 
 #### 6r) ÁKK getCashflow ingest — official rates + interestPayed (ADR 0049)
-Goal: ingest ÁKK xpose3 `getCashflow` for tip catalog series (`DKJ` / `PMÁP` / `BMÁP` / `KTV`), publish `families/*/cashflows/<id>.json` (including `interestPayed`), and upsert official period rates into `coupons/<id>.json`. Retire heuristics where cashflow is present: BUBOR overlay only fills **null** Rate % rows; FIX catalog seed / incomplete-PDF refresh skip series with cashflow-defined rates; prefer cashflow payment dates over anniversary invent. Partially supersedes ADR 0047’s “never write FLOAT rates” for **official ÁKK cashflow only** (BUBOR-derived still never written). Deliver as a **gh-stack**. Temporary tip→`master` CI head PR only if needed (close, do not merge).
+Goal: ingest ÁKK xpose3 `getCashflow` for ÁKK-identity tip catalog series (`DKJ` / `PMÁP` / `BMÁP` / `KTV`; exclude ADR 0048 WK-origin invent stubs), publish `families/*/cashflows/<id>.json` (including `interestPayed`), and upsert official period rates into `coupons/<id>.json`. Retire heuristics where cashflow is present: BUBOR overlay only fills **null** Rate % rows; FIX catalog seed / incomplete-PDF refresh skip series with cashflow-defined rates; prefer cashflow payment dates over anniversary invent. Partially supersedes ADR 0047’s “never write FLOAT rates” for **official ÁKK cashflow only** (BUBOR-derived still never written). Deliver as a **gh-stack**. Temporary tip→`master` CI head PR only if needed (close, do not merge). Authoritative queue semantics: ADR 0049.
 
 Constraints
 - Actions-only; browser never calls akk.hu.
 - Separate capped queue: **≤20** `getCashflow` GETs per run (`refs/cashflow-archive.json`); do not expand ADR 0034’s two-GET quote budget.
-- Each run syncs tip catalog series into the queue (`pending` when missing); drain never-fetched first, then `fetch_failed`. Pre-existing tip backlog drains across subsequent daily runs.
+- Each run syncs ÁKK-identity tip series into the queue (`pending` when missing); drain never-fetched first, then oldest `fetch_failed` by archive `failedAt`. Pre-existing tip backlog drains across subsequent daily runs. `fetched` is terminal in v1 (no periodic refresh).
 - Precedence when cashflow defines rates: getCashflow > offering PDF `paymentRates` > retailInterest / FIX catalog seed > BUBOR T−3 gap-fill (runtime only).
 - Out of scope: `getAuctionSecurity`, `getOutstanding`, `getMarketMakers`.
 

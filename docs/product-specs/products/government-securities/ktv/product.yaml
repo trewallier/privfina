@@ -75,7 +75,7 @@ inputs:
     label: First Coupon Date
     required: false
     unit: date
-    description: First interest payment date. Prefer offering paymentDates when autofilled (2037/A — 2026-09-23). FLOAT turns prefer offering paymentDates; else maturity-anniversary every periodMonths.
+    description: First interest payment date. Prefer ÁKK getCashflow interest rows when present (2027/B — 2020-04-22, not offering-only anniversary turns); else offering paymentDates (2037/A — 2026-09-23); else maturity-anniversary every periodMonths.
 
   - name: dayCountConvention
     type: string
@@ -91,7 +91,7 @@ inputs:
     label: Coupon Schedule
     required: false
     unit: text
-    description: Optional interest periods. Each row needs a start date; end date and rate may be empty for future unknown / FLOAT periods. Commercial autofill maps published coupons, cashflow paymentDates, and offering paymentDates into this schedule. FLOAT prefers cashflow-derived coupon rates; BUBOR fills null Rate % only — never invent or write BUBOR-derived rates into families/ktv/coupons.
+    description: Optional interest periods. Each row needs a start date; end date and rate may be empty for future unknown / FLOAT periods. Commercial autofill maps published coupons and payment dates into this schedule — getCashflow dates win over offering paymentDates when cashflow is present (do not insert offering-only anniversary turns ÁKK never paid). FLOAT prefers cashflow-derived coupon rates; BUBOR fills null Rate % only — never invent or write BUBOR-derived rates into families/ktv/coupons.
     constraints:
       items:
         type: object

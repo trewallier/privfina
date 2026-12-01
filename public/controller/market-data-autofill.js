@@ -759,6 +759,38 @@ export function paymentDatesFromCashflow(cashflow) {
 }
 
 /**
+ * First ÁKK getCashflow interest payment date (isInterest), not issue-only rows.
+ * Offering PDF calendars may list anniversary turns with no cashflow leg (2027/B
+ * 2020-01-22) — prefer this when cashflow is present (ADR 0049).
+ * @param {object|null|undefined} cashflow
+ * @returns {string|null}
+ */
+export function pickFirstCashflowInterestPaymentDate(cashflow) {
+  if (!cashflow || !Array.isArray(cashflow.rows)) return null
+  const cols = Array.isArray(cashflow.cols) ? cashflow.cols : []
+  const dateIdx = cols.indexOf('date') >= 0 ? cols.indexOf('date') : 0
+  const interestFlagIdx = cols.indexOf('isInterest')
+  const dates = []
+  for (const row of cashflow.rows) {
+    if (!Array.isArray(row)) continue
+    const iso = String(row[dateIdx] || '').trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) continue
+    const flagged =
+      interestFlagIdx >= 0 ? row[interestFlagIdx] === true : false
+    // Fallback when cols omit isInterest: treat a finite interest / interestPayed as a pay.
+    const interestIdx = cols.indexOf('interest') >= 0 ? cols.indexOf('interest') : 2
+    const payedIdx = cols.indexOf('interestPayed') >= 0 ? cols.indexOf('interestPayed') : 3
+    const hasRate =
+      row[interestIdx] != null && Number.isFinite(Number(row[interestIdx]))
+    const hasPayed =
+      row[payedIdx] != null && Number.isFinite(Number(row[payedIdx]))
+    if (flagged || hasRate || hasPayed) dates.push(iso)
+  }
+  dates.sort()
+  return dates[0] || null
+}
+
+/**
  * Map getCashflow interestPayed by payment date for engine scaling (ADR 0049).
  * @param {object|null|undefined} cashflow
  * @returns {Record<string, { interestPayed: number, interest: number|null }>|null}
@@ -874,14 +906,14 @@ export function buildMarketAutofillPatch({
     }
 
     const cashflowDates = paymentDatesFromCashflow(cashflow)
+    // ADR 0049 / §6r: when getCashflow is present it is the official payment
+    // table — do not merge offering anniversary turns that ÁKK never paid
+    // (2027/B offering lists 2020-01-22; cashflow starts interest on 2020-04-22).
     const offeringWithCashflowDates =
       cashflowDates.length > 0
         ? {
             ...(offering || {}),
-            paymentDates:
-              Array.isArray(offering?.paymentDates) && offering.paymentDates.length > 0
-                ? offering.paymentDates
-                : cashflowDates
+            paymentDates: cashflowDates
           }
         : offering
 
@@ -915,7 +947,8 @@ export function buildMarketAutofillPatch({
     if (series?.issue) {
       setField('issueDate', series.issue)
     }
-    // ROADMAP §6l / §6r: prefer offering or cashflow payment calendar over anniversary invent.
+    // ROADMAP §6l / §6r: prefer cashflow payment calendar when present, else
+    // offering, over anniversary invent.
     // BMÁP / FixMÁP quarterly (3); PMÁP/Babakötvény annual (12); MÁP Plusz series-authored
     // (12 newer annual default; 6 older semi-annual inferred from paymentDates).
     // FLOAT ktv uses indexReset.periodMonths (3).
@@ -929,6 +962,7 @@ export function buildMarketAutofillPatch({
       setField('couponFrequencyMonths', frequencyMonths)
     }
     const firstCoupon =
+      pickFirstCashflowInterestPaymentDate(cashflow) ||
       pickFirstOfferingPaymentDate(offeringWithCashflowDates) ||
       deriveFirstCouponDate(series?.issue, series?.mat, frequencyMonths)
     if (firstCoupon) {

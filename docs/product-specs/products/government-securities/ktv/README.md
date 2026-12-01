@@ -21,7 +21,7 @@ Locked example series **2037/A** (ISIN HU0000407564):
 
 ### FLOAT (ADR 0047 / §6q)
 
-Period annual rate prefers published `families/ktv/coupons/` from ÁKK `getCashflow` (ADR 0049) when present. Otherwise resolves at calculation / SPA autofill time from YAML `indexReset` + published `refs/bubor.json` (3M) + `refs/settlement-calendar.json` (3rd HU-VIBER business day before the **period start** turn). Round 0.01%; floor 0.01%; day-count **ACT/360**. **Never** write **BUBOR-derived** rates into `families/ktv/coupons/` (official getCashflow rates may). SPA overlays BUBOR only onto **null** Rate % rows. Engine may scale getCashflow `interestPayed × principal/face` for HUF legs. Missing fixing/calendar/metadata → null / soft hint.
+Period annual rate prefers published `families/ktv/coupons/` from ÁKK `getCashflow` (ADR 0049) when present. Otherwise resolves at calculation / SPA autofill time from YAML `indexReset` + published `refs/bubor.json` (3M) + `refs/settlement-calendar.json` (3rd HU-VIBER business day before the **period start** turn). Round 0.01%; floor 0.01%; day-count **ACT/360**. **Never** write **BUBOR-derived** rates into `families/ktv/coupons/` (official getCashflow rates may). SPA overlays BUBOR only onto **null** Rate % rows. When cashflow is present, coupon-period Froms follow getCashflow dates (not offering-only anniversary turns ÁKK never paid). Engine may scale getCashflow `interestPayed × principal/face` for HUF legs. Missing fixing/calendar/metadata → null / soft hint.
 
 Locked example **2027/B**: period start turn `2026-10-22` → observation `2026-10-19` → tip BUBOR 3M **5.5%**.
 

@@ -671,7 +671,7 @@ Plan slices (implement in order; each slice should stay PR-sized)
 - [x] Market-data: cashflow archive queue ≤20, fetch `getCashflow`, publish `cashflows/<id>.json`, fixtures + validate (no coupon upsert yet).
 - [x] Market-data: derive coupon upserts from cashflow; precedence over FIX seed / offering PDF; skip redundant seed/refresh.
 - [x] Engine: prefer published coupon rates; scale `interestPayed` by `principal/face`; BUBOR gap-fill only; goldens vs 2027/B.
-- [x] SPA: load cashflows (soft-miss); autofill prefers coupons; FLOAT BUBOR overlay only on null Rate %; prefer cashflow/offering dates over anniversary invent; tests + docs.
+- [x] SPA: load cashflows (soft-miss); autofill prefers coupons; FLOAT BUBOR overlay only on null Rate %; prefer cashflow payment dates over offering (drop offering-only turns ÁKK never paid) then anniversary invent; tests + docs.
 
 Out of scope for §6r
 - Auction / outstanding / market-maker ingest; writing BUBOR-derived rates into coupons; browser CORS to official hosts.

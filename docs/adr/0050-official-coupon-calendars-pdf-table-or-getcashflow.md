@@ -34,6 +34,15 @@ Related: 0034, 0038, 0041, 0044, 0047, 0049, ROADMAP §6s / §6k / §6r
 - Incomplete offering refresh sees cleared calendars as incomplete and may re-download transcribed ISSUEs for table re-parse.
 - Extending getCashflow to `baba` / FixMÁP / MÁP+ is a follow-on, not required to land this ADR.
 
+## Cutover runbook
+
+1. Merge the §6s gh-stack to `master`.
+2. `workflow_dispatch` **market-data** with `invalidate_wording_calendars=true`.
+3. Verify tip `families/ktv/offerings/A270422B20.json`: no `2020-01-22`; `paymentDatesSource: 'getCashflow'`; first interest date `2020-04-22`.
+4. Spot-check FIX 2037/A still `pdf-table`; baba may lack calendars (expected).
+5. Let cashflow ≤20/day and incomplete PDF refresh drain remaining gaps.
+6. Do not leave `invalidate_wording_calendars` on for routine schedules after the first successful scrub.
+
 ## Out of scope
 
 - Extending the getCashflow family list.

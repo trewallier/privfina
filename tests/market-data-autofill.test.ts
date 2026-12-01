@@ -24,6 +24,7 @@ import {
   parseSeriesNameYear,
   pickCouponRatePct,
   pickFirstOfferingPaymentDate,
+  pickFirstCashflowInterestPaymentDate,
   pickPurchasePricePct,
   paymentDatesFromCashflow,
   akkCashflowInterestByPaymentIsoFromFile,
@@ -723,7 +724,7 @@ describe('market-data-autofill', () => {
     expect(missingCalendar.softHints?.[0]).toMatch(/settlement calendar missing/i)
   })
 
-  it('FLOAT prefers cashflow-derived coupons and only BUBOR-fills null Rate % (ADR 0049)', () => {
+  it('FLOAT prefers cashflow-derived coupons and only BUBOR-fills null Rate % (ADR 0049/0050)', () => {
     const bubor = {
       series: {
         '3M': {
@@ -751,6 +752,7 @@ describe('market-data-autofill', () => {
       cols: ['date', 'principal', 'interest', 'interestPayed', 'isInterest', 'isPrincipal'],
       rows: [
         ['2020-01-15', -10000, null, null, false, true],
+        ['2020-04-22', null, 0.16, 4, true, false],
         ['2026-10-22', null, 5.65, 144, true, false],
         ['2027-01-22', null, 5.5, 141, true, false],
         ['2027-04-22', 10000, null, null, true, true]
@@ -758,10 +760,12 @@ describe('market-data-autofill', () => {
     }
     expect(paymentDatesFromCashflow(cashflow)).toEqual([
       '2020-01-15',
+      '2020-04-22',
       '2026-10-22',
       '2027-01-22',
       '2027-04-22'
     ])
+    expect(pickFirstCashflowInterestPaymentDate(cashflow)).toBe('2020-04-22')
     expect(akkCashflowInterestByPaymentIsoFromFile(cashflow)?.['2027-01-22']).toEqual({
       interestPayed: 141,
       interest: 5.5
@@ -771,10 +775,14 @@ describe('market-data-autofill', () => {
       cols: ['from', 'to', 'rate'],
       // Exclusive ends (payment − 1) — no shared day with the next From.
       rows: [
-        ['2020-01-15', '2026-10-21', 5.65],
+        ['2020-01-15', '2020-04-21', 0.16],
+        ['2020-04-22', '2026-10-21', 5.65],
         ['2026-10-22', '2027-01-21', 5.5],
         ['2027-01-22', '2027-04-21', 5.4]
       ]
+    }
+    const offeringWithInventedTurn = {
+      paymentDates: ['2020-01-22', '2020-04-22', '2026-10-22', '2027-01-22', '2027-04-22']
     }
     const patch = buildMarketAutofillPatch({
       family: 'ktv',
@@ -788,7 +796,7 @@ describe('market-data-autofill', () => {
       quote: { d: '2026-11-02', ask: 100.1, bid: 99.8 },
       coupons: couponsFromCashflow,
       cashflow,
-      offering: null,
+      offering: offeringWithInventedTurn,
       bubor,
       settlementCalendar,
       current: { purchaseDate: '2026-11-02' }
@@ -797,15 +805,17 @@ describe('market-data-autofill', () => {
     expect(patch.fields.annualCouponRatePct).toBe(5.5)
     expect(patch.fields.face).toBe(10000)
     expect(patch.fields.akkCashflowInterestByPaymentIso?.['2027-01-22']?.interestPayed).toBe(141)
-    // Cashflow payment dates drive the schedule when offering is absent.
+    // Cashflow table wins over offering — invented 2020-01-22 must not appear.
     expect(patch.fields.couponSchedule?.map((r) => r.from)).toEqual([
       '2020-01-15',
+      '2020-04-22',
       '2026-10-22',
       '2027-01-22',
       '2027-04-22'
     ])
-    // Period starting 2026-10-22 carries published 5.5 — must not be overwritten by BUBOR 9.99.
-    expect(patch.fields.couponSchedule?.find((r) => r.from === '2020-01-15')?.rate).toBe(5.65)
+    expect(patch.fields.couponSchedule?.some((r) => r.from === '2020-01-22')).toBe(false)
+    expect(patch.fields.firstCouponDate).toBe('2020-04-22')
+    expect(patch.fields.couponSchedule?.find((r) => r.from === '2020-01-15')?.rate).toBe(0.16)
     expect(patch.fields.couponSchedule?.find((r) => r.from === '2026-10-22')?.rate).toBe(5.5)
     // Future From with a published cashflow rate must not be wiped to null.
     expect(patch.fields.couponSchedule?.find((r) => r.from === '2027-01-22')?.rate).toBe(5.4)

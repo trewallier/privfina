@@ -1,6 +1,6 @@
 # 0041 — Daily ÁKK public-offering capture into market-data
 
-Status: accepted — **in-scope family list superseded in part by [ADR 0044](0044-mak-ktv-public-offering-ingest.md)** (seven families incl. `ktv` / MÁK). **§6m follow-on:** tip listing unchanged; historical listing driven by a **persisted per-family discovery cursor** (not the tip success frontier); per-family PDF cap **10 → 20** (busy-day worst case ≤140 PDF GETs across seven families). Discovery / archive / soft-fail otherwise remain in force.
+Status: accepted — **in-scope family list superseded in part by [ADR 0044](0044-mak-ktv-public-offering-ingest.md)** (seven families incl. `ktv` / MÁK). **Calendar source superseded in part by [ADR 0050](0050-official-coupon-calendars-pdf-table-or-getcashflow.md)** (published `paymentDates` from PDF **tables** or getCashflow only — wording→anniversary expansion removed). **§6m follow-on:** tip listing unchanged; historical listing driven by a **persisted per-family discovery cursor** (not the tip success frontier); per-family PDF cap **10 → 20** (busy-day worst case ≤140 PDF GETs across seven families). Discovery / archive / soft-fail otherwise remain in force.
 
 Date: 2026-11-18
 

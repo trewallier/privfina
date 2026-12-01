@@ -676,6 +676,24 @@ Plan slices (implement in order; each slice should stay PR-sized)
 Out of scope for §6r
 - Auction / outstanding / market-maker ingest; writing BUBOR-derived rates into coupons; browser CORS to official hosts.
 
+#### 6s) Official coupon calendars — PDF table or getCashflow only (ADR 0050)
+Goal: stop publishing offering `paymentDates` from wording→anniversary expansion (FLOAT MÁK “minden év …” fordulónap lists; Babakötvény annual prose). Allowed tip calendars: PDF **tables** / explicit date lists, or ÁKK **getCashflow** interest dates. Stamp `paymentDatesSource`; scrub unknown-source tip calendars via one-shot `invalidate_wording_calendars`; persist cashflow calendars onto offerings. Deliver as a **gh-stack**. Authoritative decision: ADR 0050.
+
+Constraints
+- Actions-only; browser never calls akk.hu / documents.akk.hu.
+- Do not expand getCashflow families in this epic (`baba` / `fixmap` / `mapp` may stay calendar-empty until a table parse or a later ADR).
+- Incomplete PDF refresh + cashflow ≤20/day remain the drain path after scrub; no day-one re-download of every historical PDF.
+- Runtime anniversary invent stays SPA/engine gap-fill only — never tip write.
+
+Plan slices (implement in order; each slice should stay PR-sized)
+- [ ] ADR 0050 + ROADMAP / ownership / spec / README / ADR 0041·0044·0049 cross-links.
+- [ ] Market-data: remove wording expanders from offering PDF parse; `paymentDatesSource`; rewrite parser fixtures/tests.
+- [ ] Market-data: upsert offering calendars from getCashflow; `workflow_dispatch` invalidate_wording_calendars scrub + counters; workflow wiring.
+- [ ] SPA/docs: prefer cashflow over offering calendars; product notes; cutover runbook verify (2027/B).
+
+Out of scope for §6s
+- Extending getCashflow to baba/FixMÁP/MÁP+; changing ADR 0034 quote budget; writing BUBOR-derived calendars.
+
 ### 7) Client Storage Hardening And Multi-Backend Architecture
 Goal: keep private data device-local and GitHub Pages–compatible, relieve `localStorage` pressure before analytics/CSV/scenario growth (§5–§6), and introduce one persistence port that can host `localStorage`, IndexedDB, and (later) encrypted cloud without controller rewrites. Builds on ADR 0004 (unsynced browser storage + export/import), ADR 0012 / 0018 (instrument bundle persistence); new ADR required for the storage port. Consistency debt today: `public/storage.js` swallows load errors and does not surface `QuotaExceededError` (address in the port slices below).
 

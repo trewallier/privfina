@@ -680,7 +680,8 @@ export function pickCurrentFloatPeriodTurnIso(turns, purchaseIso) {
 /**
  * Overlay BUBOR-resolved FLOAT rates onto coupon schedule rows that still have
  * **null** Rate % and whose From matches a period turn on/before purchase.
- * Published cashflow/coupon rates win (ADR 0049). Future turns stay null.
+ * Published cashflow/coupon rates win (ADR 0049), including on future Froms —
+ * only **unpublished** future turns stay null (no BUBOR invent ahead).
  * Never persists BUBOR-derived rates to families/ktv/coupons (ADR 0047).
  *
  * @param {Array<{ from: string, to: string|null, rate: number|null }>|null|undefined} schedule

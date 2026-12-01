@@ -75,4 +75,28 @@ describe('ktv calculation adapter', () => {
     // 92 days × 5.5% / 360 on 1_000_000
     expect(janCoupon?.amount).toBeCloseTo((1_000_000 * 5.5 * 92) / (100 * 360), 10)
   })
+
+  it('FLOAT prefers exclusive schedule bands over projected ga (ADR 0049)', () => {
+    const { inputs } = readExample(
+      'docs/product-specs/products/government-securities/ktv/examples/float-2027b-case.yaml'
+    )
+    // Exclusive cashflow/SPA geometry: From = period start, to = payment − 1.
+    const bundle = generateKtvInstrumentBundleFromSpecInputs({
+      ...inputs,
+      periodMonths: 3,
+      annualCouponRatePct: 9.99,
+      couponSchedule: [
+        { from: '2020-01-15', to: '2026-10-21', rate: 5.65 },
+        { from: '2026-10-22', to: '2027-01-21', rate: 5.5 },
+        { from: '2027-01-22', to: '2027-04-21', rate: null },
+        { from: '2027-04-22', to: null, rate: null }
+      ]
+    })
+    const janCoupon = bundle.generatedFlows.find(
+      (f: { date: string; direction: string; amount: number }) =>
+        f.date === '2027-01-22' && f.direction === 'inflow' && f.amount < 1_000_000
+    )
+    // Must use schedule 5.5, not projected 9.99.
+    expect(janCoupon?.amount).toBeCloseTo((1_000_000 * 5.5 * 92) / (100 * 360), 10)
+  })
 })

@@ -56,32 +56,53 @@ function mapLegacyKtvPreviewToSpecOutputs(_legacyPreview, specInputs) {
   return calculateKtvFromSpecInputs(specInputs)
 }
 
+function addCalendarDaysIso(iso, deltaDays) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) return null
+  const [y, m, d] = String(iso).split('-').map(Number)
+  const utc = new Date(Date.UTC(y, m - 1, d))
+  utc.setUTCDate(utc.getUTCDate() + deltaDays)
+  const yy = utc.getUTCFullYear()
+  const mm = String(utc.getUTCMonth() + 1).padStart(2, '0')
+  const dd = String(utc.getUTCDate()).padStart(2, '0')
+  return `${yy}-${mm}-${dd}`
+}
+
 /**
  * Prefer published couponSchedule rates per period-end turn (ADR 0049 cashflow
- * coupons). Gap-fill remaining future turns with the current resolved ga —
- * future BUBOR fixings are unknown (ADR 0047 preview caveat).
+ * coupons). Schedule From anchors are period **starts**; exclusive `to` ends
+ * the day before the payment turn (offering / cashflow convention). Gap-fill
+ * remaining future turns with the current resolved ga — future BUBOR fixings
+ * are unknown (ADR 0047 preview caveat).
  */
 function buildFloatPeriodRateMap(specInputs, annualCouponRatePct) {
   const turns = listKtvFloatPeriodTurnsIso(specInputs)
   const rateMap = {}
   const purchaseIso = String(specInputs.purchaseDate || '').trim()
+  const issueIso = String(specInputs.issueDate || '').trim()
   const schedule = Array.isArray(specInputs.couponSchedule) ? specInputs.couponSchedule : []
-  for (const turn of turns) {
+  for (let i = 0; i < turns.length; i += 1) {
+    const turn = turns[i]
     // Skip purchase-day turn (period start / prior-period payment) — only future ends.
     if (purchaseIso && turn <= purchaseIso) continue
+    const periodStart = i === 0 ? issueIso : turns[i - 1]
     let fromSchedule = null
     for (const row of schedule) {
       const from = String(row?.from || row?.startDate || '').trim()
       const to = row?.to == null || row?.to === '' ? null : String(row.to).trim()
       const rate = row?.rate ?? row?.annualCouponRatePct
       if (!from || rate == null || !Number.isFinite(Number(rate))) continue
-      // Band covers payment when from < payment <= to (or open-ended to).
+      // Prefer From === period start (SPA/cashflow exclusive-band geometry).
+      if (periodStart && from === periodStart) {
+        fromSchedule = Number(rate)
+        break
+      }
+      // Inclusive cover: from < payment <= to (or open-ended to).
       if (from < turn && (to == null || turn <= to)) {
         fromSchedule = Number(rate)
         break
       }
-      // Inclusive from===payment degenerate bands from cashflow derivation.
-      if (from === turn && (to == null || to === turn)) {
+      // Exclusive end: payment is the calendar day after `to`.
+      if (from < turn && to != null && addCalendarDaysIso(to, 1) === turn) {
         fromSchedule = Number(rate)
         break
       }

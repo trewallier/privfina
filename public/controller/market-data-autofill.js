@@ -745,17 +745,43 @@ export function overlayKtvFloatRatesOntoCouponSchedule(
  * @param {object|null|undefined} cashflow
  * @returns {string[]}
  */
+/**
+ * Interest payment dates from ÁKK getCashflow (isInterest / interest / interestPayed).
+ * Excludes issue-only principal legs — matches tip offering upsert (ADR 0050).
+ * @param {object|null|undefined} cashflow
+ * @returns {string[]}
+ */
 export function paymentDatesFromCashflow(cashflow) {
   if (!cashflow || !Array.isArray(cashflow.rows)) return []
   const cols = Array.isArray(cashflow.cols) ? cashflow.cols : []
-  const dateIdx = cols.indexOf('date')
-  const d = dateIdx >= 0 ? dateIdx : 0
+  const dateIdx = cols.indexOf('date') >= 0 ? cols.indexOf('date') : 0
+  const interestFlagIdx = cols.indexOf('isInterest')
+  const interestIdx = cols.indexOf('interest') >= 0 ? cols.indexOf('interest') : 2
+  const payedIdx = cols.indexOf('interestPayed') >= 0 ? cols.indexOf('interestPayed') : 3
   const out = []
   for (const row of cashflow.rows) {
-    const iso = Array.isArray(row) ? String(row[d] || '').trim() : String(row?.date || '').trim()
-    if (/^\d{4}-\d{2}-\d{2}$/.test(iso) && !out.includes(iso)) out.push(iso)
+    if (!Array.isArray(row)) continue
+    const iso = String(row[dateIdx] || '').trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) continue
+    const flagged = interestFlagIdx >= 0 ? row[interestFlagIdx] === true : false
+    const hasRate =
+      row[interestIdx] != null && Number.isFinite(Number(row[interestIdx]))
+    const hasPayed =
+      row[payedIdx] != null && Number.isFinite(Number(row[payedIdx]))
+    if ((flagged || hasRate || hasPayed) && !out.includes(iso)) out.push(iso)
   }
   return out.sort()
+}
+
+/**
+ * First ÁKK getCashflow interest payment date.
+ * Prefer over offering-only anniversary turns (ADR 0050).
+ * @param {object|null|undefined} cashflow
+ * @returns {string|null}
+ */
+export function pickFirstCashflowInterestPaymentDate(cashflow) {
+  const dates = paymentDatesFromCashflow(cashflow)
+  return dates[0] || null
 }
 
 /**
@@ -874,14 +900,13 @@ export function buildMarketAutofillPatch({
     }
 
     const cashflowDates = paymentDatesFromCashflow(cashflow)
+    // ADR 0050 / §6s: getCashflow calendar wins over offering paymentDates
+    // (offering PDFs may still carry cleared/empty calendars after wording scrub).
     const offeringWithCashflowDates =
       cashflowDates.length > 0
         ? {
             ...(offering || {}),
-            paymentDates:
-              Array.isArray(offering?.paymentDates) && offering.paymentDates.length > 0
-                ? offering.paymentDates
-                : cashflowDates
+            paymentDates: cashflowDates
           }
         : offering
 
@@ -915,7 +940,8 @@ export function buildMarketAutofillPatch({
     if (series?.issue) {
       setField('issueDate', series.issue)
     }
-    // ROADMAP §6l / §6r: prefer offering or cashflow payment calendar over anniversary invent.
+    // ROADMAP §6l / §6r / §6s: prefer cashflow payment calendar when present, else
+    // offering, over anniversary invent.
     // BMÁP / FixMÁP quarterly (3); PMÁP/Babakötvény annual (12); MÁP Plusz series-authored
     // (12 newer annual default; 6 older semi-annual inferred from paymentDates).
     // FLOAT ktv uses indexReset.periodMonths (3).
@@ -929,6 +955,7 @@ export function buildMarketAutofillPatch({
       setField('couponFrequencyMonths', frequencyMonths)
     }
     const firstCoupon =
+      pickFirstCashflowInterestPaymentDate(cashflow) ||
       pickFirstOfferingPaymentDate(offeringWithCashflowDates) ||
       deriveFirstCouponDate(series?.issue, series?.mat, frequencyMonths)
     if (firstCoupon) {

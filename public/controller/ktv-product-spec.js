@@ -71,7 +71,7 @@ const KTV_PRODUCT_SPEC = {
       required: false,
       unit: 'date',
       description:
-        'First interest payment date. Prefer offering paymentDates when autofilled (2037/A — 2026-09-23). FLOAT turns prefer offering paymentDates; else maturity-anniversary every periodMonths.'
+        'First interest payment date. Prefer ÁKK getCashflow interest rows when present (2027/B — 2020-04-22); else PDF-table offering paymentDates (2037/A — 2026-09-23); else maturity-anniversary every periodMonths. Never use wording-expanded offering calendars (ADR 0050).'
     },
     {
       name: 'dayCountConvention',

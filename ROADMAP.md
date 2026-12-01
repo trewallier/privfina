@@ -686,10 +686,10 @@ Constraints
 - Runtime anniversary invent stays SPA/engine gap-fill only — never tip write.
 
 Plan slices (implement in order; each slice should stay PR-sized)
-- [ ] ADR 0050 + ROADMAP / ownership / spec / README / ADR 0041·0044·0049 cross-links.
-- [ ] Market-data: remove wording expanders from offering PDF parse; `paymentDatesSource`; rewrite parser fixtures/tests.
-- [ ] Market-data: upsert offering calendars from getCashflow; `workflow_dispatch` invalidate_wording_calendars scrub + counters; workflow wiring.
-- [ ] SPA/docs: prefer cashflow over offering calendars; product notes; cutover runbook verify (2027/B).
+- [x] ADR 0050 + ROADMAP / ownership / spec / README / ADR 0041·0044·0049 cross-links.
+- [x] Market-data: remove wording expanders from offering PDF parse; `paymentDatesSource`; rewrite parser fixtures/tests.
+- [x] Market-data: upsert offering calendars from getCashflow; `workflow_dispatch` invalidate_wording_calendars scrub + counters; workflow wiring.
+- [x] SPA/docs: prefer cashflow over offering calendars; product notes; cutover runbook verify (2027/B).
 
 Out of scope for §6s
 - Extending getCashflow to baba/FixMÁP/MÁP+; changing ADR 0034 quote budget; writing BUBOR-derived calendars.

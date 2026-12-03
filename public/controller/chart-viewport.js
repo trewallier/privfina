@@ -533,7 +533,8 @@ function createChartInteraction({
 
   /**
    * Update which named lines are drawn without resetting the series domain/viewport.
-   * Pass `null` or `[]` to fall back to the renderer's default single-series line.
+   * Pass `[]` to hide every series. Pass a non-array (e.g. `null`) to clear the
+   * override so the render callback can supply its own default lines.
    */
   const setLines = (nextLines) => {
     seriesLines = Array.isArray(nextLines) ? nextLines : null
@@ -566,10 +567,15 @@ function createChartInteraction({
     }
     const index = visible.findIndex((entry) => entry.date === point.date)
     const previous = index > 0 ? visible[index - 1] : null
-    const visibleDefs =
-      Array.isArray(seriesLines) && seriesLines.length > 0
-        ? seriesLines
-        : [{ key: 'cumulativeTotal', label: 'Total amount' }]
+    // Explicit [] means every series is hidden — do not fall back to total-amount.
+    // Only a non-array override (null/undefined) uses the single-series default.
+    const visibleDefs = Array.isArray(seriesLines)
+      ? seriesLines
+      : [{ key: 'cumulativeTotal', label: 'Total amount' }]
+    if (!visibleDefs.length) {
+      crosshair = null
+      return
+    }
     crosshair = buildCrosshairTooltip(point, previous, visibleDefs)
   }
 

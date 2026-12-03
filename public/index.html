@@ -1064,6 +1064,56 @@
         margin-left: auto;
       }
 
+      .chart-series-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        align-items: center;
+      }
+
+      .chart-series-legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 40px;
+      }
+
+      .chart-series-legend-swatch {
+        width: 16px;
+        height: 3px;
+        border-radius: 2px;
+        background: var(--chart-series);
+        flex: 0 0 auto;
+      }
+
+      .chart-series-legend-label {
+        font-size: 0.88rem;
+        color: var(--text);
+      }
+
+      .chart-series-legend-item.is-hidden .chart-series-legend-label,
+      .chart-series-legend-item.is-hidden .chart-series-legend-swatch {
+        opacity: 0.45;
+      }
+
+      .chart-series-legend .icon-button {
+        width: 40px;
+        height: 40px;
+      }
+
+      .chart-series-legend .icon-button[aria-pressed='true'] {
+        border-color: var(--accent);
+        background: var(--accent-tint);
+        color: var(--accent-strong);
+      }
+
+      .chart-series-legend .icon-button[aria-pressed='false'] {
+        color: var(--muted);
+      }
+
       .chart-surface {
         position: relative;
         width: 100%;
@@ -3168,6 +3218,7 @@
             <button type="button" data-chart-action="fit-y" aria-pressed="true" title="Auto-scale vertical axis to visible points">Fit Y</button>
             <span id="chart-view-status" class="chart-view-status" aria-live="polite"></span>
           </div>
+          <ul id="chart-series-legend" class="chart-series-legend" aria-label="Chart series visibility"></ul>
           <div id="chart" class="chart-surface"></div>
         </section>
       </div>

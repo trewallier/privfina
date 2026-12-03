@@ -57,6 +57,7 @@ import {
 import { sharedEvalResultCache } from './eval-cache.js'
 import {
   renderConfiguredLists,
+  renderActionIcon,
   renderChart,
   readChartThemeColors,
   updateChartCrosshair
@@ -65,6 +66,7 @@ import { THEME_CHANGE_EVENT } from './theme.js'
 import { createChartInteraction, resolveRangePreset } from './controller/chart-viewport.js'
 import {
   DEFAULT_VIZ_CHART_SERIES,
+  defaultSeriesVisibility,
   filterVisibleLines
 } from './controller/chart-series.js'
 import { createComposerManager } from './controller/composer.js'
@@ -174,7 +176,10 @@ function initController() {
   const chart = document.getElementById('chart')
   const chartToolbar = document.getElementById('chart-toolbar')
   const chartViewStatus = document.getElementById('chart-view-status')
+  const chartSeriesLegend = document.getElementById('chart-series-legend')
   const rangePresetGroup = document.querySelector('.viz-range-presets')
+  /** Session-only chart series visibility (§5g Feature A); not persisted. */
+  let chartSeriesVisibility = defaultSeriesVisibility(DEFAULT_VIZ_CHART_SERIES)
   const startInput = document.getElementById('range-start')
   const endInput = document.getElementById('range-end')
   const shellRoot = document.querySelector('main')
@@ -1429,7 +1434,71 @@ function initController() {
   }
 
   const resolveVizChartLines = () =>
-    filterVisibleLines(DEFAULT_VIZ_CHART_SERIES, null, readChartThemeColors())
+    filterVisibleLines(DEFAULT_VIZ_CHART_SERIES, chartSeriesVisibility, readChartThemeColors())
+
+  const syncVizChartLines = () => {
+    if (!chartInteraction) {
+      return
+    }
+    chartInteraction.setLines(resolveVizChartLines())
+  }
+
+  const renderChartSeriesLegend = () => {
+    if (!chartSeriesLegend) {
+      return
+    }
+    const theme = readChartThemeColors()
+    chartSeriesLegend.replaceChildren()
+    for (const def of DEFAULT_VIZ_CHART_SERIES) {
+      const visible = chartSeriesVisibility[def.id] !== false
+      const item = document.createElement('li')
+      item.className = `chart-series-legend-item${visible ? '' : ' is-hidden'}`
+      item.dataset.seriesId = def.id
+
+      const swatch = document.createElement('span')
+      swatch.className = 'chart-series-legend-swatch'
+      swatch.style.background = theme[def.colorThemeKey || 'series'] || theme.series
+      swatch.setAttribute('aria-hidden', 'true')
+
+      const label = document.createElement('span')
+      label.className = 'chart-series-legend-label'
+      label.textContent = def.label
+
+      const toggle = document.createElement('button')
+      toggle.type = 'button'
+      toggle.className = `icon-button chart-series-visibility${visible ? ' is-active' : ''}`
+      toggle.dataset.seriesId = def.id
+      toggle.setAttribute('aria-pressed', visible ? 'true' : 'false')
+      toggle.setAttribute(
+        'aria-label',
+        visible ? `Hide ${def.label} series` : `Show ${def.label} series`
+      )
+      toggle.title = visible ? `Hide ${def.label}` : `Show ${def.label}`
+      toggle.innerHTML = renderActionIcon('include', visible)
+
+      item.append(swatch, label, toggle)
+      chartSeriesLegend.append(item)
+    }
+  }
+
+  if (chartSeriesLegend) {
+    chartSeriesLegend.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-series-id].chart-series-visibility')
+      if (!button) {
+        return
+      }
+      const seriesId = button.dataset.seriesId
+      if (!seriesId) {
+        return
+      }
+      chartSeriesVisibility = {
+        ...chartSeriesVisibility,
+        [seriesId]: chartSeriesVisibility[seriesId] === false
+      }
+      renderChartSeriesLegend()
+      syncVizChartLines()
+    })
+  }
 
   const chartInteraction =
     chart &&
@@ -1447,10 +1516,7 @@ function initController() {
           width: state.width,
           height: state.height,
           showSamplingNote: false,
-          lines:
-            Array.isArray(state.lines) && state.lines.length > 0
-              ? state.lines
-              : resolveVizChartLines()
+          lines: Array.isArray(state.lines) ? state.lines : resolveVizChartLines()
         }),
       updateCrosshair: (host, crosshair, layout) => {
         updateChartCrosshair(host, crosshair, layout)
@@ -2233,12 +2299,12 @@ function initController() {
   }
 
   document.addEventListener(THEME_CHANGE_EVENT, () => {
-    // CSS tokens restyle the shell; refresh named-series line colors then repaint SVG.
-    if (chartInteraction) {
-      chartInteraction.setLines(resolveVizChartLines())
-    }
+    // CSS tokens restyle the shell; refresh legend swatches + named-series line colors.
+    renderChartSeriesLegend()
+    syncVizChartLines()
   })
 
+  renderChartSeriesLegend()
   rerender()
 }
 

@@ -829,7 +829,8 @@ function chartLineColorPalette(theme) {
 
 function resolveChartLines(options, theme) {
   const palette = chartLineColorPalette(theme)
-  if (Array.isArray(options.lines) && options.lines.length > 0) {
+  // Explicit `lines` (including []) wins so callers can hide every series.
+  if (Array.isArray(options.lines)) {
     return options.lines.map((line, index) => ({
       key: line.key,
       label: line.label || line.key,
@@ -1056,6 +1057,7 @@ export {
   renderConfiguredTable,
   renderConfiguredCards,
   renderConfiguredLists,
+  renderActionIcon,
   renderChart,
   readChartThemeColors,
   updateChartCrosshair,

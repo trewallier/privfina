@@ -394,6 +394,7 @@ The page should include a cumulative cash-flow diagram built from generated date
 - Gestures: horizontal drag to pan; wheel/trackpad zoom toward pointer (desktop); pinch zoom (mobile, Pointer Events); mostly-vertical touch drags defer to page scroll; double-click/double-tap or Reset restores the full series domain; Fit Y (default on) auto-scales vertical range to visible points.
 - Crosshair/tooltip snaps to the nearest day and shows date + cumulative amount (DOM update without full SVG rebuild). With multiple named series (ROADMAP §5g), the tooltip lists values for currently visible series only; day-delta remains total-amount only.
 - Named series visibility: eye-icon legend toggles (session UX) filter which colored lines are drawn; they do not change cash-flow generation or include/exclude of configured flows.
+- Position-value series (ROADMAP §5g Feature B / ADR 0051): optional second curve from a **pluggable** per-item valuation policy (v1: cash-flow total through day `d`, minus loan remaining ± evaluable prepayment fee, plus commercial investment capital regained from published WebKincstár `bid` when available). Policy lives in the engine; the browser injects marks from published quotes. Total-amount series meaning is unchanged.
 - Keyboard when the chart is focused (`role="application"`): `+`/`-` zoom, arrow keys pan, `0` resets the viewport.
 
 Performance note: charting over long ranges should prefer aggregate or lazy evaluation strategies where possible; the engine must avoid generating flows outside the requested range.

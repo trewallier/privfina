@@ -66,6 +66,7 @@ Out of scope for this epic
 ### 5) Product Analytics And Account Model Evolution
 - [ ] Add daily, weekly, and monthly liquidity projections.
 - [ ] Add inflation-linked and bond-rate-linked interest rules.
+- [ ] Chart multi-series visualization (position-value + inflation/BUBOR constant-currency overlays) — see **§5g**.
 - [x] Support grace periods and end-term interest capitalization.
 - [x] Product-spec schema v2 for expandable loan/mortgage products (open `variant`, `productCode`, subsidy/fees/discounts/purposes/eligibility; ADR 0020).
 - [x] Author OTP 1x1 Home Loan mortgage product spec on schema v2 with published tariff notice (Hirdetmény) 2026-04-20 representative example numbers locked in tests.
@@ -104,7 +105,7 @@ Plan slices
 - [ ] Bank↔state subsidy settlement cash-flow splits (future government-cost views).
 - [ ] Multi-segment interest-period resets and post-subsidy rate steps as simulated schedule changes (informational UI copy only until then).
 - [ ] Add scenario analysis for income and expense changes.
-- [ ] Add discount-rate configuration and NPV analytics.
+- [ ] Add discount-rate configuration and NPV analytics (distinct from §5g chart constant-currency overlays; may share primitives later; §5g does not close this item).
 - [ ] Add multi-account modeling and account-scoped cumulative summaries (future extension; current model is single-account).
 
 #### 5d) Government securities — commercial investment composer + readiness (ADR 0027)
@@ -176,6 +177,62 @@ Plan slices (implement in order; each slice should stay PR-sized)
 Deferred interest / EBKM fine-tuning (explicitly out of scope until a later §5f slice)
 - [ ] Close remaining 4x10 without-Premium 0.01 EBKM residuals without ADR 0033 hybrid / day shopping (interest path already within tariff tolerance — packaging / K-assembly investigation).
 - [ ] Optional: exact 1 Ft match to internal 8x30 tariff `Kamat` (fillér caps, alternate day-count, etc.); do not retune production rounding without a new ADR/slice.
+
+#### 5g) Chart multi-series visualization
+Goal: extend the Visualization Workspace cumulative chart beyond the single **total amount** (signed cash-flow running total) series. Users show/hide additional colored curves via eye-icon toggles. Exact item-valuation and balance-rebase formulas are **v1 policies behind named extension points** (alterable later) — this epic locks the visualization capability, not permanent product math. Deliver each feature below as a later **gh-stack**, not one mega-PR.
+
+Constraints
+- Keep today’s **total amount** series meaning unchanged (single-account signed cumulative of included flows).
+- Valuation / rebase policies are pluggable (e.g. item value-at-day and constant-currency rebase); document v1 policies in docs/spec when a stack starts; do not hard-code permanent ADR formula law in this epic’s framing.
+- No `if (productCode === …)` in core generators (ADR 0015); prefer math in `src/finance_engine/` first (ADR 0017); chart stays adapter/visualization.
+- Consume published market data only: WebKincstár quotes (§6i / §6n), KSH inflation (§6e / `refs/inflation.json`), MNB BUBOR (§6o / `refs/bubor.json`). Browser never calls official hosts.
+- When inflation or the selected BUBOR tenor lacks a published observation needed for a day, **end that curve** (do not invent or extrapolate).
+- Builds on post-§4 interactive chart chrome (pan/zoom/tooltip/presets already delivered).
+- Distinct from §5c discount-rate / NPV analytics and from §5 liquidity projections — those items stay open.
+
+**v1 policies (alterable; for roadmap clarity only)**
+- **Total amount:** existing cumulative series.
+- **Position / net-worth-style series:** per included item at day *d*, start from that item’s cash-flow total through *d*; if an exit is modeled, subtract known exit cost, add investment capital regained (v1: WebKincstár sell/`bid` when a quote exists; missing quote → no capital-regained mark), subtract loan remaining capital (and early-payout fee when product data supplies an evaluable on-event fee); if exit conditions are unknown (e.g. home-savings early exit still out of scope), contribution equals cash-flow total through *d* (same as the sum curve). Portfolio curve = sum of per-item values.
+- **Inflation curve:** constant-currency rebase of the **total amount** series to a user-selected reference date **T** using published KSH CPI.
+- **BUBOR curve:** same rebase idea with one selected BUBOR tenor; tenor picker lists **all** published tenors from `refs/bubor.json`. Shared **T** with inflation.
+- **UI:** distinct colors; eye-icon show/hide; toggles are chart chrome (session UX unless a later slice chooses persistence).
+
+Plan features (implement as separate stacks; nested bullets are checklist detail)
+
+- [ ] **Feature A — Multi-series chart chrome:** host named colored series with eye-icon visibility toggles without changing series math yet.
+  - Named series model on top of existing `renderChart` multi-line support (today mostly used by the DKJ quote host).
+  - Eye-icon legend/toolbar; distinct CSS tokens/colors; a11y (toggle state, keyboard).
+  - Keep pan/zoom/tooltip/presets working with multiple visible series (tooltip shows visible series at crosshair).
+  - Wire **total amount** as the first named series (behavior parity with today when others are off).
+  - Spec AC + e2e smoke for toggle show/hide.
+
+- [ ] **Feature B — Position-value series (pluggable item valuation):** second chart series from per-item valuation; policy swappable.
+  - Docs-first: short ADR or DESIGN/spec note that valuation policy is pluggable; v1 policy above; no productCode forks in generators.
+  - Engine/UI seam: per-item value-at-day over included bundles/flows; fallback path = cash-flow total only.
+  - Investment mark path: WebKincstár sell/`bid` when quotes exist; missing quote → no capital-regained mark (v1).
+  - Loan path: remaining capital from amortization; early-payout/exit fee only when product/YAML supplies an evaluable on-event fee (bounded as-of exit-cost helper; not a full prepayment product epic).
+  - Home-savings / unknown-exit: cash-flow-total fallback.
+  - Chart: add position-value series + color + eye toggle.
+  - Tests with fixtures (marked govsec day, unmarked day → no capital regained, loan with/without fee metadata, savings fallback).
+
+- [ ] **Feature C — Constant-currency overlays (inflation + BUBOR):** rebase the total-amount series to shared reference date **T**; end curves when index/fixing data is missing.
+  - Docs-first: rebase policy pluggable; v1 = constant-currency rebase of total-amount; missing data truncates series.
+  - Shared reference-date input in viz chrome (one control for inflation and BUBOR).
+  - SPA load `refs/inflation.json` (ADR 0037 published data exists; loader gap today).
+  - Inflation series + eye toggle + color.
+  - BUBOR series + eye toggle + color + tenor picker over all published tenors.
+  - Truncation when CPI/BUBOR observations are absent (especially future dates).
+  - Soft-fail when market refs missing (offline / unpublished tip): hide or empty those series without breaking total/position curves.
+  - Spec AC + tests for rebase + truncation + tenor switch.
+
+Out of scope for §5g
+- Closing §5c NPV product / arbitrary discount-rate configuration UI.
+- Daily/weekly/monthly liquidity projections (still open under §5).
+- Full loan early-repayment product simulation / partial prepayment journeys beyond as-of exit cost for the chart series.
+- Home-savings early-sell product math.
+- Inventing missing WK prices, CPI, or BUBOR fixings.
+- Multi-account model (§5c).
+- Changing the meaning of the existing total-amount series.
 
 ### 6) Platform, Data Integrations, And Operations
 - [x] v1: external data fetch adapter — browser loads GitHub-hosted published market JSON via §6b SPA loader (ADR 0034); not live ÁKK

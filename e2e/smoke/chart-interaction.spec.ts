@@ -90,6 +90,33 @@ test.describe('chart interaction smoke', () => {
     await midToggle.click()
     await expect(page.locator('#chart-view-status')).toHaveText(statusWhileZoomed || '')
   })
+
+  test('eye legend toggles total-amount series without breaking presets/zoom', async ({ page }) => {
+    await clearAppStorage(page)
+    await openWorkspace(page)
+    await seedChartSeries(page)
+
+    const legend = page.locator('#chart-series-legend')
+    await expect(legend).toBeVisible()
+    const totalToggle = legend.locator('.chart-series-visibility[data-series-id="totalAmount"]')
+    await expect(totalToggle).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('#chart .series-line[data-series-key="cumulativeTotal"]')).toBeVisible()
+
+    await totalToggle.click()
+    await expect(totalToggle).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.locator('#chart .series-line')).toHaveCount(0)
+
+    await totalToggle.click()
+    await expect(totalToggle).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('#chart .series-line[data-series-key="cumulativeTotal"]')).toBeVisible()
+
+    const startBefore = await page.locator('#range-start').inputValue()
+    await page.locator('[data-chart-action="zoom-in"]').click()
+    await expect(page.locator('#chart-view-status')).toContainText('Viewing')
+    await expect(page.locator('#range-start')).toHaveValue(startBefore)
+    await page.locator('[data-range-preset="max"]').click()
+    await expect(page.locator('[data-range-preset="max"]')).toHaveAttribute('aria-pressed', 'true')
+  })
 })
 
 test.describe('chart interaction smoke (narrow)', () => {
@@ -104,6 +131,7 @@ test.describe('chart interaction smoke (narrow)', () => {
     await expect(page.locator('main')).toHaveAttribute('data-shell-view', 'chart')
     await expect(page.locator('#chart-toolbar')).toBeVisible()
     await expect(page.locator('[data-range-preset="ytd"]')).toBeVisible()
+    await expect(page.locator('#chart-series-legend')).toBeVisible()
     await expect(page.locator('#chart')).toBeVisible()
     await expect(page.locator('#chart')).toHaveCSS('touch-action', 'pan-y')
   })

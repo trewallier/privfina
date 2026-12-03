@@ -199,12 +199,12 @@ Constraints
 
 Plan features (implement as separate stacks; nested bullets are checklist detail)
 
-- [ ] **Feature A — Multi-series chart chrome:** host named colored series with eye-icon visibility toggles without changing series math yet.
-  - Named series model on top of existing `renderChart` multi-line support (today mostly used by the DKJ quote host).
-  - Eye-icon legend/toolbar; distinct CSS tokens/colors; a11y (toggle state, keyboard).
-  - Keep pan/zoom/tooltip/presets working with multiple visible series (tooltip shows visible series at crosshair).
-  - Wire **total amount** as the first named series (behavior parity with today when others are off).
-  - Spec AC + e2e smoke for toggle show/hide.
+- [x] **Feature A — Multi-series chart chrome:** host named colored series with eye-icon visibility toggles without changing series math yet.
+  - [x] Named series model on top of existing `renderChart` multi-line support (today mostly used by the DKJ quote host).
+  - [x] Eye-icon legend/toolbar; distinct CSS tokens/colors; a11y (toggle state, keyboard).
+  - [x] Keep pan/zoom/tooltip/presets working with multiple visible series (tooltip shows visible series at crosshair).
+  - [x] Wire **total amount** as the first named series (behavior parity with today when others are off).
+  - [x] Spec AC + e2e smoke for toggle show/hide.
 
 - [ ] **Feature B — Position-value series (pluggable item valuation):** second chart series from per-item valuation; policy swappable.
   - Docs-first: short ADR or DESIGN/spec note that valuation policy is pluggable; v1 policy above; no productCode forks in generators.

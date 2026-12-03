@@ -104,6 +104,21 @@ describe('renderChart multi-line plumbing', () => {
     expect(container.innerHTML).toContain('class="series-area"')
   })
 
+  it('draws no series lines when lines is an explicit empty array', () => {
+    const container = { innerHTML: '', querySelector: () => null, setAttribute: () => {} }
+    renderChart(
+      [
+        { date: '2024-01-01', cumulativeTotal: 100 },
+        { date: '2024-02-01', cumulativeTotal: 200 }
+      ],
+      container,
+      { width: 640, height: 280, lines: [] }
+    )
+    expect(container.innerHTML).not.toContain('class="series-line"')
+    expect(container.innerHTML).not.toContain('class="series-area"')
+    expect(container.innerHTML).toContain('class="grid-line"')
+  })
+
   it('draws multiple series lines without area fill', () => {
     const container = { innerHTML: '', querySelector: () => null, setAttribute: () => {} }
     const theme = readChartThemeColors()

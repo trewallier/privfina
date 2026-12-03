@@ -225,12 +225,18 @@ describe('chart viewport math', () => {
   })
 
   it('stores visibility-filtered lines on setSeries and updates them via setLines', () => {
+    const listeners: Record<string, Array<(event: Record<string, unknown>) => void>> = {}
     const host = {
       style: { touchAction: '' },
       classList: { add() {}, remove() {} },
       setAttribute() {},
-      addEventListener() {},
-      removeEventListener() {},
+      addEventListener(type: string, handler: (event: Record<string, unknown>) => void) {
+        listeners[type] = listeners[type] || []
+        listeners[type].push(handler)
+      },
+      removeEventListener(type: string, handler: (event: Record<string, unknown>) => void) {
+        listeners[type] = (listeners[type] || []).filter((entry) => entry !== handler)
+      },
       getBoundingClientRect: () => ({
         width: 640,
         height: 300,
@@ -242,11 +248,27 @@ describe('chart viewport math', () => {
       setPointerCapture() {},
       releasePointerCapture() {},
       querySelector() {
-        return null
+        return {
+          getBoundingClientRect: () => ({
+            width: 540,
+            height: 232,
+            top: 28,
+            left: 80,
+            right: 620,
+            bottom: 260
+          })
+        }
+      },
+      dispatchEvent(event: Record<string, unknown>) {
+        for (const handler of listeners[String(event.type)] || []) {
+          handler(event)
+        }
+        return true
       }
     }
 
     let capturedLines: Array<{ key: string }> | null | undefined
+    let capturedCrosshair: { date?: string; values?: Record<string, number> } | null = null
     const interaction = createChartInteraction({
       host: host as unknown as HTMLElement,
       render: (state) => {
@@ -265,6 +287,9 @@ describe('chart viewport math', () => {
           yMin: 0,
           yMax: 100
         }
+      },
+      updateCrosshair: (_host, crosshair) => {
+        capturedCrosshair = crosshair
       }
     })
 
@@ -297,6 +322,18 @@ describe('chart viewport math', () => {
     )
     expect(tip?.values).toEqual({ cumulativeTotal: 100 })
     expect(tip?.dayDelta).toBe(100)
+
+    // Explicit empty lines must clear crosshair — not fall back to total-amount.
+    interaction.setLines([])
+    expect(capturedLines).toEqual([])
+    host.dispatchEvent({
+      type: 'pointermove',
+      pointerType: 'mouse',
+      pointerId: 1,
+      clientX: 350,
+      clientY: 150
+    })
+    expect(capturedCrosshair).toBeNull()
 
     interaction.destroy()
   })

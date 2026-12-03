@@ -55,18 +55,10 @@ import {
   extendRange
 } from './flows.js'
 import { sharedEvalResultCache } from './eval-cache.js'
-import {
-  renderConfiguredLists,
-  renderChart,
-  readChartThemeColors,
-  updateChartCrosshair
-} from './render.js'
+import { renderConfiguredLists } from './render.js'
 import { THEME_CHANGE_EVENT } from './theme.js'
-import { createChartInteraction, resolveRangePreset } from './controller/chart-viewport.js'
-import {
-  DEFAULT_VIZ_CHART_SERIES,
-  filterVisibleLines
-} from './controller/chart-series.js'
+import { resolveRangePreset } from './controller/chart-viewport.js'
+import { createVizChartHost } from './controller/viz-chart-host.js'
 import { createComposerManager } from './controller/composer.js'
 import {
   createResponsiveShell,
@@ -174,6 +166,7 @@ function initController() {
   const chart = document.getElementById('chart')
   const chartToolbar = document.getElementById('chart-toolbar')
   const chartViewStatus = document.getElementById('chart-view-status')
+  const chartSeriesLegend = document.getElementById('chart-series-legend')
   const rangePresetGroup = document.querySelector('.viz-range-presets')
   const startInput = document.getElementById('range-start')
   const endInput = document.getElementById('range-end')
@@ -1428,34 +1421,12 @@ function initController() {
     })
   }
 
-  const resolveVizChartLines = () =>
-    filterVisibleLines(DEFAULT_VIZ_CHART_SERIES, null, readChartThemeColors())
-
-  const chartInteraction =
-    chart &&
-    createChartInteraction({
-      host: chart,
-      toolbar: chartToolbar,
-      statusNode: chartViewStatus,
-      render: (state) =>
-        renderChart(state.series, chart, {
-          startDate: state.startDate,
-          endDate: state.endDate,
-          viewport: state.viewport,
-          domain: state.domain,
-          fitY: state.fitY,
-          width: state.width,
-          height: state.height,
-          showSamplingNote: false,
-          lines:
-            Array.isArray(state.lines) && state.lines.length > 0
-              ? state.lines
-              : resolveVizChartLines()
-        }),
-      updateCrosshair: (host, crosshair, layout) => {
-        updateChartCrosshair(host, crosshair, layout)
-      }
-    })
+  const vizChart = createVizChartHost({
+    chart,
+    toolbar: chartToolbar,
+    statusNode: chartViewStatus,
+    legend: chartSeriesLegend
+  })
 
   function handleListDrop(payload, target) {
     if (!payload || !target) {
@@ -1641,15 +1612,8 @@ function initController() {
     const startDate = startInput.value
     const endDate = endInput.value
     if (!startDate || !endDate || startDate > endDate) {
-      if (chartInteraction) {
-        // Invalid picker range: clear series; setSeries resets when picker dates change.
-        chartInteraction.setSeries([], { startDate, endDate })
-      }
-      chart.innerHTML = '<div class="empty"></div>'
-      chart.querySelector('.empty').textContent = 'Select a valid date range.'
-      if (chartViewStatus) {
-        chartViewStatus.textContent = ''
-      }
+      // Invalid picker range: clear series; setSeries resets when picker dates change.
+      vizChart.clearInvalidRange({ startDate, endDate })
       return
     }
 
@@ -1665,21 +1629,12 @@ function initController() {
         includedBundles
       )
       const series = calculateCumulativeSeries(effectiveFlows)
-      const vizLines = resolveVizChartLines()
-      if (chartInteraction) {
-        // Preserve zoom/pan across include/exclude and CRUD; setSeries resets only
-        // when picker dates or series endpoints change.
-        chartInteraction.setSeries(series, { startDate, endDate, lines: vizLines })
-      } else {
-        renderChart(series, chart, { startDate, endDate, lines: vizLines })
-      }
+      // Preserve zoom/pan across include/exclude and CRUD; setSeries resets only
+      // when picker dates or series endpoints change.
+      vizChart.setSeries(series, { startDate, endDate })
     } catch (error) {
-      // Constant HTML shell only; error text via textContent (CodeQL js/xss-through-exception).
-      chart.innerHTML = '<div class="empty"></div>'
-      chart.querySelector('.empty').textContent = error.message
-      if (chartViewStatus) {
-        chartViewStatus.textContent = ''
-      }
+      const message = error instanceof Error ? error.message : String(error)
+      vizChart.showError(message)
     }
   }
 
@@ -2233,10 +2188,8 @@ function initController() {
   }
 
   document.addEventListener(THEME_CHANGE_EVENT, () => {
-    // CSS tokens restyle the shell; refresh named-series line colors then repaint SVG.
-    if (chartInteraction) {
-      chartInteraction.setLines(resolveVizChartLines())
-    }
+    // CSS tokens restyle the shell; refresh legend swatches + named-series line colors.
+    vizChart.refreshTheme()
   })
 
   rerender()

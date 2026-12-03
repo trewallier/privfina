@@ -1,0 +1,173 @@
+import { describe, expect, it } from 'vitest'
+import { renderChart, readChartThemeColors, updateChartCrosshair } from '../public/render.js'
+import {
+  CHART_SERIES_TOTAL_ID,
+  DEFAULT_VIZ_CHART_SERIES,
+  buildCrosshairTooltip,
+  defaultSeriesVisibility,
+  filterVisibleLines
+} from '../public/controller/chart-series.js'
+
+describe('chart series helpers', () => {
+  it('defaults total-amount visibility to visible', () => {
+    expect(defaultSeriesVisibility()).toEqual({ [CHART_SERIES_TOTAL_ID]: true })
+  })
+
+  it('filters lines by visibility and resolves theme colors', () => {
+    const theme = readChartThemeColors()
+    const defs = [
+      ...DEFAULT_VIZ_CHART_SERIES,
+      {
+        id: 'positionValue',
+        key: 'positionValue',
+        label: 'Position value',
+        colorThemeKey: 'seriesPosition'
+      }
+    ]
+    const visible = filterVisibleLines(
+      defs,
+      { totalAmount: true, positionValue: false },
+      theme
+    )
+    expect(visible).toHaveLength(1)
+    expect(visible[0]).toMatchObject({
+      key: 'cumulativeTotal',
+      label: 'Total amount',
+      color: theme.series
+    })
+
+    const both = filterVisibleLines(defs, { totalAmount: true, positionValue: true }, theme)
+    expect(both).toHaveLength(2)
+    expect(both[1].color).toBe(theme.seriesPosition)
+  })
+
+  it('builds multi-series crosshair tooltip with total day-delta only', () => {
+    const point = { date: '2024-06-01', cumulativeTotal: 1500, positionValue: 900 }
+    const previous = { date: '2024-05-01', cumulativeTotal: 1000, positionValue: 800 }
+    const crosshair = buildCrosshairTooltip(point, previous, [
+      { key: 'cumulativeTotal', label: 'Total amount' },
+      { key: 'positionValue', label: 'Position value' }
+    ])
+
+    expect(crosshair).toMatchObject({
+      date: '2024-06-01',
+      dayDelta: 500,
+      values: { cumulativeTotal: 1500, positionValue: 900 },
+      valueKey: 'cumulativeTotal'
+    })
+    expect(crosshair?.tooltipText).toContain('Total amount')
+    expect(crosshair?.tooltipText).toContain('Position value')
+    expect(crosshair?.tooltipText).toContain('day')
+  })
+
+  it('omits day-delta when total-amount is not among visible defs', () => {
+    const crosshair = buildCrosshairTooltip(
+      { date: '2024-06-01', cumulativeTotal: 1500, positionValue: 900 },
+      { date: '2024-05-01', cumulativeTotal: 1000, positionValue: 800 },
+      [{ key: 'positionValue', label: 'Position value' }]
+    )
+    expect(crosshair?.dayDelta).toBeNull()
+    expect(crosshair?.tooltipText).not.toContain('day')
+    expect(crosshair?.valueKey).toBe('positionValue')
+  })
+})
+
+describe('renderChart multi-line plumbing', () => {
+  it('draws only visibility-filtered lines and extents Y to those keys', () => {
+    const container = { innerHTML: '', querySelector: () => null, setAttribute: () => {} }
+    const theme = readChartThemeColors()
+    const series = [
+      { date: '2024-01-01', cumulativeTotal: 100, positionValue: 50 },
+      { date: '2024-02-01', cumulativeTotal: 200, positionValue: 5000 }
+    ]
+
+    renderChart(series, container, {
+      width: 640,
+      height: 280,
+      lines: filterVisibleLines(
+        [
+          ...DEFAULT_VIZ_CHART_SERIES,
+          {
+            id: 'positionValue',
+            key: 'positionValue',
+            label: 'Position value',
+            colorThemeKey: 'seriesPosition'
+          }
+        ],
+        { totalAmount: true, positionValue: false },
+        theme
+      )
+    })
+
+    expect(container.innerHTML).toContain('data-series-key="cumulativeTotal"')
+    expect(container.innerHTML).not.toContain('data-series-key="positionValue"')
+    expect(container.innerHTML).toContain('class="series-area"')
+  })
+
+  it('draws multiple series lines without area fill', () => {
+    const container = { innerHTML: '', querySelector: () => null, setAttribute: () => {} }
+    const theme = readChartThemeColors()
+    renderChart(
+      [
+        { date: '2024-01-01', cumulativeTotal: 100, positionValue: 50 },
+        { date: '2024-02-01', cumulativeTotal: 200, positionValue: 80 }
+      ],
+      container,
+      {
+        width: 640,
+        height: 280,
+        lines: [
+          { key: 'cumulativeTotal', label: 'Total amount', color: theme.series },
+          { key: 'positionValue', label: 'Position value', color: theme.seriesPosition }
+        ]
+      }
+    )
+
+    expect(container.innerHTML).toContain('data-series-key="cumulativeTotal"')
+    expect(container.innerHTML).toContain('data-series-key="positionValue"')
+    expect(container.innerHTML).not.toContain('class="series-area"')
+  })
+
+  it('uses crosshair tooltipText and values for multi-series tooltips', () => {
+    const tooltip = { hidden: true, textContent: '', style: { left: '', top: '' } }
+    const lineX = { setAttribute() {} }
+    const lineY = { setAttribute() {} }
+    const pointEl = { setAttribute() {} }
+    const container = {
+      querySelector(selector: string) {
+        if (selector === '.chart-crosshair-x') return lineX
+        if (selector === '.chart-crosshair-y') return lineY
+        if (selector === '.chart-crosshair-point') return pointEl
+        if (selector === '.chart-tooltip') return tooltip
+        return null
+      }
+    }
+    const layout = {
+      leftPad: 80,
+      plotRight: 620,
+      topPad: 28,
+      plotBottom: 260,
+      plotWidth: 540,
+      plotHeight: 232,
+      width: 640,
+      height: 300,
+      minTime: Date.parse('2024-01-01T00:00:00Z'),
+      maxTime: Date.parse('2024-12-01T00:00:00Z'),
+      yMin: 0,
+      yMax: 2000,
+      valueKey: 'cumulativeTotal'
+    }
+    const crosshair = buildCrosshairTooltip(
+      { date: '2024-06-01', cumulativeTotal: 1000, positionValue: 400 },
+      { date: '2024-05-01', cumulativeTotal: 500, positionValue: 300 },
+      [
+        { key: 'cumulativeTotal', label: 'Total amount' },
+        { key: 'positionValue', label: 'Position value' }
+      ]
+    )
+
+    updateChartCrosshair(container, crosshair, layout)
+    expect(tooltip.hidden).toBe(false)
+    expect(tooltip.textContent).toBe(crosshair?.tooltipText)
+  })
+})

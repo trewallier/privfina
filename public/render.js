@@ -701,12 +701,20 @@ function updateChartCrosshair(container, crosshair, layout) {
     return
   }
 
-  const valueKey = layout.valueKey || 'cumulativeTotal'
+  const valueKey = crosshair.valueKey || layout.valueKey || 'cumulativeTotal'
   const formatY = typeof layout.formatY === 'function' ? layout.formatY : formatAxisAmount
+  const fromValues =
+    crosshair.values &&
+    crosshair.values[valueKey] != null &&
+    Number.isFinite(Number(crosshair.values[valueKey]))
+      ? Number(crosshair.values[valueKey])
+      : null
   const yValue =
-    crosshair[valueKey] != null && Number.isFinite(Number(crosshair[valueKey]))
-      ? Number(crosshair[valueKey])
-      : Number(crosshair.cumulativeTotal)
+    fromValues != null
+      ? fromValues
+      : crosshair[valueKey] != null && Number.isFinite(Number(crosshair[valueKey]))
+        ? Number(crosshair[valueKey])
+        : Number(crosshair.cumulativeTotal)
 
   const cx =
     layout.maxTime === layout.minTime
@@ -771,6 +779,9 @@ function readChartThemeColors(root = globalThis.document?.documentElement) {
     muted: '#5a6a7d',
     series: '#2563eb',
     seriesAlt: '#c2410c',
+    seriesPosition: '#0f766e',
+    seriesInflation: '#a16207',
+    seriesBubor: '#9f1239',
     seriesFill: 'rgba(37, 99, 235, 0.12)',
     crosshair: '#94a3b8',
     zero: '#a8b4c4',
@@ -792,6 +803,9 @@ function readChartThemeColors(root = globalThis.document?.documentElement) {
       muted: read('--chart-muted', fallbacks.muted),
       series: read('--chart-series', fallbacks.series),
       seriesAlt: read('--chart-series-alt', fallbacks.seriesAlt),
+      seriesPosition: read('--chart-series-position', fallbacks.seriesPosition),
+      seriesInflation: read('--chart-series-inflation', fallbacks.seriesInflation),
+      seriesBubor: read('--chart-series-bubor', fallbacks.seriesBubor),
       seriesFill: read('--chart-series-fill', fallbacks.seriesFill),
       crosshair: read('--chart-crosshair', fallbacks.crosshair),
       zero: read('--chart-zero', fallbacks.zero),
@@ -803,14 +817,23 @@ function readChartThemeColors(root = globalThis.document?.documentElement) {
   }
 }
 
+function chartLineColorPalette(theme) {
+  return [
+    theme.series,
+    theme.seriesAlt,
+    theme.seriesPosition,
+    theme.seriesInflation,
+    theme.seriesBubor
+  ]
+}
+
 function resolveChartLines(options, theme) {
+  const palette = chartLineColorPalette(theme)
   if (Array.isArray(options.lines) && options.lines.length > 0) {
     return options.lines.map((line, index) => ({
       key: line.key,
       label: line.label || line.key,
-      color:
-        line.color ||
-        (index === 0 ? theme.series : index === 1 ? theme.seriesAlt : theme.series)
+      color: line.color || palette[index] || theme.series
     }))
   }
   return [

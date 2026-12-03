@@ -109,6 +109,8 @@ Acceptance criteria
 - [x] Cumulative chart sizes to its pane (ResizeObserver) with screen-space axis labels that stay readable on narrow and wide viewports; Y ticks use nice round steps; X ticks adapt density to width (calendar-aligned steps).
 - [x] Users can pan and zoom a viewport over the already-loaded cumulative series (wheel/pinch/drag + toolbar zoom/reset) without recomputing that series on every gesture; Fit Y keeps vertical scale readable for the visible window. Date pickers still choose the computed range; empty picker head/tail beyond series endpoints is not a pan target.
 - [x] Chart offers crosshair/tooltip (date + cumulative amount), 1M/3M/YTD/Max range presets that update the date pickers, and keyboard zoom/pan/reset when the chart is focused.
+- [ ] Cumulative chart can host multiple named colored series via a shared point-row model and visibility-filtered `lines` (ROADMAP §5g Feature A chrome; product eye toggles in the Feature A legend slice).
+- [ ] Chart crosshair/tooltip can report multiple series values at the nearest date for the currently visible lines (day-delta remains total-amount only when that series is visible).
 - [x] User data persists between browser sessions using browser storage, and export/import JSON can back up and restore state.
 - [x] Export/import JSON includes explicit schema versioning; schema changes trigger warnings and preserve a migration path for backward compatibility.
 - [x] The calculation engine exposes a clean interface to UI/controller code.

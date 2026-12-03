@@ -13,6 +13,7 @@ import {
   zoomViewport,
   DAY_MS
 } from '../public/controller/chart-viewport.js'
+import { buildCrosshairTooltip } from '../public/controller/chart-series.js'
 
 describe('chart viewport math', () => {
   const domain = {
@@ -220,6 +221,83 @@ describe('chart viewport math', () => {
       { date: '2024-12-31', cumulativeTotal: 100 }
     ])
     expect(isViewportFull(interaction.getViewport(), nextDomain)).toBe(true)
+    interaction.destroy()
+  })
+
+  it('stores visibility-filtered lines on setSeries and updates them via setLines', () => {
+    const host = {
+      style: { touchAction: '' },
+      classList: { add() {}, remove() {} },
+      setAttribute() {},
+      addEventListener() {},
+      removeEventListener() {},
+      getBoundingClientRect: () => ({
+        width: 640,
+        height: 300,
+        top: 0,
+        left: 0,
+        right: 640,
+        bottom: 300
+      }),
+      setPointerCapture() {},
+      releasePointerCapture() {},
+      querySelector() {
+        return null
+      }
+    }
+
+    let capturedLines: Array<{ key: string }> | null | undefined
+    const interaction = createChartInteraction({
+      host: host as unknown as HTMLElement,
+      render: (state) => {
+        capturedLines = state.lines
+        return {
+          leftPad: 80,
+          plotRight: 620,
+          topPad: 28,
+          plotBottom: 260,
+          plotWidth: 540,
+          plotHeight: 232,
+          width: 640,
+          height: 300,
+          minTime: domain.xMin,
+          maxTime: domain.xMax,
+          yMin: 0,
+          yMax: 100
+        }
+      }
+    })
+
+    interaction.setSeries(
+      [
+        { date: '2024-01-01', cumulativeTotal: 0, positionValue: 10 },
+        { date: '2024-12-31', cumulativeTotal: 100, positionValue: 40 }
+      ],
+      {
+        startDate: '2024-01-01',
+        endDate: '2024-12-31',
+        lines: [
+          { key: 'cumulativeTotal', label: 'Total amount' },
+          { key: 'positionValue', label: 'Position value' }
+        ]
+      }
+    )
+    expect(capturedLines).toEqual([
+      { key: 'cumulativeTotal', label: 'Total amount' },
+      { key: 'positionValue', label: 'Position value' }
+    ])
+
+    interaction.setLines([{ key: 'cumulativeTotal', label: 'Total amount' }])
+    expect(capturedLines).toEqual([{ key: 'cumulativeTotal', label: 'Total amount' }])
+
+    const tip = buildCrosshairTooltip(
+      { date: '2024-12-31', cumulativeTotal: 100, positionValue: 40 },
+      { date: '2024-01-01', cumulativeTotal: 0, positionValue: 10 },
+      capturedLines || []
+    )
+    expect(tip?.values).toEqual({ cumulativeTotal: 100 })
+    expect(tip?.dayDelta).toBe(100)
+
     interaction.destroy()
   })
 })

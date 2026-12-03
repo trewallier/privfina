@@ -55,9 +55,18 @@ import {
   extendRange
 } from './flows.js'
 import { sharedEvalResultCache } from './eval-cache.js'
-import { renderConfiguredLists, renderChart, updateChartCrosshair } from './render.js'
+import {
+  renderConfiguredLists,
+  renderChart,
+  readChartThemeColors,
+  updateChartCrosshair
+} from './render.js'
 import { THEME_CHANGE_EVENT } from './theme.js'
 import { createChartInteraction, resolveRangePreset } from './controller/chart-viewport.js'
+import {
+  DEFAULT_VIZ_CHART_SERIES,
+  filterVisibleLines
+} from './controller/chart-series.js'
 import { createComposerManager } from './controller/composer.js'
 import {
   createResponsiveShell,
@@ -1419,6 +1428,9 @@ function initController() {
     })
   }
 
+  const resolveVizChartLines = () =>
+    filterVisibleLines(DEFAULT_VIZ_CHART_SERIES, null, readChartThemeColors())
+
   const chartInteraction =
     chart &&
     createChartInteraction({
@@ -1434,7 +1446,11 @@ function initController() {
           fitY: state.fitY,
           width: state.width,
           height: state.height,
-          showSamplingNote: false
+          showSamplingNote: false,
+          lines:
+            Array.isArray(state.lines) && state.lines.length > 0
+              ? state.lines
+              : resolveVizChartLines()
         }),
       updateCrosshair: (host, crosshair, layout) => {
         updateChartCrosshair(host, crosshair, layout)
@@ -1649,12 +1665,13 @@ function initController() {
         includedBundles
       )
       const series = calculateCumulativeSeries(effectiveFlows)
+      const vizLines = resolveVizChartLines()
       if (chartInteraction) {
         // Preserve zoom/pan across include/exclude and CRUD; setSeries resets only
         // when picker dates or series endpoints change.
-        chartInteraction.setSeries(series, { startDate, endDate })
+        chartInteraction.setSeries(series, { startDate, endDate, lines: vizLines })
       } else {
-        renderChart(series, chart, { startDate, endDate })
+        renderChart(series, chart, { startDate, endDate, lines: vizLines })
       }
     } catch (error) {
       // Constant HTML shell only; error text via textContent (CodeQL js/xss-through-exception).
@@ -2216,9 +2233,9 @@ function initController() {
   }
 
   document.addEventListener(THEME_CHANGE_EVENT, () => {
-    // CSS tokens restyle the shell; only the SVG chart needs a paint refresh.
+    // CSS tokens restyle the shell; refresh named-series line colors then repaint SVG.
     if (chartInteraction) {
-      chartInteraction.redraw()
+      chartInteraction.setLines(resolveVizChartLines())
     }
   })
 

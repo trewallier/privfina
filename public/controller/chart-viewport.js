@@ -4,6 +4,8 @@
  * the already-loaded series timestamps.
  */
 
+import { buildCrosshairTooltip } from './chart-series.js'
+
 const DAY_MS = 24 * 60 * 60 * 1000
 const MIN_VISIBLE_DAYS = 3
 const ZOOM_STEP = 1.25
@@ -407,6 +409,8 @@ function createChartInteraction({
   updateCrosshair = null
 }) {
   let series = []
+  /** @type {Array<{ key: string, label?: string, color?: string }> | null} */
+  let seriesLines = null
   let domain = null
   let viewport = null
   let fitY = true
@@ -431,6 +435,7 @@ function createChartInteraction({
 
   const getState = () => ({
     series,
+    lines: seriesLines,
     domain,
     viewport,
     fitY,
@@ -499,10 +504,16 @@ function createChartInteraction({
    * Resets the viewport when resetViewport is true, picker dates change, or
    * the series first/last timestamps move.
    */
-  const setSeries = (nextSeries, { startDate = '', endDate = '', resetViewport = false } = {}) => {
+  const setSeries = (
+    nextSeries,
+    { startDate = '', endDate = '', resetViewport = false, lines = undefined } = {}
+  ) => {
     const pickerChanged =
       rangeMeta.startDate !== startDate || rangeMeta.endDate !== endDate
     series = Array.isArray(nextSeries) ? nextSeries : []
+    if (lines !== undefined) {
+      seriesLines = Array.isArray(lines) ? lines : null
+    }
     rangeMeta = { startDate, endDate }
     const previousDomain = domain
     domain = seriesTimeDomain(series)
@@ -517,6 +528,16 @@ function createChartInteraction({
     }
     crosshair = null
     measure()
+    redrawFull()
+  }
+
+  /**
+   * Update which named lines are drawn without resetting the series domain/viewport.
+   * Pass `null` or `[]` to fall back to the renderer's default single-series line.
+   */
+  const setLines = (nextLines) => {
+    seriesLines = Array.isArray(nextLines) ? nextLines : null
+    crosshair = null
     redrawFull()
   }
 
@@ -545,11 +566,11 @@ function createChartInteraction({
     }
     const index = visible.findIndex((entry) => entry.date === point.date)
     const previous = index > 0 ? visible[index - 1] : null
-    crosshair = {
-      date: point.date,
-      cumulativeTotal: point.cumulativeTotal,
-      dayDelta: previous ? point.cumulativeTotal - previous.cumulativeTotal : null
-    }
+    const visibleDefs =
+      Array.isArray(seriesLines) && seriesLines.length > 0
+        ? seriesLines
+        : [{ key: 'cumulativeTotal', label: 'Total amount' }]
+    crosshair = buildCrosshairTooltip(point, previous, visibleDefs)
   }
 
   const pointerDistance = () => {
@@ -832,6 +853,7 @@ function createChartInteraction({
 
   return {
     setSeries,
+    setLines,
     /** Re-paint the current series/viewport (e.g. after a theme token change). */
     redraw: redrawFull,
     resetViewport: resetViewportFn,

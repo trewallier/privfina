@@ -36,11 +36,6 @@ export type { EvalCacheKind, EvalCacheStats } from './eval_cache'
 export { generateRecurringCashFlows, evaluateRecurring } from './recurring'
 
 export {
-  applyFeesAndDiscounts,
-  DEFAULT_REPRESENTATIVE_EXCLUDED_FEE_NAMES
-} from './instruments/loan_fees'
-
-export {
   yearFractionEqualMonths,
   yearFractionActualDays,
   netDrawdownWithUpfrontCosts,
@@ -72,9 +67,40 @@ export {
   resolveLoanSchedule,
   simulateLoanAmortization,
   createLoanRepaymentPreview,
+  walkLoanAmortizationCashSteps,
+  remainingPrincipalAsOf,
   generateLoanInstrumentCashFlows,
   createLoanInstrumentBundle
 } from './instruments/loan'
+export type { LoanAmortizationCashStep } from './instruments/loan'
+
+export {
+  applyFeesAndDiscounts,
+  evaluateGrossFeeAmount,
+  evaluatePrepaymentExitFee,
+  findEvaluablePrepaymentFee,
+  DEFAULT_REPRESENTATIVE_EXCLUDED_FEE_NAMES
+} from './instruments/loan_fees'
+export type {
+  AppliedFeeLine,
+  CreditCostPackage,
+  FeeApplicationOptions,
+  ProductDiscountDefinition,
+  ProductFeeDefinition
+} from './instruments/loan_fees'
+
+export {
+  buildPositionValueSeries,
+  cashFlowTotalThrough,
+  createDefaultItemValuationPolicy,
+  mergePositionValueIntoCumulativeSeries
+} from './instruments/position_value'
+export type {
+  ItemValuationPolicy,
+  PositionValueItemInput,
+  PositionValueItemKind,
+  PositionValuePoint
+} from './instruments/position_value'
 
 export {
   createInvestmentMaturityPreview,

@@ -208,12 +208,12 @@ Plan features (implement as separate stacks; nested bullets are checklist detail
 
 - [ ] **Feature B — Position-value series (pluggable item valuation):** second chart series from per-item valuation; policy swappable.
   - [x] Docs-first: short ADR or DESIGN/spec note that valuation policy is pluggable; v1 policy above; no productCode forks in generators (ADR 0051).
-  - [ ] Engine/UI seam: per-item value-at-day over included bundles/flows; fallback path = cash-flow total only.
+  - [x] Engine/UI seam: per-item value-at-day over included bundles/flows; fallback path = cash-flow total only.
   - [ ] Investment mark path: WebKincstár sell/`bid` when quotes exist; missing quote → no capital-regained mark (v1).
-  - [ ] Loan path: remaining capital from amortization; early-payout/exit fee only when product/YAML supplies an evaluable on-event fee (bounded as-of exit-cost helper; not a full prepayment product epic).
-  - [ ] Home-savings / unknown-exit: cash-flow-total fallback.
+  - [x] Loan path: remaining capital from amortization; early-payout/exit fee only when product/YAML supplies an evaluable on-event fee (bounded as-of exit-cost helper; not a full prepayment product epic).
+  - [x] Home-savings / unknown-exit: cash-flow-total fallback.
   - [ ] Chart: add position-value series + color + eye toggle.
-  - [ ] Tests with fixtures (marked govsec day, unmarked day → no capital regained, loan with/without fee metadata, savings fallback).
+  - [x] Tests with fixtures (marked govsec day, unmarked day → no capital regained, loan with/without fee metadata, savings fallback).
 
 - [ ] **Feature C — Constant-currency overlays (inflation + BUBOR):** rebase the total-amount series to shared reference date **T**; end curves when index/fixing data is missing.
   - Docs-first: rebase policy pluggable; v1 = constant-currency rebase of total-amount; missing data truncates series.

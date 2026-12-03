@@ -59,6 +59,11 @@ import { renderConfiguredLists } from './render.js'
 import { THEME_CHANGE_EVENT } from './theme.js'
 import { resolveRangePreset } from './controller/chart-viewport.js'
 import { createVizChartHost } from './controller/viz-chart-host.js'
+import {
+  enrichCumulativeSeriesWithPositionValue,
+  mergePositionValueSeries
+} from './controller/position-value-chart.js'
+import { createMarketDataLoader } from './controller/market-data-loader.js'
 import { createComposerManager } from './controller/composer.js'
 import {
   createResponsiveShell,
@@ -1427,6 +1432,8 @@ function initController() {
     statusNode: chartViewStatus,
     legend: chartSeriesLegend
   })
+  const vizMarketDataLoader = createMarketDataLoader()
+  let vizSeriesRefreshToken = 0
 
   function handleListDrop(payload, target) {
     if (!payload || !target) {
@@ -1613,10 +1620,12 @@ function initController() {
     const endDate = endInput.value
     if (!startDate || !endDate || startDate > endDate) {
       // Invalid picker range: clear series; setSeries resets when picker dates change.
+      vizSeriesRefreshToken += 1
       vizChart.clearInvalidRange({ startDate, endDate })
       return
     }
 
+    const refreshToken = ++vizSeriesRefreshToken
     try {
       const includedOneTime = oneTimeFlows.filter((flow) => isFlowIncluded(flow.id))
       const includedRecurring = recurringFlows.filter((flow) => isFlowIncluded(flow.id))
@@ -1629,9 +1638,39 @@ function initController() {
         includedBundles
       )
       const series = calculateCumulativeSeries(effectiveFlows)
-      // Preserve zoom/pan across include/exclude and CRUD; setSeries resets only
-      // when picker dates or series endpoints change.
-      vizChart.setSeries(series, { startDate, endDate })
+      void enrichCumulativeSeriesWithPositionValue({
+        cumulativeSeries: series,
+        oneTimeFlows: includedOneTime,
+        recurringFlows: includedRecurring,
+        instrumentBundles: includedBundles,
+        rangeEnd: endDate,
+        marketDataLoader: vizMarketDataLoader
+      })
+        .then((merged) => {
+          if (refreshToken !== vizSeriesRefreshToken) {
+            return
+          }
+          // Preserve zoom/pan across include/exclude and CRUD; setSeries resets only
+          // when picker dates or series endpoints change.
+          vizChart.setSeries(merged, { startDate, endDate })
+        })
+        .catch(() => {
+          if (refreshToken !== vizSeriesRefreshToken) {
+            return
+          }
+          // Soft-fail mark enrichment: still plot total + CF-only position values.
+          vizChart.setSeries(
+            mergePositionValueSeries({
+              cumulativeSeries: series,
+              oneTimeFlows: includedOneTime,
+              recurringFlows: includedRecurring,
+              instrumentBundles: includedBundles,
+              rangeEnd: endDate,
+              quoteFilesByBundleId: new Map()
+            }),
+            { startDate, endDate }
+          )
+        })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       vizChart.showError(message)

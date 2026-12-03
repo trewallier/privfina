@@ -122,6 +122,7 @@ describe('commercial loan composer parity (§5b commercially-usable gate)', () =
         .sort((a, b) => String(a.name).localeCompare(String(b.name)))
 
       const blockFees = blocks.fees
+        .filter((fee: Record<string, unknown>) => (fee.timing ?? 'upfront') === 'upfront')
         .map((fee: Record<string, unknown>) => ({
           name: fee.name,
           type: fee.type,

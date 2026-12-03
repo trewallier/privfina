@@ -8,13 +8,22 @@ import { formatAxisAmount, formatDateLabel } from '../render.js'
 /** Stable id for the cumulative signed total-amount series. */
 export const CHART_SERIES_TOTAL_ID = 'totalAmount'
 
-/** Default registered series for the viz chart (Feature A: total only). */
+/** Stable id for the position-value series (ADR 0051 / §5g Feature B). */
+export const CHART_SERIES_POSITION_ID = 'positionValue'
+
+/** Default registered series for the viz chart (Feature A total + Feature B position). */
 export const DEFAULT_VIZ_CHART_SERIES = Object.freeze([
   Object.freeze({
     id: CHART_SERIES_TOTAL_ID,
     key: 'cumulativeTotal',
     label: 'Total amount',
     colorThemeKey: 'series'
+  }),
+  Object.freeze({
+    id: CHART_SERIES_POSITION_ID,
+    key: 'positionValue',
+    label: 'Position value',
+    colorThemeKey: 'seriesPosition'
   })
 ])
 

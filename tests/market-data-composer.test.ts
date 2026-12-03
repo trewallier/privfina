@@ -155,7 +155,10 @@ describe('commercial investment UI markup contracts', () => {
       /async function applyCommercialMarketSelection\(\) \{[\s\S]*?const token = \+\+commercialMarketApplyToken/
     )
     expect(commercialHost).not.toContain('decideMarketAutofillAction')
-    expect(commercialHost).not.toContain('preserveSeriesId')
+    expect(commercialHost).toContain('stampCommercialMarketIdentity')
+    expect(commercialHost).toContain('restoreMarketSeriesId')
+    expect(commercialHost).toContain('marketSeriesId')
+    expect(commercialHost).toContain('marketFamily')
     expect(commercialHost).not.toContain('Auto-filled from market data:')
     expect(commercialHost).not.toMatch(/productCode\s*===\s*['"]dkj['"]/)
     expect(commercialHost).not.toMatch(/productCode\s*===\s*['"]pmap['"]/)

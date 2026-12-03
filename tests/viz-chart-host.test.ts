@@ -3,7 +3,10 @@
  */
 import { describe, expect, it } from 'vitest'
 import { createVizChartHost } from '../public/controller/viz-chart-host.js'
-import { CHART_SERIES_TOTAL_ID } from '../public/controller/chart-series.js'
+import {
+  CHART_SERIES_POSITION_ID,
+  CHART_SERIES_TOTAL_ID
+} from '../public/controller/chart-series.js'
 
 function createHostElements() {
   const chart = document.createElement('div')
@@ -20,7 +23,7 @@ function createHostElements() {
 }
 
 describe('viz chart host', () => {
-  it('renders the legend and plots total-amount lines from setSeries', () => {
+  it('renders the legend and plots total and position lines from setSeries', () => {
     const elements = createHostElements()
     const host = createVizChartHost(elements)
 
@@ -29,15 +32,21 @@ describe('viz chart host', () => {
         `.chart-series-visibility[data-series-id="${CHART_SERIES_TOTAL_ID}"]`
       )
     ).toBeTruthy()
+    expect(
+      elements.legend.querySelector(
+        `.chart-series-visibility[data-series-id="${CHART_SERIES_POSITION_ID}"]`
+      )
+    ).toBeTruthy()
 
     host.setSeries(
       [
-        { date: '2024-01-01', cumulativeTotal: 0 },
-        { date: '2024-06-01', cumulativeTotal: 100 }
+        { date: '2024-01-01', cumulativeTotal: 0, positionValue: 0 },
+        { date: '2024-06-01', cumulativeTotal: 100, positionValue: 80 }
       ],
       { startDate: '2024-01-01', endDate: '2024-06-01' }
     )
     expect(elements.chart.innerHTML).toContain('data-series-key="cumulativeTotal"')
+    expect(elements.chart.innerHTML).toContain('data-series-key="positionValue"')
 
     host.destroy()
   })
@@ -47,8 +56,8 @@ describe('viz chart host', () => {
     const host = createVizChartHost(elements)
     host.setSeries(
       [
-        { date: '2024-01-01', cumulativeTotal: 0 },
-        { date: '2024-06-01', cumulativeTotal: 100 }
+        { date: '2024-01-01', cumulativeTotal: 0, positionValue: 0 },
+        { date: '2024-06-01', cumulativeTotal: 100, positionValue: 80 }
       ],
       { startDate: '2024-01-01', endDate: '2024-06-01' }
     )
@@ -61,7 +70,8 @@ describe('viz chart host', () => {
       `.chart-series-visibility[data-series-id="${CHART_SERIES_TOTAL_ID}"]`
     )
     expect(updated?.getAttribute('aria-pressed')).toBe('false')
-    expect(elements.chart.innerHTML).not.toContain('class="series-line"')
+    expect(elements.chart.innerHTML).not.toContain('data-series-key="cumulativeTotal"')
+    expect(elements.chart.innerHTML).toContain('data-series-key="positionValue"')
 
     host.destroy()
   })

@@ -12,6 +12,7 @@ import { createChartInteraction } from './chart-viewport.js'
 import {
   DEFAULT_VIZ_CHART_SERIES,
   defaultSeriesVisibility,
+  filterSeriesDefsWithPresentData,
   filterVisibleLines
 } from './chart-series.js'
 import {
@@ -41,14 +42,16 @@ export function createVizChartHost({
   seriesDefs = DEFAULT_VIZ_CHART_SERIES
 } = {}) {
   let visibility = defaultSeriesVisibility(seriesDefs)
+  /** Active legend/line defs after soft-fail data filtering (overlays without points hidden). */
+  let activeSeriesDefs = seriesDefs
   let unbindLegend = () => {}
 
   const resolveLines = () =>
-    filterVisibleLines(seriesDefs, visibility, readChartThemeColors())
+    filterVisibleLines(activeSeriesDefs, visibility, readChartThemeColors())
 
   const paintLegend = () => {
     renderChartSeriesLegend(legend, {
-      seriesDefs,
+      seriesDefs: activeSeriesDefs,
       visibility,
       themeColors: readChartThemeColors()
     })
@@ -116,6 +119,8 @@ export function createVizChartHost({
      * @param {{ startDate?: string, endDate?: string, resetViewport?: boolean }} [meta]
      */
     setSeries(series, { startDate = '', endDate = '', resetViewport = false } = {}) {
+      activeSeriesDefs = filterSeriesDefsWithPresentData(seriesDefs, series)
+      paintLegend()
       const lines = resolveLines()
       if (interaction) {
         interaction.setSeries(series, { startDate, endDate, resetViewport, lines })

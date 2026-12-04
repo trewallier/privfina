@@ -8,6 +8,7 @@ import {
   DEFAULT_VIZ_CHART_SERIES,
   buildCrosshairTooltip,
   defaultSeriesVisibility,
+  filterSeriesDefsWithPresentData,
   filterVisibleLines
 } from '../public/controller/chart-series.js'
 
@@ -24,6 +25,30 @@ describe('chart series helpers', () => {
       CHART_SERIES_POSITION_ID,
       CHART_SERIES_INFLATION_ID,
       CHART_SERIES_BUBOR_ID
+    ])
+  })
+
+  it('hides overlay defs that have no finite values while keeping total/position', () => {
+    const filtered = filterSeriesDefsWithPresentData(DEFAULT_VIZ_CHART_SERIES, [
+      { date: '2026-01-15', cumulativeTotal: 10, positionValue: 8 }
+    ])
+    expect(filtered.map((def) => def.id)).toEqual([
+      CHART_SERIES_TOTAL_ID,
+      CHART_SERIES_POSITION_ID
+    ])
+
+    const withInflation = filterSeriesDefsWithPresentData(DEFAULT_VIZ_CHART_SERIES, [
+      {
+        date: '2026-01-15',
+        cumulativeTotal: 10,
+        positionValue: 8,
+        inflationRebased: 9.5
+      }
+    ])
+    expect(withInflation.map((def) => def.id)).toEqual([
+      CHART_SERIES_TOTAL_ID,
+      CHART_SERIES_POSITION_ID,
+      CHART_SERIES_INFLATION_ID
     ])
   })
 

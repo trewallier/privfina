@@ -222,8 +222,8 @@ Plan features (implement as separate stacks; nested bullets are checklist detail
   - [x] Inflation series + eye toggle + color.
   - [x] BUBOR series + eye toggle + color + tenor picker over all published tenors.
   - [x] Truncation when CPI/BUBOR observations are absent (especially future dates).
-  - [x] Soft-fail when market refs missing (offline / unpublished tip): hide or empty those series without breaking total/position curves.
-  - [x] Spec AC + tests for rebase + truncation + tenor switch.
+  - [x] Soft-fail when market refs missing (offline / unpublished tip): empty overlay paths and hide those eye toggles without breaking total/position curves.
+  - [x] Spec AC + tests for rebase + truncation + tenor switch (adapter covers mid-range BUBOR leading-gap skip, mom-hole suffix truncate, and tenor-dependent rebase).
 
 Out of scope for §5g
 - Closing §5c NPV product / arbitrary discount-rate configuration UI.

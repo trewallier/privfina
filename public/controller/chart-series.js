@@ -58,6 +58,26 @@ export function defaultSeriesVisibility(seriesDefs = DEFAULT_VIZ_CHART_SERIES) {
 }
 
 /**
+ * Soft-fail helper: keep core total/position defs always; drop overlay defs that have
+ * no finite values in the loaded series (empty paths → hide eye toggles).
+ * @param {Array<{ id: string, key: string }>} seriesDefs
+ * @param {Array<Record<string, unknown>> | null | undefined} points
+ */
+export function filterSeriesDefsWithPresentData(seriesDefs, points) {
+  const defs = Array.isArray(seriesDefs) ? seriesDefs : []
+  const rows = Array.isArray(points) ? points : []
+  return defs.filter((def) => {
+    if (def.id === CHART_SERIES_TOTAL_ID || def.id === CHART_SERIES_POSITION_ID) {
+      return true
+    }
+    return rows.some((point) => {
+      const raw = point?.[def.key]
+      return raw != null && raw !== '' && Number.isFinite(Number(raw))
+    })
+  })
+}
+
+/**
  * @param {Array<{ id: string, key: string, label: string, color?: string, colorThemeKey?: string }>} seriesDefs
  * @param {Record<string, boolean> | null | undefined} visibility
  * @param {Record<string, string> | null | undefined} themeColors

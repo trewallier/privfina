@@ -548,6 +548,50 @@ describe('market-data-autofill', () => {
     )
   })
 
+  it('overlays MÁPP PDF-shaped closed bands onto offering payment Froms', () => {
+    const coupons = {
+      cols: ['from', 'to', 'rate'],
+      rows: [
+        ['2026-10-02', '2027-11-26', 5],
+        ['2027-11-27', '2028-11-26', 5.25],
+        ['2028-11-27', '2029-11-26', 5.5],
+        ['2029-11-27', '2030-11-26', 5.75],
+        ['2030-11-27', '2031-11-26', 6]
+      ]
+    }
+    const offering = {
+      paymentDates: [
+        '2027-11-27',
+        '2028-11-27',
+        '2029-11-27',
+        '2030-11-27',
+        '2031-11-27'
+      ]
+    }
+    const merged = mergeCouponScheduleWithOfferingPayments({
+      coupons,
+      offering,
+      issueDate: '2026-10-02',
+      family: 'mapp'
+    })
+    expect(merged.schedule?.find((r) => r.from === '2026-10-02')?.rate).toBe(5)
+    expect(merged.schedule?.find((r) => r.from === '2027-11-27')?.rate).toBe(5.25)
+    expect(merged.schedule?.find((r) => r.from === '2030-11-27')?.rate).toBe(6)
+    expect(merged.schedule?.find((r) => r.from === '2031-11-27')?.rate).toBeNull()
+
+    const mapp = buildMarketAutofillPatch({
+      family: 'mapp',
+      series: { issue: '2026-10-02', mat: '2031-11-27', offered: true },
+      quote: { d: '2026-12-04', ask: 100, bid: 99.9 },
+      coupons,
+      offering,
+      current: { purchaseDate: '2026-12-04' }
+    })
+    expect(mapp.fields.annualCouponRatePct).toBe(5)
+    expect(mapp.fields.couponSchedule?.find((r) => r.from === '2026-10-02')?.rate).toBe(5)
+    expect(mapp.fields.couponSchedule?.find((r) => r.from === '2027-11-27')?.rate).toBe(5.25)
+  })
+
   it('does not open-end a single PMÁP band across future reset years (2036/I1 shape)', () => {
     const coupons = {
       cols: ['from', 'to', 'rate'],

@@ -218,7 +218,7 @@ Plan features (implement as separate stacks; nested bullets are checklist detail
 - [x] **Feature C — Constant-currency overlays (inflation + BUBOR):** rebase the total-amount series to shared reference date **T**; end curves when index/fixing data is missing.
   - [x] Docs-first: rebase policy pluggable; v1 = constant-currency rebase of total-amount; missing data truncates series (ADR 0052).
   - [x] Shared reference-date input in viz chrome (one control for inflation and BUBOR).
-  - [x] SPA load `refs/inflation.json` (ADR 0037 published data exists; loader gap today).
+  - [x] SPA load `refs/inflation.json` (ADR 0037 published data; `loadInflation` soft-null).
   - [x] Inflation series + eye toggle + color.
   - [x] BUBOR series + eye toggle + color + tenor picker over all published tenors.
   - [x] Truncation when CPI/BUBOR observations are absent (especially future dates).

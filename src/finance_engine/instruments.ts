@@ -53,6 +53,25 @@ export {
   mergePositionValueIntoCumulativeSeries
 } from './instruments/position_value'
 export type {
+  BuborAccumulationPoint,
+  BuborFixingRow,
+  ConstantCurrencyRebasePolicy,
+  CpiIndexPoint,
+  CumulativeTotalPoint,
+  IndexOnDay,
+  MomPctRow,
+  RebasedPoint
+} from './instruments/constant_currency'
+export {
+  buildBuborAccumulation,
+  buildMomChainIndex,
+  buildRebasedSeries,
+  buborFactorOnDay,
+  cpiIndexOnDay,
+  createDefaultConstantCurrencyRebasePolicy,
+  mergeRebasedOverlaysIntoCumulativeSeries
+} from './instruments/constant_currency'
+export type {
   MortgageRateResolutionInput,
   ProductSubsidyDefinition,
   ResolvedMortgageCustomerRate

@@ -221,9 +221,9 @@ Plan features (implement as separate stacks; nested bullets are checklist detail
   - [ ] SPA load `refs/inflation.json` (ADR 0037 published data exists; loader gap today).
   - [ ] Inflation series + eye toggle + color.
   - [ ] BUBOR series + eye toggle + color + tenor picker over all published tenors.
-  - [ ] Truncation when CPI/BUBOR observations are absent (especially future dates).
+  - [x] Truncation when CPI/BUBOR observations are absent (especially future dates).
   - [ ] Soft-fail when market refs missing (offline / unpublished tip): hide or empty those series without breaking total/position curves.
-  - [ ] Spec AC + tests for rebase + truncation + tenor switch.
+  - [x] Spec AC + tests for rebase + truncation + tenor switch.
 
 Out of scope for §5g
 - Closing §5c NPV product / arbitrary discount-rate configuration UI.

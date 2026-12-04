@@ -103,6 +103,26 @@ export type {
 } from './instruments/position_value'
 
 export {
+  buildBuborAccumulation,
+  buildMomChainIndex,
+  buildRebasedSeries,
+  buborFactorOnDay,
+  cpiIndexOnDay,
+  createDefaultConstantCurrencyRebasePolicy,
+  mergeRebasedOverlaysIntoCumulativeSeries
+} from './instruments/constant_currency'
+export type {
+  BuborAccumulationPoint,
+  BuborFixingRow,
+  ConstantCurrencyRebasePolicy,
+  CpiIndexPoint,
+  CumulativeTotalPoint,
+  IndexOnDay,
+  MomPctRow,
+  RebasedPoint
+} from './instruments/constant_currency'
+
+export {
   createInvestmentMaturityPreview,
   generateInvestmentInstrumentCashFlows,
   createInvestmentInstrumentBundle

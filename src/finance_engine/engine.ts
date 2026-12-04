@@ -10,11 +10,27 @@ import {
   resolveLoanSchedule,
   simulateLoanAmortization,
   createLoanRepaymentPreview,
+  walkLoanAmortizationCashSteps,
+  remainingPrincipalAsOf,
   generateLoanInstrumentCashFlows,
   createLoanInstrumentBundle,
+  evaluateGrossFeeAmount,
+  evaluatePrepaymentExitFee,
+  findEvaluablePrepaymentFee,
+  buildPositionValueSeries,
+  cashFlowTotalThrough,
+  createDefaultItemValuationPolicy,
+  mergePositionValueIntoCumulativeSeries,
   createInvestmentMaturityPreview,
   generateInvestmentInstrumentCashFlows,
   createInvestmentInstrumentBundle
+} from './instruments'
+export type {
+  LoanAmortizationCashStep,
+  ItemValuationPolicy,
+  PositionValueItemInput,
+  PositionValueItemKind,
+  PositionValuePoint
 } from './instruments'
 export type {
   DateRange,
@@ -57,8 +73,14 @@ export {
   resolveLoanSchedule,
   simulateLoanAmortization,
   createLoanRepaymentPreview,
+  walkLoanAmortizationCashSteps,
+  remainingPrincipalAsOf,
   generateLoanInstrumentCashFlows,
   createLoanInstrumentBundle,
+  buildPositionValueSeries,
+  cashFlowTotalThrough,
+  createDefaultItemValuationPolicy,
+  mergePositionValueIntoCumulativeSeries,
   createInvestmentMaturityPreview,
   generateInvestmentInstrumentCashFlows,
   createInvestmentInstrumentBundle,
@@ -148,6 +170,9 @@ export {
 export type { MortgageLoanProductCode, HomeSavingsProductCode } from './product_specs/loader'
 export {
   applyFeesAndDiscounts,
+  evaluateGrossFeeAmount,
+  evaluatePrepaymentExitFee,
+  findEvaluablePrepaymentFee,
   DEFAULT_REPRESENTATIVE_EXCLUDED_FEE_NAMES
 } from './instruments/loan_fees'
 export { resolveMortgageCustomerRate } from './instruments/loan_subsidy'

@@ -338,21 +338,36 @@ function advanceRepaymentCursor(
   return { year: next.year, month: next.month, paymentDate }
 }
 
-export function generateLoanInstrumentCashFlows(input: LoanInstrumentInput): CashFlow[] {
+/**
+ * Dated amortization steps with remaining principal after each installment payment.
+ * Shared by cash-flow generation and as-of remaining balance (ADR 0051).
+ */
+export interface LoanAmortizationCashStep {
+  paymentDateIso: string
+  installmentAmount: number
+  remainingPrincipalAfter: number
+}
+
+/**
+ * Walk the same repayment cursor as cash-flow generation: grace (IO or capitalize),
+ * then amortizing installments with calendar payment dates.
+ */
+export function walkLoanAmortizationCashSteps(
+  input: LoanInstrumentInput
+): {
+  schedule: ResolvedLoanSchedule
+  startDateIso: string
+  graceInterestOnly: Array<{ paymentDateIso: string; amount: number }>
+  amortSteps: LoanAmortizationCashStep[]
+} {
   const schedule = resolveLoanSchedule(input)
   const repaymentDayOfMonth = Number(input.repaymentDayOfMonth)
   validateDayOfMonth(repaymentDayOfMonth, 'Repayment day')
 
   const startDate = parseIsoDate(input.startDate)
-  const flows: CashFlow[] = []
-  const category = input.category ?? 'loan'
-  const description = input.description
-
-  if (input.includeDisbursement !== false) {
-    flows.push(
-      createCashFlow(toIsoDate(startDate), schedule.principal, CashFlowDirection.Inflow, category, description)
-    )
-  }
+  const startDateIso = toIsoDate(startDate)
+  const graceInterestOnly: Array<{ paymentDateIso: string; amount: number }> = []
+  const amortSteps: LoanAmortizationCashStep[] = []
 
   let year = startDate.getUTCFullYear()
   let month = startDate.getUTCMonth()
@@ -368,15 +383,10 @@ export function generateLoanInstrumentCashFlows(input: LoanInstrumentInput): Cas
       const cursor = advanceRepaymentCursor(year, month, repaymentDayOfMonth)
       year = cursor.year
       month = cursor.month
-      flows.push(
-        createCashFlow(
-          toIsoDate(cursor.paymentDate),
-          schedule.graceInterestOnlyPayment,
-          CashFlowDirection.Outflow,
-          category,
-          description
-        )
-      )
+      graceInterestOnly.push({
+        paymentDateIso: toIsoDate(cursor.paymentDate),
+        amount: schedule.graceInterestOnlyPayment
+      })
     }
   } else if (schedule.gracePeriodMonths > 0 && schedule.capitalizeInterestAtGraceEnd) {
     for (let index = 0; index < schedule.gracePeriodMonths; index += 1) {
@@ -399,10 +409,67 @@ export function generateLoanInstrumentCashFlows(input: LoanInstrumentInput): Cas
     )
     remainingPrincipal = Math.max(0, remainingPrincipal - principalPortion)
 
+    amortSteps.push({
+      paymentDateIso: toIsoDate(cursor.paymentDate),
+      installmentAmount: schedule.monthlyInstallment,
+      remainingPrincipalAfter: remainingPrincipal
+    })
+  }
+
+  return { schedule, startDateIso, graceInterestOnly, amortSteps }
+}
+
+/**
+ * Outstanding principal after all installment payments with `paymentDate ≤ asOf`.
+ * Before `startDate` → 0. On/after start and before the first amortizing payment →
+ * `amortizingPrincipal` (covers interest-only grace and post-capitalize balance).
+ */
+export function remainingPrincipalAsOf(input: LoanInstrumentInput, asOfIso: string): number {
+  const { schedule, startDateIso, amortSteps } = walkLoanAmortizationCashSteps(input)
+  if (asOfIso < startDateIso) {
+    return 0
+  }
+
+  let remaining = schedule.amortizingPrincipal
+  for (const step of amortSteps) {
+    if (step.paymentDateIso > asOfIso) {
+      break
+    }
+    remaining = step.remainingPrincipalAfter
+  }
+  return remaining
+}
+
+export function generateLoanInstrumentCashFlows(input: LoanInstrumentInput): CashFlow[] {
+  const { schedule, startDateIso, graceInterestOnly, amortSteps } =
+    walkLoanAmortizationCashSteps(input)
+  const flows: CashFlow[] = []
+  const category = input.category ?? 'loan'
+  const description = input.description
+
+  if (input.includeDisbursement !== false) {
+    flows.push(
+      createCashFlow(startDateIso, schedule.principal, CashFlowDirection.Inflow, category, description)
+    )
+  }
+
+  for (const grace of graceInterestOnly) {
     flows.push(
       createCashFlow(
-        toIsoDate(cursor.paymentDate),
-        schedule.monthlyInstallment,
+        grace.paymentDateIso,
+        grace.amount,
+        CashFlowDirection.Outflow,
+        category,
+        description
+      )
+    )
+  }
+
+  for (const step of amortSteps) {
+    flows.push(
+      createCashFlow(
+        step.paymentDateIso,
+        step.installmentAmount,
         CashFlowDirection.Outflow,
         category,
         description

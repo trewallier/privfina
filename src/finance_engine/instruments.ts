@@ -9,6 +9,7 @@ export type {
   LoanScheduleRateOptions,
   ResolvedLoanSchedule
 } from './instruments/loan'
+export type { LoanAmortizationCashStep } from './instruments/loan'
 export {
   ACT_360_YEAR_DAYS,
   ACT_365_YEAR_DAYS,
@@ -20,6 +21,8 @@ export {
   resolveLoanSchedule,
   simulateLoanAmortization,
   createLoanRepaymentPreview,
+  walkLoanAmortizationCashSteps,
+  remainingPrincipalAsOf,
   generateLoanInstrumentCashFlows,
   createLoanInstrumentBundle
 } from './instruments/loan'
@@ -32,8 +35,23 @@ export type {
 } from './instruments/loan_fees'
 export {
   applyFeesAndDiscounts,
+  evaluateGrossFeeAmount,
+  evaluatePrepaymentExitFee,
+  findEvaluablePrepaymentFee,
   DEFAULT_REPRESENTATIVE_EXCLUDED_FEE_NAMES
 } from './instruments/loan_fees'
+export type {
+  ItemValuationPolicy,
+  PositionValueItemInput,
+  PositionValueItemKind,
+  PositionValuePoint
+} from './instruments/position_value'
+export {
+  buildPositionValueSeries,
+  cashFlowTotalThrough,
+  createDefaultItemValuationPolicy,
+  mergePositionValueIntoCumulativeSeries
+} from './instruments/position_value'
 export type {
   MortgageRateResolutionInput,
   ProductSubsidyDefinition,

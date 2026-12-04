@@ -71,7 +71,7 @@ function ensureNonNegativeFinite(value: number, label: string): number {
   return value
 }
 
-function evaluateGrossFeeAmount(fee: ProductFeeDefinition, principal: number): number {
+export function evaluateGrossFeeAmount(fee: ProductFeeDefinition, principal: number): number {
   const value = fee.value
   if (value === undefined || value === null) {
     return 0
@@ -94,6 +94,53 @@ function evaluateGrossFeeAmount(fee: ProductFeeDefinition, principal: number): n
   }
 
   return ensureNonNegativeFinite(amount, `${fee.name} amount`)
+}
+
+/**
+ * Bounded early-payout / prepayment fee on remaining principal (ADR 0051).
+ * Returns 0 when the fee is not evaluable (missing value/unit) or not an on-event prepayment.
+ */
+export function evaluatePrepaymentExitFee(options: {
+  remainingPrincipal: number
+  fee: ProductFeeDefinition | null | undefined
+}): number {
+  const fee = options.fee
+  if (!fee) {
+    return 0
+  }
+  const isPrepayment = fee.type === 'prepayment' || fee.timing === 'on-event'
+  if (!isPrepayment) {
+    return 0
+  }
+  if (fee.value === undefined || fee.value === null) {
+    return 0
+  }
+  const remaining = ensureNonNegativeFinite(options.remainingPrincipal, 'remainingPrincipal')
+  if (remaining <= 0) {
+    return 0
+  }
+  return evaluateGrossFeeAmount(fee, remaining)
+}
+
+/**
+ * Prefer the first evaluable prepayment / on-event fee definition from a product fee list.
+ */
+export function findEvaluablePrepaymentFee(
+  fees: readonly ProductFeeDefinition[] | null | undefined
+): ProductFeeDefinition | null {
+  if (!fees || fees.length === 0) {
+    return null
+  }
+  for (const fee of fees) {
+    if (fee.type !== 'prepayment' && fee.timing !== 'on-event') {
+      continue
+    }
+    if (fee.value === undefined || fee.value === null) {
+      continue
+    }
+    return fee
+  }
+  return null
 }
 
 function resolveWaiverPercent(

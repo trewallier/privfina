@@ -21,10 +21,10 @@ Related: 0015, 0017, 0037, 0045, 0051, ROADMAP §5g Feature C
   \mathrm{rebased}(d) = \mathrm{totalAmount}(d) \times \frac{I(T)}{I(d)}
   \]
 
-  At \(d = T\), rebased equals nominal. When \(I(d)\) or \(I(T)\) cannot be formed from published data, end that overlay at the last good day (omit later points).
+  At \(d = T\), rebased equals nominal. When \(I(T)\) cannot be formed, the overlay is empty. Days before the first formable \(I(d)\) are omitted (leading coverage holes do not wipe later days). After the first emitted point, a missing \(I(d)\) ends that overlay at the last good day (suffix truncation; no invent/extrapolate).
 
 - **Inflation index (v1):** reconstruct a chain from published `series.mom` (`pct`): \(I_m = I_{m-1}\times(1+\mathrm{mom}_m/100)\), arbitrary positive base at the first available mom month. Map chart day `d` to calendar month `YYYY-MM` (step within the month). Truncate when any mom needed for months of `T` or `d` is missing. No ingest/schema change to `inflation.json`.
-- **BUBOR factor (v1):** for a user-selected published tenor, build accumulation with **LOCF** of the last fixing on or before each day, compounded **ACT/360** daily: \(A_{t+1}=A_t\times(1+r_{\mathrm{LOCF}}(t)/100\times 1/360)\). Truncate when no fixing exists on or before the path start needed for `T`/`d`. Tenor picker lists **all** published `tenors`; default session tenor **`3M`**.
+- **BUBOR factor (v1):** for a user-selected published tenor, build accumulation with **LOCF** of the last fixing on or before each day, compounded **ACT/360** daily: \(A_{t+1}=A_t\times(1+r_{\mathrm{LOCF}}(t)/100\times 1/360)\). If the requested path start is before the first fixing, snap accumulation start to that first in-window fixing (still no inventing rates before it). Tenor picker lists **all** published `tenors`; default session tenor **`3M`**.
 - **Shared T:** one viz chrome date control for both overlays; session-only (not localStorage). Default `T` = first cumulative-series date.
 - Engine APIs stay free of network I/O: the browser **injects** mom rows and BUBOR fixings from published JSON (`loadInflation` / existing `loadBubor`).
 - Overlays rebase **total-amount only** (not position-value) in v1. Soft-fail missing refs without breaking total/position series.

@@ -51,9 +51,18 @@ describe('cpiIndexOnDay', () => {
 })
 
 describe('buildBuborAccumulation', () => {
-  it('compounds LOCF ACT/360 and refuses paths before the first fixing', () => {
-    const empty = buildBuborAccumulation({
+  it('compounds LOCF ACT/360 and snaps leading starts to the first fixing in-window', () => {
+    const snapped = buildBuborAccumulation({
       fixings: [['2024-01-10', 3.6]],
+      fromIso: '2024-01-01',
+      toIso: '2024-01-12'
+    })
+    expect(snapped[0]).toEqual({ date: '2024-01-10', factor: 1 })
+    expect(buborFactorOnDay(snapped, '2024-01-01')).toBeNull()
+    expect(buborFactorOnDay(snapped, '2024-01-10')).toBe(1)
+
+    const empty = buildBuborAccumulation({
+      fixings: [['2024-01-20', 3.6]],
       fromIso: '2024-01-01',
       toIso: '2024-01-05'
     })
@@ -98,7 +107,7 @@ describe('buildRebasedSeries', () => {
     expect(series[1].value).toBeCloseTo(1100 * (100 / 110), 10)
   })
 
-  it('truncates when I(d) is missing after a good prefix', () => {
+  it('suffix-truncates when I(d) is missing after a good prefix', () => {
     const chain = buildMomChainIndex([['2024-01', 0]])
     const series = buildRebasedSeries({
       cumulativeSeries: [
@@ -109,6 +118,28 @@ describe('buildRebasedSeries', () => {
       getIndexOnDay: (day) => cpiIndexOnDay(chain, day)
     })
     expect(series).toEqual([{ date: '2024-01-10', value: 50 }])
+  })
+
+  it('skips leading missing I(d) then emits mid-range coverage', () => {
+    const indexByDay: Record<string, number> = {
+      '2024-09-01': 100,
+      '2024-09-15': 101,
+      '2024-10-01': 102
+    }
+    const series = buildRebasedSeries({
+      cumulativeSeries: [
+        { date: '2024-01-15', cumulativeTotal: 10 },
+        { date: '2024-06-15', cumulativeTotal: 20 },
+        { date: '2024-09-15', cumulativeTotal: 30 },
+        { date: '2024-10-01', cumulativeTotal: 40 },
+        { date: '2024-11-01', cumulativeTotal: 50 }
+      ],
+      referenceDate: '2024-09-01',
+      getIndexOnDay: (day) => indexByDay[day] ?? null
+    })
+    expect(series.map((point) => point.date)).toEqual(['2024-09-15', '2024-10-01'])
+    expect(series[0].value).toBeCloseTo(30 * (100 / 101), 10)
+    expect(series[1].value).toBeCloseTo(40 * (100 / 102), 10)
   })
 
   it('returns empty when I(T) cannot be formed', () => {

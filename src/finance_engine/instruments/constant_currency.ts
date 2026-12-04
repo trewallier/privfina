@@ -133,14 +133,16 @@ export function cpiIndexOnDay(
 
 /**
  * LOCF ACT/360 accumulation of a BUBOR tenor from fromIso through toIso (inclusive).
- * Returns [] when no fixing exists on or before fromIso.
+ * When `fromIso` is before the first fixing, snaps the path start to that first fixing
+ * date (so mid-range coverage is available). Returns [] when no fixing falls on or
+ * before `toIso`.
  */
 export function buildBuborAccumulation(options: {
   fixings: ReadonlyArray<BuborFixingRow | [string, number]>
   fromIso: string
   toIso: string
 }): BuborAccumulationPoint[] {
-  const fromIso = String(options.fromIso || '')
+  let fromIso = String(options.fromIso || '')
   const toIso = String(options.toIso || '')
   if (!isIsoDay(fromIso) || !isIsoDay(toIso) || fromIso > toIso) {
     return []
@@ -156,6 +158,9 @@ export function buildBuborAccumulation(options: {
     fixings.push({ date, pct })
   }
   fixings.sort((a, b) => a.date.localeCompare(b.date))
+  if (fixings.length === 0) {
+    return []
+  }
 
   let locf: number | null = null
   let fixingIndex = 0
@@ -164,7 +169,14 @@ export function buildBuborAccumulation(options: {
     fixingIndex += 1
   }
   if (locf == null || !Number.isFinite(locf)) {
-    return []
+    // Leading hole: snap start to the first fixing that still falls within the window.
+    const firstInWindow = fixings.find((row) => row.date >= fromIso && row.date <= toIso)
+    if (!firstInWindow) {
+      return []
+    }
+    fromIso = firstInWindow.date
+    locf = firstInWindow.pct
+    fixingIndex = fixings.findIndex((row) => row.date === firstInWindow.date) + 1
   }
 
   const points: BuborAccumulationPoint[] = [{ date: fromIso, factor: 1 }]
@@ -214,8 +226,9 @@ export function createDefaultConstantCurrencyRebasePolicy(): ConstantCurrencyReb
 }
 
 /**
- * Rebase cumulative total-amount points to referenceDate. Truncates at the first
- * day where I(d) is missing (after requiring I(T)).
+ * Rebase cumulative total-amount points to referenceDate.
+ * Requires I(T). Skips leading days where I(d) is missing; after the first emitted
+ * point, the next missing I(d) ends the overlay (suffix truncation / ADR 0052).
  */
 export function buildRebasedSeries(options: {
   cumulativeSeries: ReadonlyArray<CumulativeTotalPoint>
@@ -234,19 +247,27 @@ export function buildRebasedSeries(options: {
   }
 
   const out: RebasedPoint[] = []
+  let started = false
   for (const point of options.cumulativeSeries) {
     if (!point?.date || !isIsoDay(point.date)) {
       continue
     }
     const indexAtD = options.getIndexOnDay(point.date)
     if (indexAtD == null || !Number.isFinite(Number(indexAtD)) || Number(indexAtD) === 0) {
-      break
+      if (started) {
+        break
+      }
+      continue
     }
     const value = policy.rebasedValue(Number(point.cumulativeTotal), Number(indexAtT), Number(indexAtD))
     if (!Number.isFinite(value)) {
-      break
+      if (started) {
+        break
+      }
+      continue
     }
     out.push({ date: point.date, value })
+    started = true
   }
   return out
 }

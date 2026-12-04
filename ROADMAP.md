@@ -216,14 +216,14 @@ Plan features (implement as separate stacks; nested bullets are checklist detail
   - [x] Tests with fixtures (marked govsec day, unmarked day → no capital regained, loan with/without fee metadata, savings fallback).
 
 - [ ] **Feature C — Constant-currency overlays (inflation + BUBOR):** rebase the total-amount series to shared reference date **T**; end curves when index/fixing data is missing.
-  - Docs-first: rebase policy pluggable; v1 = constant-currency rebase of total-amount; missing data truncates series.
-  - Shared reference-date input in viz chrome (one control for inflation and BUBOR).
-  - SPA load `refs/inflation.json` (ADR 0037 published data exists; loader gap today).
-  - Inflation series + eye toggle + color.
-  - BUBOR series + eye toggle + color + tenor picker over all published tenors.
-  - Truncation when CPI/BUBOR observations are absent (especially future dates).
-  - Soft-fail when market refs missing (offline / unpublished tip): hide or empty those series without breaking total/position curves.
-  - Spec AC + tests for rebase + truncation + tenor switch.
+  - [x] Docs-first: rebase policy pluggable; v1 = constant-currency rebase of total-amount; missing data truncates series (ADR 0052).
+  - [ ] Shared reference-date input in viz chrome (one control for inflation and BUBOR).
+  - [ ] SPA load `refs/inflation.json` (ADR 0037 published data exists; loader gap today).
+  - [ ] Inflation series + eye toggle + color.
+  - [ ] BUBOR series + eye toggle + color + tenor picker over all published tenors.
+  - [ ] Truncation when CPI/BUBOR observations are absent (especially future dates).
+  - [ ] Soft-fail when market refs missing (offline / unpublished tip): hide or empty those series without breaking total/position curves.
+  - [ ] Spec AC + tests for rebase + truncation + tenor switch.
 
 Out of scope for §5g
 - Closing §5c NPV product / arbitrary discount-rate configuration UI.

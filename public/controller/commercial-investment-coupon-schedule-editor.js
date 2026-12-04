@@ -2,10 +2,27 @@
  * Shared coupon-period table for coupon-bearing commercial hosts (ADR 0040).
  * UI: From | Rate % only. Derives schedule `to`, syncs firstCouponDate + annualCouponRatePct.
  * Fix-rate schedules propagate Rate edits to every row; stepped schedules edit independently.
+ * Reset-linked families (PMÁP/BMÁP) never enter fixed-propagate mode.
  */
+
+import { getCommercialInvestmentFamily } from './commercial-investment-family-registry.js'
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const editorsByPrefix = new Map()
+
+/** @typedef {'fixed'|'stepped'|'reset'} CouponRateSemantics */
+
+function resolveCouponRateSemantics(prefix, override) {
+  if (override === 'fixed' || override === 'stepped' || override === 'reset') {
+    return override
+  }
+  const entry = getCommercialInvestmentFamily(prefix)
+  const fromRegistry = entry?.couponRateSemantics
+  if (fromRegistry === 'fixed' || fromRegistry === 'stepped' || fromRegistry === 'reset') {
+    return fromRegistry
+  }
+  return 'fixed'
+}
 
 /** Same trash path as render.js `renderActionIcon('delete')` — kept local to avoid coupling. */
 const REMOVE_PERIOD_ICON_SVG =
@@ -24,8 +41,14 @@ function parseDefinedRate(raw) {
   return Number.isFinite(n) ? n : null
 }
 
-/** True when ≤1 distinct defined rate (flat / single-row / empty → fix mode). */
-function isFixedCouponSchedule(rows) {
+/**
+ * True when ≤1 distinct defined rate (flat / single-row / empty → fix mode).
+ * Reset-linked semantics never use fixed propagate mode.
+ * @param {Array<{ rate?: number|null }>} rows
+ * @param {CouponRateSemantics} [semantics='fixed']
+ */
+function isFixedCouponSchedule(rows, semantics = 'fixed') {
+  if (semantics === 'reset') return false
   const rates = (Array.isArray(rows) ? rows : [])
     .map((row) => parseDefinedRate(row?.rate))
     .filter((rate) => rate != null)
@@ -238,8 +261,9 @@ function normalizeCouponEngineSyncFields(form, prefix) {
   }
 }
 
-function createEditor(prefix, rootEl, form) {
-  let fixedMode = true
+function createEditor(prefix, rootEl, form, options = {}) {
+  let rateSemantics = resolveCouponRateSemantics(prefix, options.rateSemantics)
+  let fixedMode = rateSemantics !== 'reset'
   let marketLocked = false
   let hostActive = true
   let rows = [{ from: '', rate: null }]
@@ -301,6 +325,11 @@ function createEditor(prefix, rootEl, form) {
 
   function updateHint() {
     if (!hintEl) return
+    if (rateSemantics === 'reset') {
+      hintEl.textContent =
+        'Variable coupon: empty Rate % until the period is published.'
+      return
+    }
     hintEl.textContent = fixedMode
       ? 'Fixed coupon: rate edits apply to all periods.'
       : 'Stepped coupon: each period has its own rate.'
@@ -352,7 +381,7 @@ function createEditor(prefix, rootEl, form) {
     } else {
       rows = rows.filter((_, i) => i !== index)
     }
-    fixedMode = isFixedCouponSchedule(rows)
+    fixedMode = isFixedCouponSchedule(rows, rateSemantics)
     render()
     syncHiddenFields()
   }
@@ -453,13 +482,20 @@ function createEditor(prefix, rootEl, form) {
   function setSchedule(scheduleRows, { reevaluateMode = true } = {}) {
     rows = sortUiRowsByFrom(normalizeUiRows(scheduleRows))
     if (reevaluateMode) {
-      fixedMode = isFixedCouponSchedule(rows)
+      fixedMode = isFixedCouponSchedule(rows, rateSemantics)
     }
     if (rows.length === 1 && !rows[0].from && isValidIsoDate(getIssueDate())) {
       rows[0] = { ...rows[0], from: getIssueDate() }
     }
     render()
     syncHiddenFields()
+  }
+
+  function setRateSemantics(semantics) {
+    rateSemantics = resolveCouponRateSemantics(prefix, semantics)
+    fixedMode = isFixedCouponSchedule(rows, rateSemantics)
+    updateHint()
+    render()
   }
 
   function setMarketLocked(locked) {
@@ -544,12 +580,14 @@ function createEditor(prefix, rootEl, form) {
   const api = {
     prefix,
     setSchedule,
+    setRateSemantics,
     loadFromHidden,
     setMarketLocked,
     setHostActive,
     syncHiddenFields,
     getRows: () => rows.map((row) => ({ from: row.from, rate: row.rate, to: row.to ?? null })),
     isFixedMode: () => fixedMode,
+    getRateSemantics: () => rateSemantics,
     isHostActive: () => hostActive
   }
   editorsByPrefix.set(prefix, api)
@@ -557,20 +595,23 @@ function createEditor(prefix, rootEl, form) {
   return api
 }
 
-function mountCouponScheduleEditor(prefix, rootEl, form) {
+function mountCouponScheduleEditor(prefix, rootEl, form, options = {}) {
   if (!rootEl || !form) return null
   const existing = editorsByPrefix.get(prefix)
   if (existing && rootEl.dataset.mounted === 'true') {
+    if (options.rateSemantics) {
+      existing.setRateSemantics?.(options.rateSemantics)
+    }
     return existing
   }
   rootEl.dataset.mounted = 'true'
-  return createEditor(prefix, rootEl, form)
+  return createEditor(prefix, rootEl, form, options)
 }
 
-function refreshCouponScheduleEditor(prefix, form) {
+function refreshCouponScheduleEditor(prefix, form, options = {}) {
   const root = form?.querySelector(`#${prefix}-coupon-schedule-editor`)
   if (!root) return null
-  return mountCouponScheduleEditor(prefix, root, form)
+  return mountCouponScheduleEditor(prefix, root, form, options)
 }
 
 function ensureAllCouponScheduleEditors(form) {
@@ -579,7 +620,10 @@ function ensureAllCouponScheduleEditors(form) {
     const prefix = String(root.id || '').replace(/-coupon-schedule-editor$/, '')
     if (!prefix) return
     normalizeCouponEngineSyncFields(form, prefix)
-    const editor = mountCouponScheduleEditor(prefix, root, form)
+    const semantics = getCommercialInvestmentFamily(prefix)?.couponRateSemantics
+    const editor = mountCouponScheduleEditor(prefix, root, form, {
+      rateSemantics: semantics
+    })
     editor?.syncHiddenFields?.()
   })
 }

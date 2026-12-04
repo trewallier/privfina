@@ -47,6 +47,7 @@ Recent decisions
 - `0048-webkincstar-backfill-series-identity.md` — historical WebKincstár backfill may create marked `identitySource: 'webkincstar.allamkincstar.gov.hu'` series stubs; ÁKK still preferred; ISSUE offerings null-fill WK-origin only (ROADMAP §6m).
 - `0049-akk-getcashflow-ingest-and-official-coupon-rates.md` — Actions-only ÁKK `getCashflow` ≤20/run queue; publish `cashflows/<id>.json` + official rate bands into coupons; BUBOR remains gap-fill only (ROADMAP §6r). Partially extended by ADR 0050 (cashflow may persist offering calendars).
 - `0050-official-coupon-calendars-pdf-table-or-getcashflow.md` — published `paymentDates` only from PDF tables or getCashflow; wording expansion forbidden; cutover scrub + `paymentDatesSource` (ROADMAP §6s).
+- `0051-pluggable-chart-item-valuation.md` — pluggable chart position-value policy; v1 CF ± loan remaining/fee ± WK bid mark; engine-first; injected quotes (ROADMAP §5g Feature B).
 - Bundle lineage persistence (ADR 0012 / 0013 consequences) is implemented in code; see `InstrumentBundle` in `src/finance_engine/models.ts`.
 - Evaluation-result caching lives in `src/finance_engine/eval_cache.ts` (browser dual-surface `public/eval-cache.js` retired under ROADMAP §6a / ADR 0032).
 

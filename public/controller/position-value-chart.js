@@ -72,20 +72,59 @@ function resolveInvestmentFaceHuf(config) {
   return Number.isFinite(face) && face > 0 ? face : null
 }
 
+function isInflowDirection(direction) {
+  return direction === 'inflow' || direction === 'Inflow'
+}
+
+/**
+ * True when a face/notional redemption inflow already appears on or before asOf
+ * (ADR 0051: do not mark after terminal redemption is in cash flows).
+ * @param {Array<{ date?: string, amount?: number, direction?: string }>|null|undefined} cashFlows
+ * @param {string} asOfIso
+ * @param {number} faceHuf
+ */
+export function hasTerminalRedemptionThrough(cashFlows, asOfIso, faceHuf) {
+  if (!Array.isArray(cashFlows) || !asOfIso || faceHuf == null || !Number.isFinite(faceHuf)) {
+    return false
+  }
+  for (const flow of cashFlows) {
+    if (!flow?.date || String(flow.date) > String(asOfIso)) {
+      continue
+    }
+    if (!isInflowDirection(flow.direction)) {
+      continue
+    }
+    const amount = Number(flow.amount)
+    if (Number.isFinite(amount) && Math.abs(amount - faceHuf) <= 0.01) {
+      return true
+    }
+  }
+  return false
+}
+
 /**
  * @param {{
  *   quotesFile?: { cols?: string[], rows?: unknown[][] }|null,
  *   faceHuf?: number|null,
- *   maturityIso?: string|null
+ *   maturityIso?: string|null,
+ *   cashFlows?: Array<{ date?: string, amount?: number, direction?: string }>|null
  * }} options
  * @returns {(asOfIso: string) => number | null}
  */
-export function createInvestmentMarkInjector({ quotesFile = null, faceHuf = null, maturityIso = null } = {}) {
+export function createInvestmentMarkInjector({
+  quotesFile = null,
+  faceHuf = null,
+  maturityIso = null,
+  cashFlows = null
+} = {}) {
   return (asOfIso) => {
     if (!asOfIso || faceHuf == null || !Number.isFinite(faceHuf)) {
       return null
     }
     if (maturityIso && String(asOfIso) >= String(maturityIso)) {
+      return null
+    }
+    if (hasTerminalRedemptionThrough(cashFlows, asOfIso, faceHuf)) {
       return null
     }
     const hit = findQuoteOnOrBefore(quotesFile, asOfIso)
@@ -189,7 +228,8 @@ export function buildPositionValueItems({
           getInvestmentMarkHuf: createInvestmentMarkInjector({
             quotesFile: quoteFiles || null,
             faceHuf,
-            maturityIso
+            maturityIso,
+            cashFlows
           })
         })
         continue

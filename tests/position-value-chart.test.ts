@@ -4,6 +4,7 @@ import { resolve } from 'path'
 import {
   buildPositionValueItems,
   createInvestmentMarkInjector,
+  hasTerminalRedemptionThrough,
   mergePositionValueSeries
 } from '../public/controller/position-value-chart.js'
 import { findQuoteOnOrBefore } from '../public/controller/market-data-loader.js'
@@ -27,6 +28,32 @@ describe('position-value chart adapter', () => {
     expect(findQuoteOnOrBefore(quotesFixture, '2026-11-01')?.date).toBe('2026-10-31')
     expect(mark('2026-12-23')).toBeNull()
     expect(mark('2026-10-30')).toBeNull()
+  })
+
+  it('skips marks after a terminal face redemption inflow even without maturityIso', () => {
+    const cashFlows = [
+      {
+        date: '2026-10-01',
+        amount: 990_000,
+        direction: CashFlowDirection.Outflow
+      },
+      {
+        date: '2026-11-15',
+        amount: 1_000_000,
+        direction: CashFlowDirection.Inflow
+      }
+    ]
+    expect(hasTerminalRedemptionThrough(cashFlows, '2026-11-15', 1_000_000)).toBe(true)
+    expect(hasTerminalRedemptionThrough(cashFlows, '2026-11-14', 1_000_000)).toBe(false)
+
+    const mark = createInvestmentMarkInjector({
+      quotesFile: quotesFixture,
+      faceHuf: 1_000_000,
+      maturityIso: null,
+      cashFlows
+    })
+    expect(mark('2026-11-02')).toBeCloseTo(991_502, 0)
+    expect(mark('2026-11-15')).toBeNull()
   })
 
   it('merges position series with loan remaining and optional prepayment fee', () => {

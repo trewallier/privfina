@@ -109,6 +109,19 @@ describe('market-data-loader', () => {
     expect(latest?.quote.bid).toBe(99.1502)
   })
 
+  it('skips null bids instead of coercing Number(null) === 0', () => {
+    const quotes = {
+      cols: ['d', 'bid', 'ask', 'by', 'ay', 'ai'],
+      rows: [
+        ['2026-10-31', 99.1, 99.2, 6.1, 4.7, 0],
+        ['2026-11-02', null, 99.3, null, 4.5, 0]
+      ]
+    }
+    const hit = findQuoteOnOrBefore(quotes, '2026-11-02')
+    expect(hit?.date).toBe('2026-10-31')
+    expect(hit?.quote.bid).toBe(99.1)
+  })
+
   it('finds the nearest quote date and resolves purchase-date clamp', async () => {
     const loader = createMarketDataLoader({
       baseUrl: '/privfina/data/market/v2/',

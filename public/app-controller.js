@@ -1638,6 +1638,32 @@ function initController() {
         includedBundles
       )
       const series = calculateCumulativeSeries(effectiveFlows)
+      // Paint total + CF-only position immediately — never block chart on quote I/O.
+      const immediate = mergePositionValueSeries({
+        cumulativeSeries: series,
+        oneTimeFlows: includedOneTime,
+        recurringFlows: includedRecurring,
+        instrumentBundles: includedBundles,
+        rangeEnd: endDate,
+        quoteFilesByBundleId: new Map()
+      })
+      // Preserve zoom/pan across include/exclude and CRUD; setSeries resets only
+      // when picker dates or series endpoints change.
+      vizChart.setSeries(immediate, { startDate, endDate })
+
+      const needsQuoteEnrichment = includedBundles.some((bundle) => {
+        if (bundle?.instrumentType !== 'investment') {
+          return false
+        }
+        const config = bundle.config || {}
+        return Boolean(
+          String(config.marketSeriesId || '').trim() && String(config.marketFamily || '').trim()
+        )
+      })
+      if (!needsQuoteEnrichment) {
+        return
+      }
+
       void enrichCumulativeSeriesWithPositionValue({
         cumulativeSeries: series,
         oneTimeFlows: includedOneTime,
@@ -1650,26 +1676,10 @@ function initController() {
           if (refreshToken !== vizSeriesRefreshToken) {
             return
           }
-          // Preserve zoom/pan across include/exclude and CRUD; setSeries resets only
-          // when picker dates or series endpoints change.
           vizChart.setSeries(merged, { startDate, endDate })
         })
         .catch(() => {
-          if (refreshToken !== vizSeriesRefreshToken) {
-            return
-          }
-          // Soft-fail mark enrichment: still plot total + CF-only position values.
-          vizChart.setSeries(
-            mergePositionValueSeries({
-              cumulativeSeries: series,
-              oneTimeFlows: includedOneTime,
-              recurringFlows: includedRecurring,
-              instrumentBundles: includedBundles,
-              rangeEnd: endDate,
-              quoteFilesByBundleId: new Map()
-            }),
-            { startDate, endDate }
-          )
+          // Immediate paint already shows CF-only position; leave it on quote failure.
         })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)

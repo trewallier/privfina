@@ -583,7 +583,12 @@ export function findQuoteOnOrBefore(quotesFile, asOfIso) {
     if (settle > String(asOfIso)) {
       continue
     }
-    const bid = Number(entry[bidIndex])
+    // Reject null/undefined before Number() — Number(null) === 0 is finite.
+    const rawBid = entry[bidIndex]
+    if (rawBid == null || rawBid === '') {
+      continue
+    }
+    const bid = Number(rawBid)
     if (!Number.isFinite(bid)) {
       continue
     }

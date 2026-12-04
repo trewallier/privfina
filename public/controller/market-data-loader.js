@@ -549,6 +549,65 @@ export function summarizeQuoteHistory(quotesFile, latestQuote = null) {
 }
 
 /**
+ * Last quote with settle date ≤ asOfIso and a finite bid (ADR 0051 / §5g Feature B).
+ * Never picks a future settle day; returns null when no such bid exists.
+ * @param {{ cols?: string[], rows?: unknown[][] }|null|undefined} quotesFile
+ * @param {string} asOfIso
+ * @returns {{ quote: object, date: string }|null}
+ */
+export function findQuoteOnOrBefore(quotesFile, asOfIso) {
+  if (!quotesFile || !asOfIso || !Array.isArray(quotesFile.rows) || quotesFile.rows.length === 0) {
+    return null
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(asOfIso))) {
+    return null
+  }
+  const cols = quotesFile.cols || []
+  const dIndex = cols.indexOf('d')
+  const bidIndex = cols.indexOf('bid')
+  if (dIndex < 0 || bidIndex < 0) {
+    return null
+  }
+
+  let bestDate = null
+  let bestRow = null
+  for (const entry of quotesFile.rows) {
+    if (!Array.isArray(entry)) {
+      continue
+    }
+    const date = entry[dIndex]
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) {
+      continue
+    }
+    const settle = String(date)
+    if (settle > String(asOfIso)) {
+      continue
+    }
+    // Reject null/undefined before Number() — Number(null) === 0 is finite.
+    const rawBid = entry[bidIndex]
+    if (rawBid == null || rawBid === '') {
+      continue
+    }
+    const bid = Number(rawBid)
+    if (!Number.isFinite(bid)) {
+      continue
+    }
+    if (!bestDate || settle > bestDate) {
+      bestDate = settle
+      bestRow = entry
+    }
+  }
+
+  if (!bestDate || !bestRow) {
+    return null
+  }
+  return {
+    quote: quoteRowToObject(cols, bestRow),
+    date: bestDate
+  }
+}
+
+/**
  * Nearest quote row by absolute day distance to settleDate (exact match preferred).
  * @param {{ cols: string[], rows: unknown[][] }|null|undefined} quotesFile
  * @param {string} settleDate

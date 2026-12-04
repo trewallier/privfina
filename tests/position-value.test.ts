@@ -5,6 +5,7 @@ import {
   cashFlowTotalThrough,
   createDefaultItemValuationPolicy,
   evaluatePrepaymentExitFee,
+  findEvaluablePrepaymentFee,
   generateLoanInstrumentCashFlows,
   mergePositionValueIntoCumulativeSeries,
   remainingPrincipalAsOf
@@ -69,6 +70,31 @@ describe('evaluatePrepaymentExitFee', () => {
         fee: { name: 'x', type: 'prepayment', timing: 'on-event' }
       })
     ).toBe(0)
+  })
+
+  it('ignores non-prepayment on-event fees (e.g. contract-modification)', () => {
+    const contractMod: ProductFeeDefinition = {
+      name: 'szerzodesmodositasi-dij',
+      type: 'contract-modification',
+      timing: 'on-event',
+      unit: 'amount',
+      value: 51850
+    }
+    expect(
+      evaluatePrepaymentExitFee({ remainingPrincipal: 1_000_000, fee: contractMod })
+    ).toBe(0)
+    expect(
+      findEvaluablePrepaymentFee([
+        contractMod,
+        {
+          name: 'elotorlesztesi-dij',
+          type: 'prepayment',
+          timing: 'on-event',
+          unit: 'percent',
+          value: 1
+        }
+      ])?.name
+    ).toBe('elotorlesztesi-dij')
   })
 })
 

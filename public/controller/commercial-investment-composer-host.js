@@ -581,7 +581,7 @@ function createCommercialInvestmentComposerHost({
     setCommercialMarketRowVisible(false)
   }
 
-  async function refreshCommercialMarketFamily(productCode) {
+  async function refreshCommercialMarketFamily(productCode, { restoreMarketSeriesId } = {}) {
     const code =
       productCode ||
       commercialInvestmentProductInput?.value ||
@@ -638,8 +638,10 @@ function createCommercialInvestmentComposerHost({
     }
 
     setCommercialMarketRowVisible(true)
-    // Product/family refresh always forces Manual entry.
-    rebuildCommercialMarketSeriesOptions('')
+    // Product/family refresh forces Manual entry unless edit restore supplies an id.
+    const restoreSeriesId =
+      restoreMarketSeriesId !== undefined && restoreMarketSeriesId !== null ? String(restoreMarketSeriesId) : ''
+    rebuildCommercialMarketSeriesOptions(restoreSeriesId ? restoreSeriesId : '')
     const updated = formatCommercialMarketUpdatedHint(commercialMarketFamilyState.generatedAt)
     const idleHint =
       updated ||
@@ -648,6 +650,23 @@ function createCommercialInvestmentComposerHost({
         : 'Market data loaded')
     setCommercialMarketHint(idleHint, true)
     setCommercialMarketAttribution({ calendar: commercialMarketFamilyState.priceCalendar })
+    if (restoreSeriesId) {
+      // Edit restore: keep populateEdit values; only reattach picker + quote chart.
+      void (async () => {
+        const quotesFile = await marketDataLoader.loadQuotes(code, restoreSeriesId)
+        if (token !== commercialMarketApplyToken) {
+          return
+        }
+        if (commercialInvestmentSeriesInput?.value !== restoreSeriesId) {
+          return
+        }
+        const familyEntry = getCommercialInvestmentFamily(code)
+        syncDiscountQuoteChart(
+          familyEntry?.composerProfile === 'discount' ? quotesFile : null
+        )
+      })()
+      return
+    }
     clearCommercialMarketSourcedFields(code)
     syncDiscountQuoteChart(null)
   }
@@ -869,7 +888,7 @@ function createCommercialInvestmentComposerHost({
     ensureDefaultPurchaseDateValue(input, browserTodayIso())
   }
 
-  function applyCommercialInvestmentProductUi(productCode) {
+  function applyCommercialInvestmentProductUi(productCode, { restoreMarketSeriesId } = {}) {
     setCommercialInvestmentFamilyTitle()
     clearCommercialInvestmentFormErrors()
 
@@ -879,7 +898,7 @@ function createCommercialInvestmentComposerHost({
       DEFAULT_COMMERCIAL_INVESTMENT_PRODUCT
     const entry = getCommercialInvestmentFamily(code)
 
-    void refreshCommercialMarketFamily(code)
+    void refreshCommercialMarketFamily(code, { restoreMarketSeriesId })
 
     const families = listCommercialInvestmentFamilies()
     families.forEach((family) => {
@@ -962,12 +981,34 @@ function createCommercialInvestmentComposerHost({
   const { syncInvestmentPreview: syncCommercialInvestmentPreview } =
     commercialInvestmentPreviewController
 
+  function stampCommercialMarketIdentity(bundle) {
+    if (!bundle) {
+      return bundle
+    }
+    const seriesId = String(commercialInvestmentSeriesInput?.value || '').trim()
+    const productCode =
+      String(commercialInvestmentProductInput?.value || '').trim() ||
+      DEFAULT_COMMERCIAL_INVESTMENT_PRODUCT
+    const family = getCommercialInvestmentFamily(productCode)?.marketFamily
+    const config = { ...(bundle.config || {}) }
+    if (seriesId && family) {
+      config.marketSeriesId = seriesId
+      config.marketFamily = family
+    } else {
+      delete config.marketSeriesId
+      delete config.marketFamily
+    }
+    bundle.config = config
+    return bundle
+  }
+
   function persistCommercialBundle(bundle) {
     if (!bundle || !bundle.generatedFlows || !bundle.generatedFlows.length) {
       throw new Error(
         'Investment inputs did not produce any cash flows. Check required dates and amounts.'
       )
     }
+    stampCommercialMarketIdentity(bundle)
     upsertInstrumentBundle?.(bundle)
     const firstDate = bundle.generatedFlows[0].date
     const lastDate = bundle.generatedFlows[bundle.generatedFlows.length - 1].date
@@ -1029,10 +1070,11 @@ function createCommercialInvestmentComposerHost({
     commercialInvestmentForm.querySelector('#commercial-investment-description').value =
       config.description || ''
 
-    // Same as product change: never let a mid-create series selection autofill
-    // overwrite persisted bundle fields after async market refresh.
+    // Restore picker from persisted market identity without autofill overwrite.
     clearCommercialMarketSelection()
-    applyCommercialInvestmentProductUi(productCode)
+    applyCommercialInvestmentProductUi(productCode, {
+      restoreMarketSeriesId: config.marketSeriesId || ''
+    })
 
     family?.populateEdit?.(commercialInvestmentForm, config, { formatMoneyAmount })
 

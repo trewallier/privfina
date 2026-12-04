@@ -81,6 +81,15 @@ const COMMERCIAL_LOAN_COMMERCIAL_BLOCKS = {
         "timing": "upfront",
         "label": "One-time rate-reduction fee (optional)",
         "optional": true
+      },
+      {
+        "name": "elotorlesztesi-dij",
+        "type": "prepayment",
+        "value": 1.5,
+        "unit": "percent",
+        "timing": "on-event",
+        "label": "Prepayment fee",
+        "optional": false
       }
     ],
     "discounts": [
@@ -165,6 +174,16 @@ const COMMERCIAL_LOAN_COMMERCIAL_BLOCKS = {
         "timing": "upfront",
         "label": "One-time rate-reduction fee (optional)",
         "optional": true
+      },
+      {
+        "name": "elotorlesztesi-dij",
+        "type": "prepayment",
+        "value": 1,
+        "unit": "percent",
+        "maxAmount": 30000,
+        "timing": "on-event",
+        "label": "Prepayment fee",
+        "optional": false
       }
     ],
     "discounts": [
@@ -279,6 +298,15 @@ const COMMERCIAL_LOAN_COMMERCIAL_BLOCKS = {
         "timing": "upfront",
         "label": "One-time rate-reduction fee (optional)",
         "optional": true
+      },
+      {
+        "name": "elotorlesztesi-dij",
+        "type": "prepayment",
+        "value": 1.5,
+        "unit": "percent",
+        "timing": "on-event",
+        "label": "Prepayment fee",
+        "optional": false
       }
     ],
     "discounts": [
@@ -362,6 +390,15 @@ const COMMERCIAL_LOAN_COMMERCIAL_BLOCKS = {
         "timing": "upfront",
         "label": "Collateral change fee",
         "optional": false
+      },
+      {
+        "name": "elotorlesztesi-dij",
+        "type": "prepayment",
+        "value": 1,
+        "unit": "percent",
+        "timing": "on-event",
+        "label": "Prepayment fee",
+        "optional": false
       }
     ],
     "discounts": [
@@ -431,6 +468,15 @@ const COMMERCIAL_LOAN_COMMERCIAL_BLOCKS = {
         "timing": "upfront",
         "label": "Collateral change fee",
         "optional": false
+      },
+      {
+        "name": "elotorlesztesi-dij",
+        "type": "prepayment",
+        "value": 1.5,
+        "unit": "percent",
+        "timing": "on-event",
+        "label": "Prepayment fee",
+        "optional": false
       }
     ],
     "discounts": [],
@@ -492,6 +538,15 @@ const COMMERCIAL_LOAN_COMMERCIAL_BLOCKS = {
         "timing": "upfront",
         "label": "Collateral change fee",
         "optional": false
+      },
+      {
+        "name": "elotorlesztesi-dij",
+        "type": "prepayment",
+        "value": 1,
+        "unit": "percent",
+        "timing": "on-event",
+        "label": "Prepayment fee",
+        "optional": false
       }
     ],
     "discounts": [
@@ -533,6 +588,15 @@ const COMMERCIAL_LOAN_COMMERCIAL_BLOCKS = {
         "unit": "amount",
         "timing": "upfront",
         "label": "Collateral administration fee",
+        "optional": false
+      },
+      {
+        "name": "elotorlesztesi-dij",
+        "type": "prepayment",
+        "value": 1.5,
+        "unit": "percent",
+        "timing": "on-event",
+        "label": "Prepayment fee",
         "optional": false
       }
     ],

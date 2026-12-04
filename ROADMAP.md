@@ -66,7 +66,7 @@ Out of scope for this epic
 ### 5) Product Analytics And Account Model Evolution
 - [ ] Add daily, weekly, and monthly liquidity projections.
 - [ ] Add inflation-linked and bond-rate-linked interest rules.
-- [ ] Chart multi-series visualization (position-value + inflation/BUBOR constant-currency overlays) — see **§5g**.
+- [ ] Chart multi-series visualization (position-value delivered; inflation/BUBOR constant-currency overlays open) — see **§5g**.
 - [x] Support grace periods and end-term interest capitalization.
 - [x] Product-spec schema v2 for expandable loan/mortgage products (open `variant`, `productCode`, subsidy/fees/discounts/purposes/eligibility; ADR 0020).
 - [x] Author OTP 1x1 Home Loan mortgage product spec on schema v2 with published tariff notice (Hirdetmény) 2026-04-20 representative example numbers locked in tests.
@@ -206,13 +206,13 @@ Plan features (implement as separate stacks; nested bullets are checklist detail
   - [x] Wire **total amount** as the first named series (behavior parity with today when others are off).
   - [x] Spec AC + e2e smoke for toggle show/hide.
 
-- [ ] **Feature B — Position-value series (pluggable item valuation):** second chart series from per-item valuation; policy swappable.
+- [x] **Feature B — Position-value series (pluggable item valuation):** second chart series from per-item valuation; policy swappable.
   - [x] Docs-first: short ADR or DESIGN/spec note that valuation policy is pluggable; v1 policy above; no productCode forks in generators (ADR 0051).
   - [x] Engine/UI seam: per-item value-at-day over included bundles/flows; fallback path = cash-flow total only.
-  - [ ] Investment mark path: WebKincstár sell/`bid` when quotes exist; missing quote → no capital-regained mark (v1).
+  - [x] Investment mark path: WebKincstár sell/`bid` when quotes exist; missing quote → no capital-regained mark (v1).
   - [x] Loan path: remaining capital from amortization; early-payout/exit fee only when product/YAML supplies an evaluable on-event fee (bounded as-of exit-cost helper; not a full prepayment product epic).
   - [x] Home-savings / unknown-exit: cash-flow-total fallback.
-  - [ ] Chart: add position-value series + color + eye toggle.
+  - [x] Chart: add position-value series + color + eye toggle.
   - [x] Tests with fixtures (marked govsec day, unmarked day → no capital regained, loan with/without fee metadata, savings fallback).
 
 - [ ] **Feature C — Constant-currency overlays (inflation + BUBOR):** rebase the total-amount series to shared reference date **T**; end curves when index/fixing data is missing.

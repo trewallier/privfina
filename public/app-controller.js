@@ -59,6 +59,11 @@ import { renderConfiguredLists } from './render.js'
 import { THEME_CHANGE_EVENT } from './theme.js'
 import { resolveRangePreset } from './controller/chart-viewport.js'
 import { createVizChartHost } from './controller/viz-chart-host.js'
+import {
+  enrichCumulativeSeriesWithPositionValue,
+  mergePositionValueSeries
+} from './controller/position-value-chart.js'
+import { createMarketDataLoader } from './controller/market-data-loader.js'
 import { createComposerManager } from './controller/composer.js'
 import {
   createResponsiveShell,
@@ -1427,6 +1432,8 @@ function initController() {
     statusNode: chartViewStatus,
     legend: chartSeriesLegend
   })
+  const vizMarketDataLoader = createMarketDataLoader()
+  let vizSeriesRefreshToken = 0
 
   function handleListDrop(payload, target) {
     if (!payload || !target) {
@@ -1613,10 +1620,12 @@ function initController() {
     const endDate = endInput.value
     if (!startDate || !endDate || startDate > endDate) {
       // Invalid picker range: clear series; setSeries resets when picker dates change.
+      vizSeriesRefreshToken += 1
       vizChart.clearInvalidRange({ startDate, endDate })
       return
     }
 
+    const refreshToken = ++vizSeriesRefreshToken
     try {
       const includedOneTime = oneTimeFlows.filter((flow) => isFlowIncluded(flow.id))
       const includedRecurring = recurringFlows.filter((flow) => isFlowIncluded(flow.id))
@@ -1629,9 +1638,49 @@ function initController() {
         includedBundles
       )
       const series = calculateCumulativeSeries(effectiveFlows)
+      // Paint total + CF-only position immediately — never block chart on quote I/O.
+      const immediate = mergePositionValueSeries({
+        cumulativeSeries: series,
+        oneTimeFlows: includedOneTime,
+        recurringFlows: includedRecurring,
+        instrumentBundles: includedBundles,
+        rangeEnd: endDate,
+        quoteFilesByBundleId: new Map()
+      })
       // Preserve zoom/pan across include/exclude and CRUD; setSeries resets only
       // when picker dates or series endpoints change.
-      vizChart.setSeries(series, { startDate, endDate })
+      vizChart.setSeries(immediate, { startDate, endDate })
+
+      const needsQuoteEnrichment = includedBundles.some((bundle) => {
+        if (bundle?.instrumentType !== 'investment') {
+          return false
+        }
+        const config = bundle.config || {}
+        return Boolean(
+          String(config.marketSeriesId || '').trim() && String(config.marketFamily || '').trim()
+        )
+      })
+      if (!needsQuoteEnrichment) {
+        return
+      }
+
+      void enrichCumulativeSeriesWithPositionValue({
+        cumulativeSeries: series,
+        oneTimeFlows: includedOneTime,
+        recurringFlows: includedRecurring,
+        instrumentBundles: includedBundles,
+        rangeEnd: endDate,
+        marketDataLoader: vizMarketDataLoader
+      })
+        .then((merged) => {
+          if (refreshToken !== vizSeriesRefreshToken) {
+            return
+          }
+          vizChart.setSeries(merged, { startDate, endDate })
+        })
+        .catch(() => {
+          // Immediate paint already shows CF-only position; leave it on quote failure.
+        })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       vizChart.showError(message)

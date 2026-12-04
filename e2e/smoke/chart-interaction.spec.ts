@@ -18,7 +18,8 @@ async function seedChartSeries(page: import('@playwright/test').Page): Promise<v
     await submitOneTimeFlow(page)
   }
 
-  await expect(page.locator('#chart .series-line')).toBeVisible()
+  await expect(page.locator('#chart .series-line[data-series-key="cumulativeTotal"]')).toBeVisible()
+  await expect(page.locator('#chart .series-line[data-series-key="positionValue"]')).toBeVisible()
 }
 
 test.describe('chart interaction smoke', () => {
@@ -91,7 +92,9 @@ test.describe('chart interaction smoke', () => {
     await expect(page.locator('#chart-view-status')).toHaveText(statusWhileZoomed || '')
   })
 
-  test('eye legend toggles total-amount series without breaking presets/zoom', async ({ page }) => {
+  test('eye legend toggles total-amount and position-value series without breaking presets/zoom', async ({
+    page
+  }) => {
     await clearAppStorage(page)
     await openWorkspace(page)
     await seedChartSeries(page)
@@ -99,12 +102,27 @@ test.describe('chart interaction smoke', () => {
     const legend = page.locator('#chart-series-legend')
     await expect(legend).toBeVisible()
     const totalToggle = legend.locator('.chart-series-visibility[data-series-id="totalAmount"]')
+    const positionToggle = legend.locator(
+      '.chart-series-visibility[data-series-id="positionValue"]'
+    )
     await expect(totalToggle).toHaveAttribute('aria-pressed', 'true')
+    await expect(positionToggle).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('#chart .series-line[data-series-key="cumulativeTotal"]')).toBeVisible()
+    await expect(page.locator('#chart .series-line[data-series-key="positionValue"]')).toBeVisible()
+
+    await positionToggle.click()
+    await expect(positionToggle).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.locator('#chart .series-line[data-series-key="positionValue"]')).toHaveCount(0)
+    await expect(page.locator('#chart .series-line[data-series-key="cumulativeTotal"]')).toBeVisible()
+
+    await positionToggle.click()
+    await expect(positionToggle).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('#chart .series-line[data-series-key="positionValue"]')).toBeVisible()
 
     await totalToggle.click()
     await expect(totalToggle).toHaveAttribute('aria-pressed', 'false')
-    await expect(page.locator('#chart .series-line')).toHaveCount(0)
+    await expect(page.locator('#chart .series-line[data-series-key="cumulativeTotal"]')).toHaveCount(0)
+    await expect(page.locator('#chart .series-line[data-series-key="positionValue"]')).toBeVisible()
 
     await totalToggle.click()
     await expect(totalToggle).toHaveAttribute('aria-pressed', 'true')

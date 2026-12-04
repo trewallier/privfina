@@ -6,6 +6,7 @@ import {
   clearMarketDataSessionCache,
   createMarketDataLoader,
   findNearestQuoteRow,
+  findQuoteOnOrBefore,
   findQuoteRowBySettleDate,
   latestQuoteForId,
   lookupPriceCalendarStatus,
@@ -83,6 +84,42 @@ describe('market-data-loader', () => {
       ai: 0
     })
     expect(latestQuoteForId({ D261223: { d: '2026-11-02', bid: 1, ask: 2, by: null, ay: null, ai: 0 } }, 'D261223')?.ask).toBe(2)
+  })
+
+  it('finds on-or-before bid quotes without picking future settle days', async () => {
+    const loader = createMarketDataLoader({
+      baseUrl: '/privfina/data/market/v2/',
+      fetchImpl: createFixtureFetch()
+    })
+    const quotes = await loader.loadQuotes('dkj', 'D261223')
+    const exact = findQuoteOnOrBefore(quotes, '2026-10-31')
+    expect(exact?.date).toBe('2026-10-31')
+    expect(exact?.quote.bid).toBe(99.1)
+
+    // Gap day: last prior bid, never the later 11-02 row.
+    const gap = findQuoteOnOrBefore(quotes, '2026-11-01')
+    expect(gap?.date).toBe('2026-10-31')
+    expect(gap?.quote.bid).toBe(99.1)
+
+    const beforeHistory = findQuoteOnOrBefore(quotes, '2026-10-30')
+    expect(beforeHistory).toBeNull()
+
+    const latest = findQuoteOnOrBefore(quotes, '2026-11-02')
+    expect(latest?.date).toBe('2026-11-02')
+    expect(latest?.quote.bid).toBe(99.1502)
+  })
+
+  it('skips null bids instead of coercing Number(null) === 0', () => {
+    const quotes = {
+      cols: ['d', 'bid', 'ask', 'by', 'ay', 'ai'],
+      rows: [
+        ['2026-10-31', 99.1, 99.2, 6.1, 4.7, 0],
+        ['2026-11-02', null, 99.3, null, 4.5, 0]
+      ]
+    }
+    const hit = findQuoteOnOrBefore(quotes, '2026-11-02')
+    expect(hit?.date).toBe('2026-10-31')
+    expect(hit?.quote.bid).toBe(99.1)
   })
 
   it('finds the nearest quote date and resolves purchase-date clamp', async () => {

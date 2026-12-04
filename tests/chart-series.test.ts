@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderChart, readChartThemeColors, updateChartCrosshair } from '../public/render.js'
 import {
+  CHART_SERIES_POSITION_ID,
   CHART_SERIES_TOTAL_ID,
   DEFAULT_VIZ_CHART_SERIES,
   buildCrosshairTooltip,
@@ -9,23 +10,21 @@ import {
 } from '../public/controller/chart-series.js'
 
 describe('chart series helpers', () => {
-  it('defaults total-amount visibility to visible', () => {
-    expect(defaultSeriesVisibility()).toEqual({ [CHART_SERIES_TOTAL_ID]: true })
+  it('defaults total-amount and position-value visibility to visible', () => {
+    expect(defaultSeriesVisibility()).toEqual({
+      [CHART_SERIES_TOTAL_ID]: true,
+      [CHART_SERIES_POSITION_ID]: true
+    })
+    expect(DEFAULT_VIZ_CHART_SERIES.map((def) => def.id)).toEqual([
+      CHART_SERIES_TOTAL_ID,
+      CHART_SERIES_POSITION_ID
+    ])
   })
 
   it('filters lines by visibility and resolves theme colors', () => {
     const theme = readChartThemeColors()
-    const defs = [
-      ...DEFAULT_VIZ_CHART_SERIES,
-      {
-        id: 'positionValue',
-        key: 'positionValue',
-        label: 'Position value',
-        colorThemeKey: 'seriesPosition'
-      }
-    ]
     const visible = filterVisibleLines(
-      defs,
+      DEFAULT_VIZ_CHART_SERIES,
       { totalAmount: true, positionValue: false },
       theme
     )
@@ -36,7 +35,11 @@ describe('chart series helpers', () => {
       color: theme.series
     })
 
-    const both = filterVisibleLines(defs, { totalAmount: true, positionValue: true }, theme)
+    const both = filterVisibleLines(
+      DEFAULT_VIZ_CHART_SERIES,
+      { totalAmount: true, positionValue: true },
+      theme
+    )
     expect(both).toHaveLength(2)
     expect(both[1].color).toBe(theme.seriesPosition)
   })

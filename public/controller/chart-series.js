@@ -11,7 +11,13 @@ export const CHART_SERIES_TOTAL_ID = 'totalAmount'
 /** Stable id for the position-value series (ADR 0051 / §5g Feature B). */
 export const CHART_SERIES_POSITION_ID = 'positionValue'
 
-/** Default registered series for the viz chart (Feature A total + Feature B position). */
+/** Stable id for the inflation-rebased overlay (ADR 0052 / §5g Feature C). */
+export const CHART_SERIES_INFLATION_ID = 'inflationRebased'
+
+/** Stable id for the BUBOR-rebased overlay (ADR 0052 / §5g Feature C). */
+export const CHART_SERIES_BUBOR_ID = 'buborRebased'
+
+/** Default registered series for the viz chart (Features A–C). */
 export const DEFAULT_VIZ_CHART_SERIES = Object.freeze([
   Object.freeze({
     id: CHART_SERIES_TOTAL_ID,
@@ -24,6 +30,18 @@ export const DEFAULT_VIZ_CHART_SERIES = Object.freeze([
     key: 'positionValue',
     label: 'Position value',
     colorThemeKey: 'seriesPosition'
+  }),
+  Object.freeze({
+    id: CHART_SERIES_INFLATION_ID,
+    key: 'inflationRebased',
+    label: 'Inflation-adjusted',
+    colorThemeKey: 'seriesInflation'
+  }),
+  Object.freeze({
+    id: CHART_SERIES_BUBOR_ID,
+    key: 'buborRebased',
+    label: 'BUBOR-adjusted',
+    colorThemeKey: 'seriesBubor'
   })
 ])
 
@@ -37,6 +55,26 @@ export function defaultSeriesVisibility(seriesDefs = DEFAULT_VIZ_CHART_SERIES) {
     visibility[def.id] = true
   }
   return visibility
+}
+
+/**
+ * Soft-fail helper: keep core total/position defs always; drop overlay defs that have
+ * no finite values in the loaded series (empty paths → hide eye toggles).
+ * @param {Array<{ id: string, key: string }>} seriesDefs
+ * @param {Array<Record<string, unknown>> | null | undefined} points
+ */
+export function filterSeriesDefsWithPresentData(seriesDefs, points) {
+  const defs = Array.isArray(seriesDefs) ? seriesDefs : []
+  const rows = Array.isArray(points) ? points : []
+  return defs.filter((def) => {
+    if (def.id === CHART_SERIES_TOTAL_ID || def.id === CHART_SERIES_POSITION_ID) {
+      return true
+    }
+    return rows.some((point) => {
+      const raw = point?.[def.key]
+      return raw != null && raw !== '' && Number.isFinite(Number(raw))
+    })
+  })
 }
 
 /**

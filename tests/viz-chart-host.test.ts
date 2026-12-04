@@ -4,6 +4,8 @@
 import { describe, expect, it } from 'vitest'
 import { createVizChartHost } from '../public/controller/viz-chart-host.js'
 import {
+  CHART_SERIES_BUBOR_ID,
+  CHART_SERIES_INFLATION_ID,
   CHART_SERIES_POSITION_ID,
   CHART_SERIES_TOTAL_ID
 } from '../public/controller/chart-series.js'
@@ -47,6 +49,50 @@ describe('viz chart host', () => {
     )
     expect(elements.chart.innerHTML).toContain('data-series-key="cumulativeTotal"')
     expect(elements.chart.innerHTML).toContain('data-series-key="positionValue"')
+
+    host.destroy()
+  })
+
+  it('hides inflation/BUBOR eye toggles when overlay paths are empty', () => {
+    const elements = createHostElements()
+    const host = createVizChartHost(elements)
+
+    expect(
+      elements.legend.querySelector(
+        `.chart-series-visibility[data-series-id="${CHART_SERIES_INFLATION_ID}"]`
+      )
+    ).toBeTruthy()
+
+    host.setSeries(
+      [
+        { date: '2024-01-01', cumulativeTotal: 0, positionValue: 0 },
+        { date: '2024-06-01', cumulativeTotal: 100, positionValue: 80 }
+      ],
+      { startDate: '2024-01-01', endDate: '2024-06-01' }
+    )
+
+    expect(
+      elements.legend.querySelector(
+        `.chart-series-visibility[data-series-id="${CHART_SERIES_TOTAL_ID}"]`
+      )
+    ).toBeTruthy()
+    expect(
+      elements.legend.querySelector(
+        `.chart-series-visibility[data-series-id="${CHART_SERIES_POSITION_ID}"]`
+      )
+    ).toBeTruthy()
+    expect(
+      elements.legend.querySelector(
+        `.chart-series-visibility[data-series-id="${CHART_SERIES_INFLATION_ID}"]`
+      )
+    ).toBeNull()
+    expect(
+      elements.legend.querySelector(
+        `.chart-series-visibility[data-series-id="${CHART_SERIES_BUBOR_ID}"]`
+      )
+    ).toBeNull()
+    expect(elements.chart.innerHTML).not.toContain('data-series-key="inflationRebased"')
+    expect(elements.chart.innerHTML).not.toContain('data-series-key="buborRebased"')
 
     host.destroy()
   })

@@ -63,6 +63,10 @@ import {
   enrichCumulativeSeriesWithPositionValue,
   mergePositionValueSeries
 } from './controller/position-value-chart.js'
+import {
+  createConstantCurrencyChrome,
+  enrichCumulativeSeriesWithConstantCurrency
+} from './controller/constant-currency-chart.js'
 import { createMarketDataLoader } from './controller/market-data-loader.js'
 import { createComposerManager } from './controller/composer.js'
 import {
@@ -1434,6 +1438,12 @@ function initController() {
   })
   const vizMarketDataLoader = createMarketDataLoader()
   let vizSeriesRefreshToken = 0
+  const constantCurrencyChrome = createConstantCurrencyChrome({
+    getDefaultReferenceDate: () => startInput?.value || '',
+    onChange: () => {
+      rerender()
+    }
+  })
 
   function handleListDrop(payload, target) {
     if (!payload || !target) {
@@ -1638,7 +1648,7 @@ function initController() {
         includedBundles
       )
       const series = calculateCumulativeSeries(effectiveFlows)
-      // Paint total + CF-only position immediately — never block chart on quote I/O.
+      // Paint total + CF-only position immediately — never block chart on market I/O.
       const immediate = mergePositionValueSeries({
         cumulativeSeries: series,
         oneTimeFlows: includedOneTime,
@@ -1647,6 +1657,9 @@ function initController() {
         rangeEnd: endDate,
         quoteFilesByBundleId: new Map()
       })
+      const referenceDate = constantCurrencyChrome.ensureReferenceDate(
+        series[0]?.date || startDate
+      )
       // Preserve zoom/pan across include/exclude and CRUD; setSeries resets only
       // when picker dates or series endpoints change.
       vizChart.setSeries(immediate, { startDate, endDate })
@@ -1660,27 +1673,49 @@ function initController() {
           String(config.marketSeriesId || '').trim() && String(config.marketFamily || '').trim()
         )
       })
-      if (!needsQuoteEnrichment) {
-        return
-      }
 
-      void enrichCumulativeSeriesWithPositionValue({
-        cumulativeSeries: series,
-        oneTimeFlows: includedOneTime,
-        recurringFlows: includedRecurring,
-        instrumentBundles: includedBundles,
-        rangeEnd: endDate,
-        marketDataLoader: vizMarketDataLoader
-      })
-        .then((merged) => {
+      void (async () => {
+        let withPosition = immediate
+        if (needsQuoteEnrichment) {
+          try {
+            withPosition = await enrichCumulativeSeriesWithPositionValue({
+              cumulativeSeries: series,
+              oneTimeFlows: includedOneTime,
+              recurringFlows: includedRecurring,
+              instrumentBundles: includedBundles,
+              rangeEnd: endDate,
+              marketDataLoader: vizMarketDataLoader
+            })
+          } catch {
+            withPosition = immediate
+          }
+        }
+        if (refreshToken !== vizSeriesRefreshToken) {
+          return
+        }
+
+        try {
+          const enriched = await enrichCumulativeSeriesWithConstantCurrency({
+            cumulativeSeries: withPosition,
+            referenceDate,
+            buborTenor: constantCurrencyChrome.getBuborTenor(),
+            marketDataLoader: vizMarketDataLoader
+          })
           if (refreshToken !== vizSeriesRefreshToken) {
             return
           }
-          vizChart.setSeries(merged, { startDate, endDate })
-        })
-        .catch(() => {
-          // Immediate paint already shows CF-only position; leave it on quote failure.
-        })
+          constantCurrencyChrome.populateTenors(enriched.buborFile)
+          vizChart.setSeries(enriched.series, { startDate, endDate })
+        } catch {
+          if (refreshToken !== vizSeriesRefreshToken) {
+            return
+          }
+          // Soft-fail overlays: keep total/position paint.
+          if (withPosition !== immediate) {
+            vizChart.setSeries(withPosition, { startDate, endDate })
+          }
+        }
+      })()
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       vizChart.showError(message)

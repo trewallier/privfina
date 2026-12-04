@@ -92,7 +92,7 @@ test.describe('chart interaction smoke', () => {
     await expect(page.locator('#chart-view-status')).toHaveText(statusWhileZoomed || '')
   })
 
-  test('eye legend toggles total-amount and position-value series without breaking presets/zoom', async ({
+  test('eye legend toggles total/position; soft-fail hides empty overlays; rebase chrome present', async ({
     page
   }) => {
     await clearAppStorage(page)
@@ -105,10 +105,22 @@ test.describe('chart interaction smoke', () => {
     const positionToggle = legend.locator(
       '.chart-series-visibility[data-series-id="positionValue"]'
     )
+    // Soft-fail / empty overlay paths: hide inflation/BUBOR eye toggles (unit tests cover
+    // present-data mid-range BUBOR + truncation; Pages tip may 404 in smoke).
+    await expect(
+      legend.locator('.chart-series-visibility[data-series-id="inflationRebased"]')
+    ).toHaveCount(0)
+    await expect(
+      legend.locator('.chart-series-visibility[data-series-id="buborRebased"]')
+    ).toHaveCount(0)
     await expect(totalToggle).toHaveAttribute('aria-pressed', 'true')
     await expect(positionToggle).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('#chart .series-line[data-series-key="cumulativeTotal"]')).toBeVisible()
     await expect(page.locator('#chart .series-line[data-series-key="positionValue"]')).toBeVisible()
+
+    await expect(page.locator('#chart-rebase-reference')).toBeVisible()
+    await expect(page.locator('#chart-rebase-bubor-tenor')).toBeVisible()
+    await expect(page.locator('#chart-rebase-bubor-tenor option')).toHaveCount(15)
 
     await positionToggle.click()
     await expect(positionToggle).toHaveAttribute('aria-pressed', 'false')
@@ -150,6 +162,7 @@ test.describe('chart interaction smoke (narrow)', () => {
     await expect(page.locator('#chart-toolbar')).toBeVisible()
     await expect(page.locator('[data-range-preset="ytd"]')).toBeVisible()
     await expect(page.locator('#chart-series-legend')).toBeVisible()
+    await expect(page.locator('#chart-rebase-controls')).toBeVisible()
     await expect(page.locator('#chart')).toBeVisible()
     await expect(page.locator('#chart')).toHaveCSS('touch-action', 'pan-y')
   })

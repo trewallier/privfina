@@ -1114,6 +1114,28 @@
         color: var(--muted);
       }
 
+      .chart-rebase-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 16px;
+        align-items: end;
+        margin: 0 0 8px;
+      }
+
+      .chart-rebase-controls label {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+
+      .chart-rebase-controls input,
+      .chart-rebase-controls select {
+        min-height: 40px;
+        min-width: 10rem;
+      }
+
       .chart-surface {
         position: relative;
         width: 100%;
@@ -3219,6 +3241,16 @@
             <span id="chart-view-status" class="chart-view-status" aria-live="polite"></span>
           </div>
           <ul id="chart-series-legend" class="chart-series-legend" aria-label="Chart series visibility"></ul>
+          <div class="chart-rebase-controls" id="chart-rebase-controls" aria-label="Constant-currency overlay controls">
+            <label>
+              Rebase date (T)
+              <input id="chart-rebase-reference" type="date" />
+            </label>
+            <label>
+              BUBOR tenor
+              <select id="chart-rebase-bubor-tenor" aria-label="BUBOR tenor for overlay"></select>
+            </label>
+          </div>
           <div id="chart" class="chart-surface"></div>
         </section>
       </div>

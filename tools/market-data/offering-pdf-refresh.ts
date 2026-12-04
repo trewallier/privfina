@@ -6,6 +6,10 @@
 
 import { cashflowHasDefinedInterestRates } from './cashflow-coupons.ts'
 import { hasDefinedCouponRates } from './mak-offering-coupons.ts'
+import {
+  hasClosedCouponBand,
+  isKamatokShapedMappCoupons
+} from './mapp-offering-coupons.ts'
 import { listingRowFromArchiveDocument } from './normalize-offerings.ts'
 import type { OfferingFamilyCode } from './offering-families.ts'
 import type {
@@ -68,7 +72,17 @@ export function isSeriesIncompleteForOfferingRefresh(args: {
     return false
   }
 
-  // Retail coupon-bearing with PDF tables (PMÁP / BMÁP / FixMÁP / MÁP+):
+  // ADR 0053: MÁP Plusz needs PDF Éves kamat ladder even when paymentDates exist.
+  // Kamatok dual open-ended same-from rows (or no closed band) are incomplete.
+  if (family === 'mapp') {
+    const needsLadder =
+      isKamatokShapedMappCoupons(coupons) ||
+      !hasDefinedCouponRates(coupons) ||
+      !hasClosedCouponBand(coupons)
+    return missingCalendar || needsLadder
+  }
+
+  // Retail coupon-bearing with PDF tables (PMÁP / BMÁP / FixMÁP):
   // refresh when rates exist (or offering stub) but calendar empty.
   if (missingCalendar && (hasDefinedCouponRates(coupons) || offering != null)) {
     return true

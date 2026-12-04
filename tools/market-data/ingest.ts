@@ -80,6 +80,7 @@ import {
 } from './merge-offerings.ts'
 import { OFFERING_FAMILIES, type OfferingFamilyCode } from './offering-families.ts'
 import { couponsFileFromMakPaymentTable } from './mak-offering-coupons.ts'
+import { couponsFileFromMappPaymentTable } from './mapp-offering-coupons.ts'
 import { collectKtvFixCouponSeeds } from './ktv-fix-coupon-seed.ts'
 import { collectOfferingPdfRefreshCandidates } from './offering-pdf-refresh.ts'
 import {
@@ -1201,6 +1202,7 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
               offeringUpdates.push(stub)
               // ADR 0044: FIX paymentRates → coupons/<id>.json; FLOAT all-null → skip.
               // ADR 0049: skip when tip already has official getCashflow rates.
+              // ADR 0053: MÁPP Éves kamat → mapp/coupons closed period bands.
               const tipCashflow =
                 previous.families[dl.row.family]?.cashflows?.[dl.row.seriesId]
               if (
@@ -1219,6 +1221,25 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
                 if (coupons) {
                   if (!couponUpserts.ktv) couponUpserts.ktv = {}
                   couponUpserts.ktv[dl.row.seriesId] = coupons
+                }
+              }
+              if (
+                dl.row.family === 'mapp' &&
+                Array.isArray(parsed.paymentRates) &&
+                parsed.paymentDates.length > 0 &&
+                !cashflowHasDefinedInterestRates(tipCashflow)
+              ) {
+                const coupons = couponsFileFromMappPaymentTable({
+                  family: 'mapp',
+                  seriesId: dl.row.seriesId,
+                  issueDate,
+                  paymentDates: parsed.paymentDates,
+                  paymentRates: parsed.paymentRates,
+                  paymentPeriodStarts: parsed.paymentPeriodStarts
+                })
+                if (coupons) {
+                  if (!couponUpserts.mapp) couponUpserts.mapp = {}
+                  couponUpserts.mapp[dl.row.seriesId] = coupons
                 }
               }
               const transcribed = archiveDocumentFromListing(dl.row, 'transcribed', {

@@ -58,6 +58,20 @@ describe('commercial-investment-coupon-schedule-editor helpers', () => {
     ).toBe(false)
   })
 
+  it('never treats reset-linked semantics as fixed propagate mode', () => {
+    expect(isFixedCouponSchedule([], 'reset')).toBe(false)
+    expect(isFixedCouponSchedule([{ from: '2026-01-01', rate: 4.5 }], 'reset')).toBe(false)
+    expect(
+      isFixedCouponSchedule(
+        [
+          { from: '2026-01-01', rate: 4.5 },
+          { from: '2027-01-01', rate: 4.5 }
+        ],
+        'reset'
+      )
+    ).toBe(false)
+  })
+
   it('clamps rates into 0–100 with two-decimal rounding', () => {
     expect(clampCouponRatePct('-1')).toBe('0')
     expect(clampCouponRatePct('150')).toBe('100')
@@ -158,7 +172,7 @@ describe('commercial-investment-coupon-schedule-editor DOM', () => {
   })
 
   it('propagates Rate edits to all rows in fix mode and serializes schedule', () => {
-    const { form, editor } = buildHost('pmap')
+    const { form, editor } = buildHost('baba')
     editor.setSchedule(
       [
         { from: '2026-08-03', rate: 6.5 },
@@ -176,18 +190,42 @@ describe('commercial-investment-coupon-schedule-editor DOM', () => {
 
     expect(editor.getRows().map((row) => row.rate)).toEqual([7.25, 7.25])
     const schedule = JSON.parse(
-      (form.querySelector('#pmap-coupon-schedule') as HTMLInputElement).value
+      (form.querySelector('#baba-coupon-schedule') as HTMLInputElement).value
     )
     expect(schedule).toEqual([
       { from: '2026-08-03', to: '2027-08-02', rate: 7.25 },
       { from: '2027-08-03', to: null, rate: 7.25 }
     ])
-    expect((form.querySelector('#pmap-annual-coupon-rate-pct') as HTMLInputElement).value).toBe(
+    expect((form.querySelector('#baba-annual-coupon-rate-pct') as HTMLInputElement).value).toBe(
       '7.25'
     )
-    expect((form.querySelector('#pmap-first-coupon-date') as HTMLInputElement).value).toBe(
+    expect((form.querySelector('#baba-first-coupon-date') as HTMLInputElement).value).toBe(
       '2027-08-03'
     )
+  })
+
+  it('keeps PMÁP reset semantics independent and shows variable-coupon hint', () => {
+    const { root, editor } = buildHost('pmap')
+    editor.setSchedule(
+      [
+        { from: '2026-07-20', rate: 4.5 },
+        { from: '2027-02-21', rate: null },
+        { from: '2028-02-21', rate: null }
+      ],
+      { reevaluateMode: true }
+    )
+    expect(editor.isFixedMode()).toBe(false)
+    expect(editor.getRateSemantics?.()).toBe('reset')
+    expect(root.querySelector('.coupon-schedule-hint')?.textContent).toContain(
+      'Variable coupon'
+    )
+
+    const rateInputs = Array.from(
+      document.querySelectorAll<HTMLInputElement>('.coupon-schedule-rate')
+    )
+    rateInputs[0].value = '5'
+    rateInputs[0].dispatchEvent(new Event('change', { bubbles: true }))
+    expect(editor.getRows().map((row) => row.rate)).toEqual([5, null, null])
   })
 
   it('keeps Rate edits independent in stepped mode', () => {

@@ -7,6 +7,7 @@
 export const PRICE_CALENDAR_REF_PATH = 'refs/price-calendar.json'
 export const SETTLEMENT_CALENDAR_REF_PATH = 'refs/settlement-calendar.json'
 export const BUBOR_REF_PATH = 'refs/bubor.json'
+export const INFLATION_REF_PATH = 'refs/inflation.json'
 
 export const MARKET_SCHEMA_VERSION = 2
 export const MARKET_FAMILIES = Object.freeze(['dkj', 'pmap', 'bmap', 'fixmap', 'mapp', 'baba', 'ktv'])
@@ -143,6 +144,25 @@ function validateBubor(data) {
   return data
 }
 
+function validateInflation(data) {
+  if (!isPlainObject(data) || data.schemaVersion !== MARKET_SCHEMA_VERSION) {
+    return null
+  }
+  if (data.metric !== 'cpi_total' || data.unit !== 'pct_change') {
+    return null
+  }
+  if (!isPlainObject(data.source) || data.source.id !== 'ksh-stadat-ara0040') {
+    return null
+  }
+  if (!isPlainObject(data.series) || !isPlainObject(data.series.mom)) {
+    return null
+  }
+  if (!Array.isArray(data.series.mom.rows)) {
+    return null
+  }
+  return data
+}
+
 /**
  * Per-series public-offering transcription (ROADMAP §6k publish → §6l SPA).
  * Requires id + schemaVersion; saleWindow / paymentDates / dayCount / source soft-optional.
@@ -271,6 +291,9 @@ export function createMarketDataLoader(options = {}) {
       async loadBubor() {
         return null
       },
+      async loadInflation() {
+        return null
+      },
       async loadOffering() {
         return null
       },
@@ -387,6 +410,22 @@ export function createMarketDataLoader(options = {}) {
         const relative =
           (manifest && manifest.refs && manifest.refs.bubor) || BUBOR_REF_PATH
         return await cachedFetch(joinUrl(baseUrl, relative), fetchImpl, validateBubor)
+      } catch {
+        return null
+      }
+    },
+
+    /**
+     * KSH CPI total pct_change refs (ADR 0037 / 0052 / ROADMAP §5g Feature C / §6e).
+     * Soft-null when missing/invalid. Browser never calls ksh.hu.
+     * @returns {Promise<object|null>}
+     */
+    async loadInflation() {
+      try {
+        const manifest = await this.loadManifest()
+        const relative =
+          (manifest && manifest.refs && manifest.refs.inflation) || INFLATION_REF_PATH
+        return await cachedFetch(joinUrl(baseUrl, relative), fetchImpl, validateInflation)
       } catch {
         return null
       }

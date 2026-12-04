@@ -66,7 +66,7 @@ Out of scope for this epic
 ### 5) Product Analytics And Account Model Evolution
 - [ ] Add daily, weekly, and monthly liquidity projections.
 - [ ] Add inflation-linked and bond-rate-linked interest rules.
-- [ ] Chart multi-series visualization (position-value delivered; inflation/BUBOR constant-currency overlays open) — see **§5g**.
+- [x] Chart multi-series visualization (position-value + inflation/BUBOR constant-currency overlays) — see **§5g**.
 - [x] Support grace periods and end-term interest capitalization.
 - [x] Product-spec schema v2 for expandable loan/mortgage products (open `variant`, `productCode`, subsidy/fees/discounts/purposes/eligibility; ADR 0020).
 - [x] Author OTP 1x1 Home Loan mortgage product spec on schema v2 with published tariff notice (Hirdetmény) 2026-04-20 representative example numbers locked in tests.
@@ -215,14 +215,14 @@ Plan features (implement as separate stacks; nested bullets are checklist detail
   - [x] Chart: add position-value series + color + eye toggle.
   - [x] Tests with fixtures (marked govsec day, unmarked day → no capital regained, loan with/without fee metadata, savings fallback).
 
-- [ ] **Feature C — Constant-currency overlays (inflation + BUBOR):** rebase the total-amount series to shared reference date **T**; end curves when index/fixing data is missing.
+- [x] **Feature C — Constant-currency overlays (inflation + BUBOR):** rebase the total-amount series to shared reference date **T**; end curves when index/fixing data is missing.
   - [x] Docs-first: rebase policy pluggable; v1 = constant-currency rebase of total-amount; missing data truncates series (ADR 0052).
-  - [ ] Shared reference-date input in viz chrome (one control for inflation and BUBOR).
-  - [ ] SPA load `refs/inflation.json` (ADR 0037 published data exists; loader gap today).
-  - [ ] Inflation series + eye toggle + color.
-  - [ ] BUBOR series + eye toggle + color + tenor picker over all published tenors.
+  - [x] Shared reference-date input in viz chrome (one control for inflation and BUBOR).
+  - [x] SPA load `refs/inflation.json` (ADR 0037 published data exists; loader gap today).
+  - [x] Inflation series + eye toggle + color.
+  - [x] BUBOR series + eye toggle + color + tenor picker over all published tenors.
   - [x] Truncation when CPI/BUBOR observations are absent (especially future dates).
-  - [ ] Soft-fail when market refs missing (offline / unpublished tip): hide or empty those series without breaking total/position curves.
+  - [x] Soft-fail when market refs missing (offline / unpublished tip): hide or empty those series without breaking total/position curves.
   - [x] Spec AC + tests for rebase + truncation + tenor switch.
 
 Out of scope for §5g

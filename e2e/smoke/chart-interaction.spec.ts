@@ -92,7 +92,7 @@ test.describe('chart interaction smoke', () => {
     await expect(page.locator('#chart-view-status')).toHaveText(statusWhileZoomed || '')
   })
 
-  test('eye legend toggles total-amount and position-value series without breaking presets/zoom', async ({
+  test('eye legend toggles total/position/inflation/BUBOR and exposes rebase chrome', async ({
     page
   }) => {
     await clearAppStorage(page)
@@ -105,15 +105,30 @@ test.describe('chart interaction smoke', () => {
     const positionToggle = legend.locator(
       '.chart-series-visibility[data-series-id="positionValue"]'
     )
+    const inflationToggle = legend.locator(
+      '.chart-series-visibility[data-series-id="inflationRebased"]'
+    )
+    const buborToggle = legend.locator('.chart-series-visibility[data-series-id="buborRebased"]')
     await expect(totalToggle).toHaveAttribute('aria-pressed', 'true')
     await expect(positionToggle).toHaveAttribute('aria-pressed', 'true')
+    await expect(inflationToggle).toHaveAttribute('aria-pressed', 'true')
+    await expect(buborToggle).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('#chart .series-line[data-series-key="cumulativeTotal"]')).toBeVisible()
     await expect(page.locator('#chart .series-line[data-series-key="positionValue"]')).toBeVisible()
+
+    await expect(page.locator('#chart-rebase-reference')).toBeVisible()
+    await expect(page.locator('#chart-rebase-bubor-tenor')).toBeVisible()
+    await expect(page.locator('#chart-rebase-bubor-tenor option')).toHaveCount(15)
 
     await positionToggle.click()
     await expect(positionToggle).toHaveAttribute('aria-pressed', 'false')
     await expect(page.locator('#chart .series-line[data-series-key="positionValue"]')).toHaveCount(0)
     await expect(page.locator('#chart .series-line[data-series-key="cumulativeTotal"]')).toBeVisible()
+
+    await inflationToggle.click()
+    await expect(inflationToggle).toHaveAttribute('aria-pressed', 'false')
+    await buborToggle.click()
+    await expect(buborToggle).toHaveAttribute('aria-pressed', 'false')
 
     await positionToggle.click()
     await expect(positionToggle).toHaveAttribute('aria-pressed', 'true')
@@ -150,6 +165,7 @@ test.describe('chart interaction smoke (narrow)', () => {
     await expect(page.locator('#chart-toolbar')).toBeVisible()
     await expect(page.locator('[data-range-preset="ytd"]')).toBeVisible()
     await expect(page.locator('#chart-series-legend')).toBeVisible()
+    await expect(page.locator('#chart-rebase-controls')).toBeVisible()
     await expect(page.locator('#chart')).toBeVisible()
     await expect(page.locator('#chart')).toHaveCSS('touch-action', 'pan-y')
   })

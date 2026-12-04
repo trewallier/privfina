@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { renderChart, readChartThemeColors, updateChartCrosshair } from '../public/render.js'
 import {
+  CHART_SERIES_BUBOR_ID,
+  CHART_SERIES_INFLATION_ID,
   CHART_SERIES_POSITION_ID,
   CHART_SERIES_TOTAL_ID,
   DEFAULT_VIZ_CHART_SERIES,
@@ -10,14 +12,18 @@ import {
 } from '../public/controller/chart-series.js'
 
 describe('chart series helpers', () => {
-  it('defaults total-amount and position-value visibility to visible', () => {
+  it('defaults total, position, inflation, and BUBOR visibility to visible', () => {
     expect(defaultSeriesVisibility()).toEqual({
       [CHART_SERIES_TOTAL_ID]: true,
-      [CHART_SERIES_POSITION_ID]: true
+      [CHART_SERIES_POSITION_ID]: true,
+      [CHART_SERIES_INFLATION_ID]: true,
+      [CHART_SERIES_BUBOR_ID]: true
     })
     expect(DEFAULT_VIZ_CHART_SERIES.map((def) => def.id)).toEqual([
       CHART_SERIES_TOTAL_ID,
-      CHART_SERIES_POSITION_ID
+      CHART_SERIES_POSITION_ID,
+      CHART_SERIES_INFLATION_ID,
+      CHART_SERIES_BUBOR_ID
     ])
   })
 
@@ -25,7 +31,12 @@ describe('chart series helpers', () => {
     const theme = readChartThemeColors()
     const visible = filterVisibleLines(
       DEFAULT_VIZ_CHART_SERIES,
-      { totalAmount: true, positionValue: false },
+      {
+        totalAmount: true,
+        positionValue: false,
+        inflationRebased: false,
+        buborRebased: false
+      },
       theme
     )
     expect(visible).toHaveLength(1)
@@ -37,7 +48,12 @@ describe('chart series helpers', () => {
 
     const both = filterVisibleLines(
       DEFAULT_VIZ_CHART_SERIES,
-      { totalAmount: true, positionValue: true },
+      {
+        totalAmount: true,
+        positionValue: true,
+        inflationRebased: false,
+        buborRebased: false
+      },
       theme
     )
     expect(both).toHaveLength(2)
@@ -88,16 +104,13 @@ describe('renderChart multi-line plumbing', () => {
       width: 640,
       height: 280,
       lines: filterVisibleLines(
-        [
-          ...DEFAULT_VIZ_CHART_SERIES,
-          {
-            id: 'positionValue',
-            key: 'positionValue',
-            label: 'Position value',
-            colorThemeKey: 'seriesPosition'
-          }
-        ],
-        { totalAmount: true, positionValue: false },
+        DEFAULT_VIZ_CHART_SERIES,
+        {
+          totalAmount: true,
+          positionValue: false,
+          inflationRebased: false,
+          buborRebased: false
+        },
         theme
       )
     })

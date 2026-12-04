@@ -213,6 +213,26 @@ describe('market-data-loader', () => {
     expect(await missing.loadBubor()).toBeNull()
   })
 
+  it('loads inflation soft-null when missing and mom series when present (ADR 0037 / 0052)', async () => {
+    const loader = createMarketDataLoader({
+      baseUrl: '/privfina/',
+      fetchImpl: createFixtureFetch()
+    })
+    const inflation = await loader.loadInflation()
+    expect(inflation?.schemaVersion).toBe(2)
+    expect(inflation?.metric).toBe('cpi_total')
+    expect(inflation?.unit).toBe('pct_change')
+    expect(inflation?.source?.id).toBe('ksh-stadat-ara0040')
+    expect(inflation?.series?.mom?.rows?.some((r: [string, number]) => r[0] === '2026-01')).toBe(true)
+
+    clearMarketDataSessionCache()
+    const missing = createMarketDataLoader({
+      baseUrl: '/privfina/',
+      fetchImpl: async () => new Response('gone', { status: 404 })
+    })
+    expect(await missing.loadInflation()).toBeNull()
+  })
+
   it('loads price calendar and annotates clamp reasons from no_price / fetch_failed', async () => {
     const loader = createMarketDataLoader({
       baseUrl: '/privfina/',

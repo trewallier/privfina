@@ -67,6 +67,52 @@ describe('offering-pdf-refresh', () => {
     ).toBe(false)
   })
 
+  it('marks mapp incomplete for kamatok-shaped coupons even with paymentDates (ADR 0053)', () => {
+    const offering: OfferingFile = {
+      schemaVersion: SCHEMA,
+      id: 'A311127M26',
+      paymentDates: ['2027-11-27', '2028-11-27'],
+      source: { id: 'x', host: 'h', document: 'd', disclaimer: 'd' }
+    }
+    const kamatokShaped: CouponsFile = {
+      schemaVersion: SCHEMA,
+      id: 'A311127M26',
+      family: 'mapp',
+      cols: ['from', 'to', 'rate'],
+      rows: [
+        ['2026-10-01', null, 5],
+        ['2026-10-01', null, 6]
+      ]
+    }
+    expect(
+      isSeriesIncompleteForOfferingRefresh({
+        family: 'mapp',
+        series: { id: 'A311127M26', name: '2031/M6', status: 'active', issue: '2026-10-02', mat: '2031-11-27' },
+        offering,
+        coupons: kamatokShaped
+      })
+    ).toBe(true)
+
+    const ladder: CouponsFile = {
+      schemaVersion: SCHEMA,
+      id: 'A311127M26',
+      family: 'mapp',
+      cols: ['from', 'to', 'rate'],
+      rows: [
+        ['2026-10-02', '2027-11-26', 5],
+        ['2027-11-27', '2028-11-26', 5.25]
+      ]
+    }
+    expect(
+      isSeriesIncompleteForOfferingRefresh({
+        family: 'mapp',
+        series: { id: 'A311127M26', name: '2031/M6', status: 'active', issue: '2026-10-02', mat: '2031-11-27' },
+        offering,
+        coupons: ladder
+      })
+    ).toBe(false)
+  })
+
   it('skips rate-only ktv FIX when prospective seed coupons already define rates', () => {
     const docs: OfferingArchiveDocument[] = [
       {

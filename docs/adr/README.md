@@ -49,6 +49,7 @@ Recent decisions
 - `0050-official-coupon-calendars-pdf-table-or-getcashflow.md` — published `paymentDates` only from PDF tables or getCashflow; wording expansion forbidden; cutover scrub + `paymentDatesSource` (ROADMAP §6s).
 - `0051-pluggable-chart-item-valuation.md` — pluggable chart position-value policy; v1 CF ± loan remaining/fee ± WK bid mark; engine-first; injected quotes (ROADMAP §5g Feature B).
 - `0052-pluggable-constant-currency-rebase.md` — pluggable chart inflation/BUBOR rebase of total-amount to shared T; mom-chain CPI + LOCF ACT/360 BUBOR; truncate on missing data (ROADMAP §5g Feature C).
+- `0053-mapp-pdf-eves-kamat-coupon-ladder.md` — MÁPP ISSUE Kamatteljesítés **Éves kamat** → `families/mapp/coupons/` closed period bands; PDF ladder > retailInterest kamatok (ROADMAP accurate coupon-table rates).
 - Bundle lineage persistence (ADR 0012 / 0013 consequences) is implemented in code; see `InstrumentBundle` in `src/finance_engine/models.ts`.
 - Evaluation-result caching lives in `src/finance_engine/eval_cache.ts` (browser dual-surface `public/eval-cache.js` retired under ROADMAP §6a / ADR 0032).
 

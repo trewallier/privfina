@@ -46,11 +46,17 @@ export interface ParsedOfferingPdf {
   dayCount: string | null
   maturity: string | null
   /**
-   * Parallel to `paymentDates` when a MAK date±rate table was parsed.
+   * Parallel to `paymentDates` when a MAK date±rate table or MÁPP Kamatteljesítés
+   * Éves kamat column was parsed.
    * `null` entries mean the PDF published no rate for that date (FLOAT / omitted) —
-   * never invent coupon rates (ADR 0044).
+   * never invent coupon rates (ADR 0044 / 0053).
    */
   paymentRates?: Array<number | null>
+  /**
+   * Parallel to `paymentDates` for MÁPP table rows: kamatperiódus start (ADR 0053).
+   * Used to build closed coupon bands `[periodFrom, paymentDate − 1, annualRate]`.
+   */
+  paymentPeriodStarts?: string[]
   /**
    * Set when `paymentDates` came from a PDF table / explicit date list (ADR 0050).
    * Omitted when the calendar is empty.
@@ -268,11 +274,21 @@ function collectHungarianDatesInBlock(block: string): string[] {
 
 /**
  * MÁPP table: "Kamatteljesítési napok…" rows like
- * `2026.01.06 - 2027.02.27 2027.02.27 6,50% 7,43%` — take the payment column date.
+ * `2026.01.06 - 2027.02.27 2027.02.27 6,50% 7,43%` —
+ * payment column date + **Éves kamat** (first %; never tényleges) + period start (ADR 0053).
  */
-function extractMappTablePaymentDates(text: string): string[] {
+function extractMappTableSchedule(text: string): {
+  paymentDates: string[]
+  paymentRates: Array<number | null>
+  paymentPeriodStarts: string[]
+} {
+  const empty = {
+    paymentDates: [] as string[],
+    paymentRates: [] as Array<number | null>,
+    paymentPeriodStarts: [] as string[]
+  }
   const marker = /Kamatteljesítési\s+napok/i.exec(text)
-  if (!marker || marker.index == null) return []
+  if (!marker || marker.index == null) return empty
   const after = text.slice(marker.index)
   const stop = /Kamatszámítás\s+algoritmusa|Kamatteljesítés\s*:|Másodlagos\s+piac/i.exec(
     after.slice(marker[0].length)
@@ -281,35 +297,52 @@ function extractMappTablePaymentDates(text: string): string[] {
     ? after.slice(0, marker[0].length + stop.index)
     : after.slice(0, 2500)
 
-  const dates: string[] = []
+  const paymentDates: string[] = []
+  const paymentRates: Array<number | null> = []
+  const paymentPeriodStarts: string[] = []
   const seen = new Set<string>()
   for (const line of block.split(/\r?\n/)) {
-    // Prefer "periodStart - periodEnd paymentDate rate..." shape.
+    // Prefer "periodStart - periodEnd paymentDate éves% [tényleges%]" shape.
     const ranged =
-      /(\d{4})\.(\d{2})\.(\d{2})\s*[-–]\s*(\d{4})\.(\d{2})\.(\d{2})\s+(\d{4})\.(\d{2})\.(\d{2})/.exec(
+      /(\d{4})\.(\d{2})\.(\d{2})\s*[-–]\s*(\d{4})\.(\d{2})\.(\d{2})\s+(\d{4})\.(\d{2})\.(\d{2})(.*)$/.exec(
         line
       )
     if (ranged) {
+      const periodFrom = `${ranged[1]}-${ranged[2]}-${ranged[3]}`
       const iso = `${ranged[7]}-${ranged[8]}-${ranged[9]}`
       if (!seen.has(iso)) {
         seen.add(iso)
-        dates.push(iso)
+        paymentDates.push(iso)
+        paymentPeriodStarts.push(periodFrom)
+        paymentRates.push(parseHuPercent(ranged[10] || ''))
       }
       continue
     }
   }
 
   // Fallback: "Kamatjuttatás napja" follow-on table (often omits final maturity coupon).
-  if (dates.length === 0) {
+  if (paymentDates.length === 0) {
     for (const m of block.matchAll(new RegExp(DOTTED_DATE.source, 'g'))) {
       const iso = parseDottedDate(m[0])
       if (!iso || seen.has(iso)) continue
       seen.add(iso)
-      dates.push(iso)
+      paymentDates.push(iso)
+      paymentPeriodStarts.push(iso)
+      paymentRates.push(null)
     }
   }
 
-  return dates.sort()
+  const indexed = paymentDates.map((d, i) => ({
+    d,
+    r: paymentRates[i] ?? null,
+    from: paymentPeriodStarts[i] || d
+  }))
+  indexed.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))
+  return {
+    paymentDates: indexed.map((x) => x.d),
+    paymentRates: indexed.map((x) => x.r),
+    paymentPeriodStarts: indexed.map((x) => x.from)
+  }
 }
 
 /**
@@ -333,8 +366,16 @@ export function parseOfferingPdfText(text: string): ParsedOfferingPdf {
       paymentRates = mak.paymentRates
     }
   }
+  let paymentPeriodStarts: string[] | undefined
   if (paymentDates.length === 0) {
-    paymentDates = extractMappTablePaymentDates(normalized)
+    const mapp = extractMappTableSchedule(normalized)
+    paymentDates = mapp.paymentDates
+    if (mapp.paymentRates.some((r) => r != null)) {
+      paymentRates = mapp.paymentRates
+    }
+    if (mapp.paymentPeriodStarts.length > 0) {
+      paymentPeriodStarts = mapp.paymentPeriodStarts
+    }
   }
 
   if (paymentDates.length === 0 && !dayCount && isDiscountTreasuryBill(normalized) && maturity) {
@@ -347,6 +388,9 @@ export function parseOfferingPdfText(text: string): ParsedOfferingPdf {
   const result: ParsedOfferingPdf = { paymentDates, dayCount, maturity }
   if (paymentRates) {
     result.paymentRates = paymentRates
+  }
+  if (paymentPeriodStarts && paymentPeriodStarts.length > 0) {
+    result.paymentPeriodStarts = paymentPeriodStarts
   }
   if (paymentDates.length > 0) {
     result.paymentDatesSource = 'pdf-table'

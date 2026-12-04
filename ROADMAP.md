@@ -552,8 +552,8 @@ Plan slices
 Goal: Coupon periods Rate % matches published reality — PMÁP/BMÁP do not paint the current period across future resets; MÁP Plusz fills from ISSUE PDF Éves kamat (not kamatok min–max dual rows).
 
 Plan slices
-- [ ] SPA: single-band open-end only for fixed coupon families; `pmap`/`bmap` closed-window overlay + null unknown periods + soft-hint; registry `couponRateSemantics` (`fixed` / `stepped` / `reset`) drives editor propagate + hints.
-- [ ] Ingest: MÁPP Kamatteljesítés Éves kamat → `families/mapp/coupons/<id>.json` (PDF ladder > retailInterest); incomplete refresh when coupons still kamatok-shaped (ADR follow-on).
+- [x] SPA: single-band open-end only for fixed coupon families; `pmap`/`bmap` closed-window overlay + null unknown periods + soft-hint; registry `couponRateSemantics` (`fixed` / `stepped` / `reset`) drives editor propagate + hints.
+- [x] Ingest: MÁPP Kamatteljesítés Éves kamat → `families/mapp/coupons/<id>.json` (PDF ladder > retailInterest); incomplete refresh when coupons still kamatok-shaped (ADR 0053).
 
 #### Later remaining families
 - [ ] Per-family: YAML + catalog `spec-only` → calc-aligned → schedule-usable → commercially-usable (+ fully-spec-backed embed) on commercial investment picker (`emap`, `omap`, `ktj`, `map2`). Prefer recording `commercially-usable` explicitly when SPA already clears that bar, unless following the DKJ–FixMÁP omit-middle-rung precedent with a catalog note.

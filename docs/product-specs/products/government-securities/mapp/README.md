@@ -13,7 +13,7 @@ This iteration excludes:
 - Secondary-market operations beyond consuming published quotes
 - Kamatjuttatást Követő Vételi Időszak / early investor sale windows and issuer early call
 - Tax or withholding treatment
-- Fabricating year-partitioned coupon bands from kamatok min–max display rows (those dual same-`from` rows are preserved as published; year bands select rates only)
+- Fabricating year-partitioned coupon bands from kamatok min–max display rows alone (ADR 0053: ISSUE PDF **Éves kamat** ladder is the commercial coupon source of truth when transcribed; kamatok dual rows do not win over that ladder)
 
 ## Worked Examples
 

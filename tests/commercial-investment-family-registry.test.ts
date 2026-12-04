@@ -62,6 +62,15 @@ describe('commercial investment family registry (ADR 0040)', () => {
     expect(getCommercialInvestmentFamily('ktv')?.composerProfile).toBe('coupon-bearing')
   })
 
+  it('assigns couponRateSemantics for fixed / stepped / reset families', () => {
+    expect(getCommercialInvestmentFamily('pmap')?.couponRateSemantics).toBe('reset')
+    expect(getCommercialInvestmentFamily('bmap')?.couponRateSemantics).toBe('reset')
+    expect(getCommercialInvestmentFamily('fixmap')?.couponRateSemantics).toBe('stepped')
+    expect(getCommercialInvestmentFamily('mapp')?.couponRateSemantics).toBe('stepped')
+    expect(getCommercialInvestmentFamily('baba')?.couponRateSemantics).toBe('fixed')
+    expect(getCommercialInvestmentFamily('ktv')?.couponRateSemantics).toBe('fixed')
+  })
+
   it('lists registered family codes including FixMÁP, MÁP Plusz, Babakötvény, and MÁK', () => {
     const codes = listCommercialInvestmentFamilyCodes()
     expect(codes.sort()).toEqual(['baba', 'bmap', 'dkj', 'fixmap', 'ktv', 'mapp', 'pmap'])

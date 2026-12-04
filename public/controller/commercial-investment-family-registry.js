@@ -219,6 +219,8 @@ function registerCouponBearingFamily({
   discountCurrentValuePreview = false,
   inflationSchedulePreview = false,
   migrationStatus = 'fully-spec-backed',
+  /** @type {'fixed'|'stepped'|'reset'} */
+  couponRateSemantics = 'fixed',
   productSpec,
   applySpecToForm,
   setFieldVisibility,
@@ -239,6 +241,7 @@ function registerCouponBearingFamily({
     discountYieldPreview,
     discountCurrentValuePreview,
     inflationSchedulePreview,
+    couponRateSemantics,
     denomination: { formField: 'principal', unit: productSpec.denominationUnit },
     productSpec,
     fieldLabelClass: buildCouponBearingFieldLabelClass(prefix),
@@ -271,6 +274,7 @@ function registerCouponBearingFamily({
 registerCouponBearingFamily({
   productCode: 'pmap',
   inflationSchedulePreview: true,
+  couponRateSemantics: 'reset',
   productSpec: PMAP_PRODUCT_SPEC,
   applySpecToForm({ form, box, setAmountDefaultIfEmpty = false } = {}) {
     applyPmapSpecToForm({
@@ -295,6 +299,7 @@ registerCouponBearingFamily({
 
 registerCouponBearingFamily({
   productCode: 'bmap',
+  couponRateSemantics: 'reset',
   productSpec: BMAP_PRODUCT_SPEC,
   applySpecToForm({ form, box, setAmountDefaultIfEmpty = false } = {}) {
     applyBmapSpecToForm({
@@ -328,6 +333,7 @@ registerCouponBearingFamily({
 registerCouponBearingFamily({
   productCode: 'fixmap',
   inflationSchedulePreview: true,
+  couponRateSemantics: 'stepped',
   productSpec: FIXMAP_PRODUCT_SPEC,
   applySpecToForm({ form, box, setAmountDefaultIfEmpty = false } = {}) {
     applyFixmapSpecToForm({
@@ -352,6 +358,7 @@ registerCouponBearingFamily({
 registerCouponBearingFamily({
   productCode: 'mapp',
   inflationSchedulePreview: true,
+  couponRateSemantics: 'stepped',
   migrationStatus: 'fully-spec-backed',
   productSpec: MAPP_PRODUCT_SPEC,
   marketableRequiredFields: Object.freeze([

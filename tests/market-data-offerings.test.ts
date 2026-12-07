@@ -1184,6 +1184,20 @@ describe('parseOfferingPdfText', () => {
     ])
   })
 
+  it('parses MÁPP Éves kamat whole-number percent forms (ADR 0053)', async () => {
+    const { parseOfferingPdfText } = await import('../tools/market-data/parse-offering-pdf.ts')
+    const text = `
+Kamatteljesítési napok, éves kamat és a tényleges kamat mértéke:
+2026.01.06 - 2027.02.27 2027.02.27 7% 7%
+2027.02.27 - 2028.02.27 2028.02.27 7,25% 7,25%
+Kamatszámítás algoritmusa: Tényleges/tényleges
+Lejárat napja: 2028. február 27.
+`
+    const parsed = parseOfferingPdfText(text)
+    expect(parsed.paymentDates).toEqual(['2027-02-27', '2028-02-27'])
+    expect(parsed.paymentRates).toEqual([7, 7.25])
+  })
+
   it('accepts DKJ zero-coupon ISSUE with empty paymentDates + ACT/360', async () => {
     const { parseOfferingPdfText } = await import('../tools/market-data/parse-offering-pdf.ts')
     const text = await readFile(

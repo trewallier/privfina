@@ -24,6 +24,6 @@ Related: 0038, 0041, 0044, 0049, 0050, ROADMAP accurate coupon-table rates / §6
 ## Consequences
 
 - Commercial Coupon periods tables for MÁP Plusz fill Rate % from the ISSUE ladder after market-data republish.
-- Kamatok min–max dual rows remain an ingest intermediate for `offered` / current period hints but no longer win over a transcribed PDF ladder.
+- Kamatok min–max dual rows remain an ingest intermediate for `offered` / current period hints but no longer win over a transcribed PDF ladder **within a merge that also upserts the PDF ladder**. Across days, `applyRetailInterestJoin` may replace the coupons map when retailInterest content/`asOf` changes; the PDF ladder then returns only if the same run re-upserts or leftover-slot refresh re-parses (≤20/family). Operators should treat post-merge republish + drain as required after retailInterest churn — not same-day invent.
 - Parser fixtures lock Éves kamat extraction; SPA autofill merge tests lock period-aligned overlay.
 - Does not invent future PMÁP/BMÁP reset rates (separate SPA closed-window rule for reset-linked families).

@@ -208,9 +208,12 @@ function extractExplicitPaymentDates(text: string): string[] {
 }
 
 function parseHuPercent(raw: string): number | null {
-  const m = /(\d+),(\d+)\s*%/.exec(raw)
-  if (!m) return null
-  return Number(`${m[1]}.${m[2]}`)
+  // Prefer decimal comma forms (`6,50%`); also accept whole-number `7%`.
+  const decimal = /(\d+),(\d+)\s*%/.exec(raw)
+  if (decimal) return Number(`${decimal[1]}.${decimal[2]}`)
+  const whole = /(\d+)\s*%/.exec(raw)
+  if (whole) return Number(whole[1])
+  return null
 }
 
 /**

@@ -734,7 +734,7 @@ Out of scope for §6r
 - Auction / outstanding / market-maker ingest; writing BUBOR-derived rates into coupons; browser CORS to official hosts.
 
 #### 6s) Official coupon calendars — PDF table or getCashflow only (ADR 0050)
-Goal: stop publishing offering `paymentDates` from wording→anniversary expansion (FLOAT MÁK “minden év …” fordulónap lists; Babakötvény annual prose). Allowed tip calendars: PDF **tables** / explicit date lists, or ÁKK **getCashflow** interest dates. Stamp `paymentDatesSource`; scrub unknown-source tip calendars via one-shot `invalidate_wording_calendars`; persist cashflow calendars onto offerings. Deliver as a **gh-stack**. Authoritative decision: ADR 0050.
+Goal: stop publishing offering `paymentDates` from wording→anniversary expansion (FLOAT MÁK “minden év …” fordulónap lists; Babakötvény annual prose). Allowed tip calendars: PDF **tables** / explicit date lists, or ÁKK **getCashflow** interest dates. Stamp `paymentDatesSource`; scrub unknown-source tip calendars via one-shot CLI/env `MARKET_INVALIDATE_WORDING_CALENDARS` / `--invalidate-wording-calendars` (Actions dispatch input retired after cutover); persist cashflow calendars onto offerings. Deliver as a **gh-stack**. Authoritative decision: ADR 0050.
 
 Constraints
 - Actions-only; browser never calls akk.hu / documents.akk.hu.

@@ -230,19 +230,20 @@ function backfillHasActivity(source: OfferingSourceProgress): boolean {
   )
 }
 
-/** True when every known discovery cursor is exhausted (or none present). */
+/**
+ * True only when every in-scope offering family has a discovery cursor and each
+ * cursor is exhausted. Partial maps (bootstrap / missing family / `{}` / null)
+ * are not exhausted — backfill may still need to run.
+ */
 export function listingDiscoveryFullyExhausted(
   states: Partial<Record<OfferingFamilyCode, OfferingListingDiscoveryState>> | null | undefined
 ): boolean {
   if (!states) return false
-  let seen = 0
   for (const family of OFFERING_FAMILIES) {
     const s = states[family]
-    if (!s) continue
-    seen += 1
-    if (!s.exhausted) return false
+    if (!s || !s.exhausted) return false
   }
-  return seen > 0
+  return true
 }
 
 function sourceStatus(updated: boolean | undefined, softFailed: boolean): string {
@@ -312,12 +313,18 @@ function appendSourceBlock(
   appendOutcomeLists(lines, source, kind)
 }
 
-function formatDiscoveryStatus(
+/** Short overview token for Sources / notice — cursor detail stays in frontiers. */
+function formatDiscoveryToken(
   discovery: Partial<Record<OfferingFamilyCode, OfferingListingDiscoveryState>> | null | undefined
 ): string {
   if (listingDiscoveryFullyExhausted(discovery)) return 'all exhausted'
-  const detail = formatListingDiscoverySummary(discovery ?? null, OFFERING_FAMILIES)
-  return detail === '(none)' ? 'n/a' : detail
+  if (!discovery) return 'n/a'
+  let seen = 0
+  for (const family of OFFERING_FAMILIES) {
+    if (discovery[family]) seen += 1
+  }
+  if (seen === 0) return 'n/a'
+  return 'walking'
 }
 
 function formatQuotesChanged(result: CiIngestSummaryInput): string {
@@ -346,7 +353,7 @@ function formatOfferingsChanged(result: CiIngestSummaryInput): string {
   const pdfs = result.offeringPdfsDownloaded
   const queue = tip.pdfQueue + bf.pdfQueue + result.offeringUnattributed.pdfQueue
   const pending = result.offeringPdfsPending
-  const discovery = formatDiscoveryStatus(result.offeringListingDiscovery ?? null)
+  const discovery = formatDiscoveryToken(result.offeringListingDiscovery ?? null)
   return `pdfs ${pdfs} · queue ${queue} · pending ${pending} · discovery ${discovery}`
 }
 
@@ -383,19 +390,20 @@ export function formatCiIngestStepSummary(result: CiIngestSummaryInput): string 
     `| MNB settlement | ${sourceStatus(result.settlementCalendarUpdated, false)} | touched ${result.settlementCalendarTouchedYears ?? 0} years |`,
     `| WebKincstár | ${sourceStatus(result.webkincstarUpdated, result.webkincstarSoftFailed)} | ${formatWkChanged(result)} |`,
     `| Offerings | ${sourceStatus(result.offeringsUpdated, result.offeringsSoftFailed)} | ${formatOfferingsChanged(result)} |`,
-    `| getCashflow | ok | ${formatCashflowChanged(result)} |`,
+    `| getCashflow | ${sourceStatus((result.cashflowsFetched ?? 0) > 0 || (result.cashflowsEnqueued ?? 0) > 0, (result.cashflowsFailed ?? 0) > 0)} | ${formatCashflowChanged(result)} |`,
     ''
   ]
 
+  // Activity/anomaly only — gate+datums already appear in the Sources Changed cell.
   const showWkDetail =
     result.webkincstarSoftFailed ||
     result.webkincstarSeriesInvented > 0 ||
     result.webkincstarOverlaySkipped > 0 ||
     result.webkincstarFetchFailedDays > 0 ||
-    result.webkincstarHistoricalEnabled ||
     (result.akkResolvedSeries ?? 0) > 0 ||
     (result.wkOriginPromotedSameId ?? 0) > 0 ||
     (result.wkOriginRenamedMerged ?? 0) > 0 ||
+    (result.wkOriginResolveMiss ?? 0) > 0 ||
     (result.wkOriginSoftFail ?? 0) > 0
 
   if (showWkDetail) {
@@ -439,7 +447,7 @@ export function formatCiIngestStepSummary(result: CiIngestSummaryInput): string 
     lines.push(
       '#### Offerings',
       '',
-      `| listing discovery | ${formatDiscoveryStatus(result.offeringListingDiscovery ?? null)} |`,
+      `| listing discovery | ${formatDiscoveryToken(result.offeringListingDiscovery ?? null)} |`,
       `| PDFs downloaded | ${result.offeringPdfsDownloaded} |`,
       `| PDFs pending | ${result.offeringPdfsPending} |`,
       ''
@@ -465,7 +473,7 @@ export function formatCiIngestStepSummary(result: CiIngestSummaryInput): string 
     '',
     '| Metric | Value |',
     '| --- | --- |',
-    `| listing discovery | ${formatDiscoveryStatus(result.offeringListingDiscovery ?? null)} |`
+    `| listing discovery | ${formatDiscoveryToken(result.offeringListingDiscovery ?? null)} |`
   ]
   if (!discoveryExhausted) {
     frontierLines.push(
@@ -519,6 +527,9 @@ export function formatCiIngestStepSummary(result: CiIngestSummaryInput): string 
   if (result.retailInterestSoftFailed) softFails.push('| retailInterest | true |')
   if (result.webkincstarSoftFailed) softFails.push('| WebKincstár | true |')
   if (result.offeringsSoftFailed) softFails.push('| Offerings | true |')
+  if ((result.cashflowsFailed ?? 0) > 0) {
+    softFails.push(`| getCashflow | true (${result.cashflowsFailed} series) |`)
+  }
   if (softFails.length > 0) {
     lines.push('#### Soft-fails', '', '| Source | Soft-failed |', '| --- | --- |', ...softFails, '')
   }

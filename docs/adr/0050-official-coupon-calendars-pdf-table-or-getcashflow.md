@@ -44,6 +44,13 @@ Related: 0034, 0038, 0041, 0044, 0047, 0049, ROADMAP §6s / §6k / §6r
 6. Let cashflow ≤20/day and incomplete PDF refresh drain remaining gaps.
 7. Do not set `MARKET_INVALIDATE_WORDING_CALENDARS` on routine schedules after the first successful scrub.
 
+### Rare re-scrub after Actions dispatch retirement
+
+Production ingest is Actions-only (`market-data.yml`). The dispatch checkbox no longer exists. For an exceptional re-scrub:
+
+1. **Preferred:** temporary one-line env on the ingest step — set `MARKET_INVALIDATE_WORDING_CALENDARS: '1'` in `.github/workflows/market-data.yml` for a single `workflow_dispatch`, merge/revert (or amend on a short-lived branch), run Market data ingest, then remove the env again. Do not leave it on the schedule path.
+2. **Local/tools:** `npm run market-data:ingest -- --root … --previous-root … --invalidate-wording-calendars` (or `ci-ingest` with the same flag / env) against a tools checkout + `market-data` baseline tip; push still goes through the App-token push job only when using Actions artifact flow — local dry-runs do not update the live tip unless an operator deliberately commits with the App.
+
 ## Out of scope
 
 - Extending the getCashflow family list.

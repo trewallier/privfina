@@ -136,7 +136,7 @@ export function formatCiIngestNoticeLine(result: {
   offeringPdfsPending: number
   offeringPdfsParseFailed: number
   offeringTip: Pick<OfferingSourceProgress, 'pdfQueue'>
-  offeringBackfill: Pick<OfferingSourceProgress, 'pdfQueue' | 'familiesExhausted'>
+  offeringBackfill: Pick<OfferingSourceProgress, 'pdfQueue'>
   offeringUnattributed: Pick<OfferingSourceProgress, 'pdfQueue'>
   offeringListingDiscovery: CiIngestSummaryInput['offeringListingDiscovery']
   cashflowsFetched: number

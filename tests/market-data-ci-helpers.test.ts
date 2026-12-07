@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   formatCiIngestNoticeLine,
   formatCiIngestStepSummary,
+  listingDiscoveryFullyExhausted,
   runCiIngest
 } from '../tools/market-data/ci-ingest.ts'
 import {
@@ -104,7 +105,7 @@ describe('formatCiIngestNoticeLine', () => {
         offeringPdfsPending: 5,
         offeringPdfsParseFailed: 0,
         offeringTip: { pdfQueue: 3 },
-        offeringBackfill: { pdfQueue: 8, familiesExhausted: 2 },
+        offeringBackfill: { pdfQueue: 8 },
         offeringUnattributed: { pdfQueue: 0 },
         offeringListingDiscovery: {
           pmap: { endBound: '2026-06-30', exhausted: false },
@@ -140,7 +141,7 @@ describe('formatCiIngestNoticeLine', () => {
       offeringPdfsPending: 0,
       offeringPdfsParseFailed: 0,
       offeringTip: { pdfQueue: 0 },
-      offeringBackfill: { pdfQueue: 0, familiesExhausted: 7 },
+      offeringBackfill: { pdfQueue: 0 },
       offeringUnattributed: { pdfQueue: 0 },
       offeringListingDiscovery: {
         baba: { endBound: '2032-12-01', exhausted: true },
@@ -161,6 +162,40 @@ describe('formatCiIngestNoticeLine', () => {
     })
     expect(line).toContain('discovery=exhausted')
     expect(line).toContain('soft=retailInterest')
+  })
+})
+
+describe('listingDiscoveryFullyExhausted', () => {
+  const completeExhausted = {
+    baba: { endBound: '2032-12-01', exhausted: true },
+    bmap: { endBound: '2018-01-22', exhausted: true },
+    dkj: { endBound: '2025-12-17', exhausted: true },
+    fixmap: { endBound: '2024-03-27', exhausted: true },
+    ktv: { endBound: '2011-02-23', exhausted: true },
+    mapp: { endBound: '2024-06-27', exhausted: true },
+    pmap: { endBound: '2022-03-03', exhausted: true }
+  } as const
+
+  it('returns false for null, empty, or partial maps', () => {
+    expect(listingDiscoveryFullyExhausted(null)).toBe(false)
+    expect(listingDiscoveryFullyExhausted(undefined)).toBe(false)
+    expect(listingDiscoveryFullyExhausted({})).toBe(false)
+    expect(
+      listingDiscoveryFullyExhausted({
+        ktv: { endBound: '2011-02-23', exhausted: true },
+        pmap: { endBound: '2022-03-03', exhausted: true }
+      })
+    ).toBe(false)
+  })
+
+  it('returns true only when every offering family is present and exhausted', () => {
+    expect(listingDiscoveryFullyExhausted(completeExhausted)).toBe(true)
+    expect(
+      listingDiscoveryFullyExhausted({
+        ...completeExhausted,
+        pmap: { endBound: '2022-03-03', exhausted: false }
+      })
+    ).toBe(false)
   })
 })
 
@@ -211,8 +246,48 @@ describe('formatCiIngestStepSummary', () => {
     expect(md).toContain('| WebKincstár | updated |')
     expect(md).toContain('| Offerings | updated |')
     expect(md).toContain('discovery all exhausted')
-    expect(md).toContain('| getCashflow | ok |')
+    expect(md).toContain('| getCashflow | soft-fail |')
     expect(md).toContain('enqueued 2 · fetched 5 · failed 1 · backlog 9')
+    expect(md).toContain('#### Soft-fails')
+    expect(md).toContain('| getCashflow | true (1 series) |')
+  })
+
+  it('does not open WK detail solely because historical datums ran', () => {
+    const md = formatCiIngestStepSummary(
+      baseSummaryInput({
+        webkincstarUpdated: true,
+        webkincstarHistoricalGateOpen: true,
+        webkincstarHistoricalEnabled: true,
+        webkincstarDatumsFetched: ['2026-11-23', '2026-11-22'],
+        priceCalendarAppendedDays: 2
+      })
+    )
+    expect(md).toContain('| WebKincstár | updated |')
+    expect(md).toContain('datums 2026-11-23, 2026-11-22')
+    expect(md).not.toContain('#### WebKincstár')
+    expect(md).not.toContain('ÁKK resolved (hist)')
+  })
+
+  it('keeps a short discovery token in Sources while walking (cursors under frontiers)', () => {
+    const md = formatCiIngestStepSummary(
+      baseSummaryInput({
+        offeringsUpdated: true,
+        offeringTip: withProgress({ familiesOk: 7 }),
+        offeringBackfill: withProgress({
+          familiesOk: 1,
+          rows: { issue: 5, tap: 0, other: 0 },
+          pdfQueue: 1
+        }),
+        offeringListingDiscovery: {
+          pmap: { endBound: '2026-06-30', exhausted: false },
+          ktv: { endBound: '2026-01-01', exhausted: true }
+        }
+      })
+    )
+    expect(md).toMatch(/\| Offerings \| updated \|[^|\n]*discovery walking/)
+    expect(md).not.toMatch(/\| Offerings \| updated \|[^|\n]*pmap=2026-06-30/)
+    expect(md).toContain('listing discovery cursors |')
+    expect(md).toContain('pmap=2026-06-30')
   })
 
   it('collapses backfill when listing discovery is fully exhausted', () => {

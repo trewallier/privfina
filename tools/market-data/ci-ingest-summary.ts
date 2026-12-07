@@ -84,6 +84,20 @@ export function emptyOfferingSourceProgress(): OfferingSourceProgress {
 export interface CiIngestSummaryInput {
   changed: boolean
   asOf: string | null
+  /** Quote rows appended this merge (ÁKK ± allampapir ± WK overlay). */
+  appendedRows?: number
+  skippedDuplicates?: number
+  rewrittenRows?: number
+  dualSource?: boolean
+  retailInterestUpdated?: boolean
+  retailInterestSoftFailed: boolean
+  inflationUpdated?: boolean
+  inflationAppendedRows?: number
+  buborUpdated?: boolean
+  buborAppendedRows?: number
+  settlementCalendarUpdated?: boolean
+  settlementCalendarTouchedYears?: number
+  webkincstarUpdated?: boolean
   webkincstarHistoricalGateOpen: boolean
   webkincstarHistoricalEnabled: boolean
   webkincstarDatumsFetched: string[]
@@ -93,6 +107,13 @@ export interface CiIngestSummaryInput {
   webkincstarSeriesInventedSeries: WebkincstarSkippedSeriesRef[]
   webkincstarFetchFailedDays: number
   webkincstarSoftFailed: boolean
+  priceCalendarAppendedDays?: number
+  akkResolvedSeries?: number
+  akkResolveExtraGets?: number
+  wkOriginPromotedSameId?: number
+  wkOriginRenamedMerged?: number
+  wkOriginResolveMiss?: number
+  wkOriginSoftFail?: number
   offeringBackfillFrontier: string | null
   offeringGateFrontier: string | null
   offeringBackfillFrontierHolders: OfferingFrontierHolder[]
@@ -115,8 +136,12 @@ export interface CiIngestSummaryInput {
   offeringPdfsSkippedNoSchedule: number
   offeringPdfsRefreshQueued?: number
   offeringPdfsRefreshDownloaded?: number
+  offeringsUpdated?: boolean
   offeringsSoftFailed: boolean
-  retailInterestSoftFailed: boolean
+  cashflowsEnqueued?: number
+  cashflowsFetched?: number
+  cashflowsFailed?: number
+  cashflowsBacklog?: number
   /** ADR 0050: tip offerings cleared of unknown-source calendars this run. */
   wordingCalendarsCleared?: number
   /** ADR 0050: offerings whose paymentDates were upserted from getCashflow. */
@@ -129,7 +154,7 @@ function escapeMdCell(value: string): string {
 }
 
 function formatTypedSeriesByFamily(rows: readonly OfferingPdfSeriesRef[]): string[] {
-  if (rows.length === 0) return ['*(none)*']
+  if (rows.length === 0) return []
   const byFamily = new Map<string, string[]>()
   for (const row of rows) {
     const list = byFamily.get(row.family) ?? []
@@ -146,7 +171,7 @@ function formatTypedSeriesByFamily(rows: readonly OfferingPdfSeriesRef[]): strin
 }
 
 function formatWkSkippedByFamily(rows: readonly WebkincstarSkippedSeriesRef[]): string[] {
-  if (rows.length === 0) return ['*(none)*']
+  if (rows.length === 0) return []
   const byFamily = new Map<string, string[]>()
   for (const row of rows) {
     const list = byFamily.get(row.family) ?? []
@@ -195,6 +220,57 @@ function sourceHasActivity(source: OfferingSourceProgress): boolean {
   )
 }
 
+function backfillHasActivity(source: OfferingSourceProgress): boolean {
+  return (
+    sourceHasActivity(source) ||
+    source.familiesOk > 0 ||
+    source.familiesSoftFailed > 0 ||
+    source.familiesNoCursor > 0 ||
+    source.rows.issue + source.rows.tap + source.rows.other > 0
+  )
+}
+
+/**
+ * True only when every in-scope offering family has a discovery cursor and each
+ * cursor is exhausted. Partial maps (bootstrap / missing family / `{}` / null)
+ * are not exhausted — backfill may still need to run.
+ */
+export function listingDiscoveryFullyExhausted(
+  states: Partial<Record<OfferingFamilyCode, OfferingListingDiscoveryState>> | null | undefined
+): boolean {
+  if (!states) return false
+  for (const family of OFFERING_FAMILIES) {
+    const s = states[family]
+    if (!s || !s.exhausted) return false
+  }
+  return true
+}
+
+function sourceStatus(updated: boolean | undefined, softFailed: boolean): string {
+  if (softFailed) return 'soft-fail'
+  if (updated) return 'updated'
+  return 'unchanged'
+}
+
+function appendOutcomeLists(
+  lines: string[],
+  source: OfferingSourceProgress,
+  kind: OfferingListingSource
+): void {
+  const label = kind === 'unknown' ? 'unattributed' : kind
+  const blocks: Array<{ title: string; rows: readonly OfferingPdfSeriesRef[] }> = [
+    { title: `PDF transcribed (${label}) by family:`, rows: source.transcribed },
+    { title: `PDF parse_failed (${label}) by family:`, rows: source.parseFailed },
+    { title: `PDF skipped_no_schedule (${label}) by family:`, rows: source.skipped },
+    { title: `PDF pending (${label}) by family:`, rows: source.pending },
+    { title: `PDF download_failed (${label}) by family:`, rows: source.downloadFailed }
+  ]
+  for (const block of blocks) {
+    if (block.rows.length === 0) continue
+    lines.push(block.title, '', ...formatTypedSeriesByFamily(block.rows), '')
+  }
+}
+
 function appendSourceBlock(
   lines: string[],
   source: OfferingSourceProgress,
@@ -209,7 +285,9 @@ function appendSourceBlock(
     lines.push(`| backfill soft-failed | ${source.familiesSoftFailed} |`)
     lines.push(`| backfill exhausted | ${source.familiesExhausted} |`)
     lines.push(`| backfill no cursor | ${source.familiesNoCursor} |`)
-    lines.push(`| backfill skipped (offline) | ${source.familiesSkipped} |`)
+    if (source.familiesSkipped > 0) {
+      lines.push(`| backfill skipped (offline) | ${source.familiesSkipped} |`)
+    }
   } else {
     lines.push(
       '| note | Not on today’s tip∪backfill listing pages (typically operator reparse of archive-only sticky parse_failed). |'
@@ -222,36 +300,65 @@ function appendSourceBlock(
   lines.push(`| PDF queue | ${source.pdfQueue} |`)
   lines.push(`| PDFs downloaded | ${source.pdfsDownloaded} |`)
   lines.push(`| PDFs pending | ${source.pdfsPending} |`)
-  lines.push(`| PDF parse_failed | ${source.pdfsParseFailed} |`)
-  lines.push(`| PDF skipped_no_schedule | ${source.pdfsSkippedNoSchedule} |`)
-  lines.push(`| PDF download_failed | ${source.pdfsDownloadFailed} |`)
-  lines.push('')
-
-  if (kind !== 'unknown' && source.pdfQueue === 0) {
-    lines.push(
-      kind === 'tip'
-        ? '_No new tip ISSUE PDFs queued (tip archive already has sha256 for tip-listed ISSUEs, or tip listing had none)._'
-        : '_No new backfill ISSUE PDFs queued (tip archive already has sha256 for backfill-only ISSUEs, or no backfill page)._',
-      ''
-    )
+  if (source.pdfsParseFailed > 0) {
+    lines.push(`| PDF parse_failed | ${source.pdfsParseFailed} |`)
   }
+  if (source.pdfsSkippedNoSchedule > 0) {
+    lines.push(`| PDF skipped_no_schedule | ${source.pdfsSkippedNoSchedule} |`)
+  }
+  if (source.pdfsDownloadFailed > 0) {
+    lines.push(`| PDF download_failed | ${source.pdfsDownloadFailed} |`)
+  }
+  lines.push('')
+  appendOutcomeLists(lines, source, kind)
+}
 
-  const label = kind === 'unknown' ? 'unattributed' : kind
-  lines.push(`PDF transcribed (${label}) by family:`, '', ...formatTypedSeriesByFamily(source.transcribed), '')
-  lines.push(`PDF parse_failed (${label}) by family:`, '', ...formatTypedSeriesByFamily(source.parseFailed), '')
-  lines.push(
-    `PDF skipped_no_schedule (${label}) by family:`,
-    '',
-    ...formatTypedSeriesByFamily(source.skipped),
-    ''
-  )
-  lines.push(`PDF pending (${label}) by family:`, '', ...formatTypedSeriesByFamily(source.pending), '')
-  lines.push(
-    `PDF download_failed (${label}) by family:`,
-    '',
-    ...formatTypedSeriesByFamily(source.downloadFailed),
-    ''
-  )
+/** Short overview token for Sources / notice — cursor detail stays in frontiers. */
+function formatDiscoveryToken(
+  discovery: Partial<Record<OfferingFamilyCode, OfferingListingDiscoveryState>> | null | undefined
+): string {
+  if (listingDiscoveryFullyExhausted(discovery)) return 'all exhausted'
+  if (!discovery) return 'n/a'
+  let seen = 0
+  for (const family of OFFERING_FAMILIES) {
+    if (discovery[family]) seen += 1
+  }
+  if (seen === 0) return 'n/a'
+  return 'walking'
+}
+
+function formatQuotesChanged(result: CiIngestSummaryInput): string {
+  const appended = result.appendedRows ?? 0
+  const rewritten = result.rewrittenRows ?? 0
+  const skipped = result.skippedDuplicates ?? 0
+  const dual = result.dualSource ? 'dual-source' : 'ÁKK-only'
+  return `appended ${appended} · rewritten ${rewritten} · skipped dup ${skipped} (${dual})`
+}
+
+function formatWkChanged(result: CiIngestSummaryInput): string {
+  const datums = result.webkincstarDatumsFetched.join(', ') || '(none)'
+  const parts = [
+    `datums ${datums}`,
+    `price-cal +${result.priceCalendarAppendedDays ?? 0}`,
+    `invent ${result.webkincstarSeriesInvented}`,
+    `overlay-skip ${result.webkincstarOverlaySkipped}`,
+    `fetch_failed ${result.webkincstarFetchFailedDays}`
+  ]
+  return parts.join(' · ')
+}
+
+function formatOfferingsChanged(result: CiIngestSummaryInput): string {
+  const tip = result.offeringTip
+  const bf = result.offeringBackfill
+  const pdfs = result.offeringPdfsDownloaded
+  const queue = tip.pdfQueue + bf.pdfQueue + result.offeringUnattributed.pdfQueue
+  const pending = result.offeringPdfsPending
+  const discovery = formatDiscoveryToken(result.offeringListingDiscovery ?? null)
+  return `pdfs ${pdfs} · queue ${queue} · pending ${pending} · discovery ${discovery}`
+}
+
+function formatCashflowChanged(result: CiIngestSummaryInput): string {
+  return `enqueued ${result.cashflowsEnqueued ?? 0} · fetched ${result.cashflowsFetched ?? 0} · failed ${result.cashflowsFailed ?? 0} · backlog ${result.cashflowsBacklog ?? 0}`
 }
 
 /**
@@ -261,6 +368,9 @@ function appendSourceBlock(
 export function formatCiIngestStepSummary(result: CiIngestSummaryInput): string {
   const tip = result.offeringTip
   const bf = result.offeringBackfill
+  const discoveryExhausted = listingDiscoveryFullyExhausted(result.offeringListingDiscovery)
+  const showBackfill = !discoveryExhausted && backfillHasActivity(bf)
+
   const lines: string[] = [
     '### Market-data ingest',
     '',
@@ -269,65 +379,160 @@ export function formatCiIngestStepSummary(result: CiIngestSummaryInput): string 
     `| changed | ${result.changed} |`,
     `| as_of | ${result.asOf ?? ''} |`,
     '',
-    '#### WebKincstár',
+    '#### Sources (this run)',
     '',
-    '| Metric | Value |',
-    '| --- | --- |',
-    `| historical gate (shallowest frontier) | ${result.webkincstarHistoricalGateOpen ? 'open' : 'closed'} |`,
-    `| historical datums included | ${result.webkincstarHistoricalEnabled ? 'yes' : 'no'} |`,
-    `| datums fetched | ${result.webkincstarDatumsFetched.join(', ') || '(none)'} |`,
-    `| overlay skipped | ${result.webkincstarOverlaySkipped} |`,
-    `| series invented (WK-backfill) | ${result.webkincstarSeriesInvented} |`,
-    `| fetch_failed days | ${result.webkincstarFetchFailedDays} |`,
-    `| soft-failed | ${result.webkincstarSoftFailed} |`,
+    '| Source | Status | Changed |',
+    '| --- | --- | --- |',
+    `| Quotes (ÁKK ± allampapir) | ok | ${formatQuotesChanged(result)} |`,
+    `| retailInterest | ${sourceStatus(result.retailInterestUpdated, result.retailInterestSoftFailed)} | — |`,
+    `| KSH inflation | ${sourceStatus(result.inflationUpdated, false)} | appended ${result.inflationAppendedRows ?? 0} |`,
+    `| MNB BUBOR | ${sourceStatus(result.buborUpdated, false)} | appended ${result.buborAppendedRows ?? 0} |`,
+    `| MNB settlement | ${sourceStatus(result.settlementCalendarUpdated, false)} | touched ${result.settlementCalendarTouchedYears ?? 0} years |`,
+    `| WebKincstár | ${sourceStatus(result.webkincstarUpdated, result.webkincstarSoftFailed)} | ${formatWkChanged(result)} |`,
+    `| Offerings | ${sourceStatus(result.offeringsUpdated, result.offeringsSoftFailed)} | ${formatOfferingsChanged(result)} |`,
+    `| getCashflow | ${sourceStatus((result.cashflowsFetched ?? 0) > 0 || (result.cashflowsEnqueued ?? 0) > 0, (result.cashflowsFailed ?? 0) > 0)} | ${formatCashflowChanged(result)} |`,
     ''
   ]
 
-  if (result.webkincstarSeriesInvented > 0) {
-    lines.push('Invented WK-origin series (by family):', '')
-    lines.push(...formatWkSkippedByFamily(result.webkincstarSeriesInventedSeries))
-    lines.push('')
+  // Activity/anomaly only — gate+datums already appear in the Sources Changed cell.
+  const showWkDetail =
+    result.webkincstarSoftFailed ||
+    result.webkincstarSeriesInvented > 0 ||
+    result.webkincstarOverlaySkipped > 0 ||
+    result.webkincstarFetchFailedDays > 0 ||
+    (result.akkResolvedSeries ?? 0) > 0 ||
+    (result.wkOriginPromotedSameId ?? 0) > 0 ||
+    (result.wkOriginRenamedMerged ?? 0) > 0 ||
+    (result.wkOriginResolveMiss ?? 0) > 0 ||
+    (result.wkOriginSoftFail ?? 0) > 0
+
+  if (showWkDetail) {
+    lines.push(
+      '#### WebKincstár',
+      '',
+      '| Metric | Value |',
+      '| --- | --- |',
+      `| historical gate (shallowest frontier) | ${result.webkincstarHistoricalGateOpen ? 'open' : 'closed'} |`,
+      `| historical datums included | ${result.webkincstarHistoricalEnabled ? 'yes' : 'no'} |`,
+      `| datums fetched | ${result.webkincstarDatumsFetched.join(', ') || '(none)'} |`,
+      `| overlay skipped | ${result.webkincstarOverlaySkipped} |`,
+      `| series invented (WK-backfill) | ${result.webkincstarSeriesInvented} |`,
+      `| ÁKK resolved (hist) | ${result.akkResolvedSeries ?? 0} |`,
+      `| ÁKK resolve extra GETs | ${result.akkResolveExtraGets ?? 0} |`,
+      `| WK-origin promote same-id | ${result.wkOriginPromotedSameId ?? 0} |`,
+      `| WK-origin rename-merge | ${result.wkOriginRenamedMerged ?? 0} |`,
+      `| WK-origin resolve miss | ${result.wkOriginResolveMiss ?? 0} |`,
+      `| WK-origin soft-fail | ${result.wkOriginSoftFail ?? 0} |`,
+      `| fetch_failed days | ${result.webkincstarFetchFailedDays} |`,
+      `| soft-failed | ${result.webkincstarSoftFailed} |`,
+      ''
+    )
+
+    if (result.webkincstarSeriesInvented > 0) {
+      lines.push('Invented WK-origin series (by family):', '')
+      lines.push(...formatWkSkippedByFamily(result.webkincstarSeriesInventedSeries))
+      lines.push('')
+    }
+
+    if (result.webkincstarOverlaySkipped > 0) {
+      lines.push('Overlay soft-skipped series (by family):', '')
+      lines.push(...formatWkSkippedByFamily(result.webkincstarOverlaySkippedSeries))
+      lines.push('')
+    }
   }
 
-  if (result.webkincstarOverlaySkipped > 0) {
-    lines.push('Overlay soft-skipped series (by family):', '')
-    lines.push(...formatWkSkippedByFamily(result.webkincstarOverlaySkippedSeries))
-    lines.push('')
+  if (sourceHasActivity(tip) || tip.familiesOk > 0 || tip.familiesSoftFailed > 0) {
+    appendSourceBlock(lines, tip, 'tip')
+  } else {
+    lines.push(
+      '#### Offerings',
+      '',
+      `| listing discovery | ${formatDiscoveryToken(result.offeringListingDiscovery ?? null)} |`,
+      `| PDFs downloaded | ${result.offeringPdfsDownloaded} |`,
+      `| PDFs pending | ${result.offeringPdfsPending} |`,
+      ''
+    )
   }
 
-  appendSourceBlock(lines, tip, 'tip')
-  appendSourceBlock(lines, bf, 'backfill')
+  if (showBackfill) {
+    appendSourceBlock(lines, bf, 'backfill')
+  } else if (discoveryExhausted) {
+    // Compact note when tip block already shown; otherwise discovery is in Offerings stub.
+    if (sourceHasActivity(tip) || tip.familiesOk > 0 || tip.familiesSoftFailed > 0) {
+      lines.push(`_Listing discovery: all exhausted (tip-only listings)._`, '')
+    }
+  }
+
   const unattributed = result.offeringUnattributed
   if (sourceHasActivity(unattributed)) {
     appendSourceBlock(lines, unattributed, 'unknown')
   }
 
-  const unkQueue = unattributed.pdfQueue
-  const unkPending = unattributed.pdfsPending
-  const unkPdfs = unattributed.pdfsDownloaded
-  lines.push(
+  const frontierLines: string[] = [
     '#### Offerings — frontiers / totals',
     '',
     '| Metric | Value |',
     '| --- | --- |',
-    `| listing discovery cursors | ${formatListingDiscoverySummary(result.offeringListingDiscovery ?? null, OFFERING_FAMILIES)} |`,
-    `| deepest tip-success frontier (archive depth, min) | ${result.offeringBackfillFrontier ?? '(none)'} |`,
-    `| deepest tip-success frontier holders | ${formatFrontierHolders(result.offeringBackfillFrontierHolders)} |`,
-    `| shallowest tip-success frontier (gate readiness, max) | ${result.offeringGateFrontier ?? '(none)'} |`,
-    `| shallowest tip-success frontier holders | ${formatFrontierHolders(result.offeringGateFrontierHolders)} |`,
-    `| soft-failed | ${result.offeringsSoftFailed} |`,
-    `| incomplete PDF refresh queued | ${result.offeringPdfsRefreshQueued ?? 0} |`,
-    `| incomplete PDF refresh downloaded | ${result.offeringPdfsRefreshDownloaded ?? 0} |`,
-    `| wording calendars cleared (ADR 0050) | ${result.wordingCalendarsCleared ?? 0} |`,
-    `| cashflow calendars restored (ADR 0050) | ${result.cashflowCalendarsRestored ?? 0} |`,
-    '',
+    `| listing discovery | ${formatDiscoveryToken(result.offeringListingDiscovery ?? null)} |`
+  ]
+  if (!discoveryExhausted) {
+    frontierLines.push(
+      `| listing discovery cursors | ${formatListingDiscoverySummary(result.offeringListingDiscovery ?? null, OFFERING_FAMILIES)} |`
+    )
+  }
+  frontierLines.push(
+    `| deepest tip-success frontier (archive depth, min) | ${result.offeringBackfillFrontier ?? '(none)'} |`
+  )
+  if (result.offeringBackfillFrontierHolders.length > 0) {
+    frontierLines.push(
+      `| deepest tip-success frontier holders | ${formatFrontierHolders(result.offeringBackfillFrontierHolders)} |`
+    )
+  }
+  frontierLines.push(
+    `| shallowest tip-success frontier (gate readiness, max) | ${result.offeringGateFrontier ?? '(none)'} |`
+  )
+  if (result.offeringGateFrontierHolders.length > 0) {
+    frontierLines.push(
+      `| shallowest tip-success frontier holders | ${formatFrontierHolders(result.offeringGateFrontierHolders)} |`
+    )
+  }
+  frontierLines.push(`| soft-failed | ${result.offeringsSoftFailed} |`)
+  if ((result.offeringPdfsRefreshQueued ?? 0) > 0 || (result.offeringPdfsRefreshDownloaded ?? 0) > 0) {
+    frontierLines.push(`| incomplete PDF refresh queued | ${result.offeringPdfsRefreshQueued ?? 0} |`)
+    frontierLines.push(
+      `| incomplete PDF refresh downloaded | ${result.offeringPdfsRefreshDownloaded ?? 0} |`
+    )
+  }
+  if ((result.wordingCalendarsCleared ?? 0) > 0) {
+    frontierLines.push(
+      `| wording calendars cleared (ADR 0050) | ${result.wordingCalendarsCleared ?? 0} |`
+    )
+  }
+  if ((result.cashflowCalendarsRestored ?? 0) > 0) {
+    frontierLines.push(
+      `| cashflow calendars restored (ADR 0050) | ${result.cashflowCalendarsRestored ?? 0} |`
+    )
+  }
+  frontierLines.push('')
+  const unkQueue = unattributed.pdfQueue
+  const unkPending = unattributed.pdfsPending
+  const unkPdfs = unattributed.pdfsDownloaded
+  frontierLines.push(
     `Totals: pdfs tip=${tip.pdfsDownloaded} bf=${bf.pdfsDownloaded} unk=${unkPdfs} | queue tip=${tip.pdfQueue} bf=${bf.pdfQueue} unk=${unkQueue} | pending tip=${tip.pdfsPending} bf=${bf.pdfsPending} unk=${unkPending}`,
-    '',
-    '#### Other soft-fails',
-    '',
-    `| retailInterest soft-failed | ${result.retailInterestSoftFailed} |`,
     ''
   )
+  lines.push(...frontierLines)
+
+  const softFails: string[] = []
+  if (result.retailInterestSoftFailed) softFails.push('| retailInterest | true |')
+  if (result.webkincstarSoftFailed) softFails.push('| WebKincstár | true |')
+  if (result.offeringsSoftFailed) softFails.push('| Offerings | true |')
+  if ((result.cashflowsFailed ?? 0) > 0) {
+    softFails.push(`| getCashflow | true (${result.cashflowsFailed} series) |`)
+  }
+  if (softFails.length > 0) {
+    lines.push('#### Soft-fails', '', '| Source | Soft-failed |', '| --- | --- |', ...softFails, '')
+  }
 
   return lines.join('\n')
 }
@@ -343,4 +548,7 @@ export function bucketOfferingResourceType(
 }
 
 /** Re-export for callers that already have extremes. */
-export type { OfferingFrontierDetail, OfferingFrontierHolder }
+export type {
+  OfferingFrontierDetail,
+  OfferingFrontierHolder
+} from './offering-archive-frontier.ts'

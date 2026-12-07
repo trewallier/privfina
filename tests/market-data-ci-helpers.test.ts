@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   formatCiIngestNoticeLine,
   formatCiIngestStepSummary,
+  listingDiscoveryFullyExhausted,
   runCiIngest
 } from '../tools/market-data/ci-ingest.ts'
 import {
@@ -35,140 +36,428 @@ function withProgress(
   return { ...emptyOfferingSourceProgress(), ...partial }
 }
 
+function baseSummaryInput(
+  overrides: Partial<Parameters<typeof formatCiIngestStepSummary>[0]> = {}
+): Parameters<typeof formatCiIngestStepSummary>[0] {
+  return {
+    changed: true,
+    asOf: '2026-11-24',
+    appendedRows: 0,
+    skippedDuplicates: 0,
+    rewrittenRows: 0,
+    dualSource: true,
+    retailInterestUpdated: false,
+    retailInterestSoftFailed: false,
+    inflationUpdated: false,
+    inflationAppendedRows: 0,
+    buborUpdated: false,
+    buborAppendedRows: 0,
+    settlementCalendarUpdated: false,
+    settlementCalendarTouchedYears: 0,
+    webkincstarUpdated: false,
+    webkincstarHistoricalGateOpen: false,
+    webkincstarHistoricalEnabled: false,
+    webkincstarDatumsFetched: [],
+    webkincstarOverlaySkipped: 0,
+    webkincstarOverlaySkippedSeries: [],
+    webkincstarSeriesInvented: 0,
+    webkincstarSeriesInventedSeries: [],
+    webkincstarFetchFailedDays: 0,
+    webkincstarSoftFailed: false,
+    priceCalendarAppendedDays: 0,
+    offeringBackfillFrontier: null,
+    offeringBackfillFrontierHolders: [],
+    offeringGateFrontier: null,
+    offeringGateFrontierHolders: [],
+    offeringTip: emptyOfferingSourceProgress(),
+    offeringBackfill: emptyOfferingSourceProgress(),
+    offeringUnattributed: emptyOfferingSourceProgress(),
+    offeringPdfsDownloaded: 0,
+    offeringPdfsPending: 0,
+    offeringPdfsParseFailed: 0,
+    offeringPdfsSkippedNoSchedule: 0,
+    offeringsUpdated: false,
+    offeringsSoftFailed: false,
+    cashflowsEnqueued: 0,
+    cashflowsFetched: 0,
+    cashflowsFailed: 0,
+    cashflowsBacklog: 0,
+    ...overrides
+  }
+}
+
 describe('formatCiIngestNoticeLine', () => {
-  it('builds a quiet overview notice line with tip/backfill counters', () => {
+  it('builds a sources-oriented overview notice line', () => {
     expect(
       formatCiIngestNoticeLine({
         changed: true,
         asOf: '2026-11-05',
+        appendedRows: 12,
+        inflationAppendedRows: 1,
+        buborAppendedRows: 3,
+        settlementCalendarTouchedYears: 1,
         webkincstarHistoricalGateOpen: false,
+        webkincstarDatumsFetched: ['2026-11-04'],
         webkincstarOverlaySkipped: 3,
         webkincstarSeriesInvented: 0,
-        akkResolvedSeries: 1,
-        akkResolveExtraGets: 2,
-        wkOriginPromotedSameId: 0,
-        wkOriginRenamedMerged: 1,
-        wkOriginSoftFail: 0,
         webkincstarFetchFailedDays: 0,
-        offeringTip: { pdfsDownloaded: 2, pdfQueue: 3, pdfsPending: 1 },
-        offeringBackfill: {
-          pdfsDownloaded: 5,
-          pdfQueue: 8,
-          pdfsPending: 4,
-          familiesExhausted: 2
-        },
+        offeringPdfsDownloaded: 7,
+        offeringPdfsPending: 5,
         offeringPdfsParseFailed: 0,
+        offeringTip: { pdfQueue: 3 },
+        offeringBackfill: { pdfQueue: 8 },
+        offeringUnattributed: { pdfQueue: 0 },
+        offeringListingDiscovery: {
+          pmap: { endBound: '2026-06-30', exhausted: false },
+          ktv: { endBound: '2026-01-01', exhausted: true }
+        },
+        cashflowsFetched: 4,
+        cashflowsBacklog: 10,
+        retailInterestSoftFailed: false,
+        webkincstarSoftFailed: false,
+        offeringsSoftFailed: false,
         offeringBackfillFrontier: '2026-08-01',
         offeringGateFrontier: '2026-10-01'
       })
     ).toBe(
-      'changed=true as_of=2026-11-05 wk_hist_gate=off wk_overlay_skip=3 wk_series_invented=0 akk_resolved=1 akk_resolve_gets=2 wk_promote_same=0 wk_rename_merge=1 wk_origin_soft_fail=0 wk_fetch_failed=0 pdfs_tip=2 pdfs_bf=5 queue_tip=3 queue_bf=8 pending_tip=1 pending_bf=4 parse_failed=0 discovery_exhausted=2 frontier=2026-08-01 gate_frontier=2026-10-01'
+      'changed=true as_of=2026-11-05 quotes=+12 inflation=+1 bubor=+3 settlement=1 wk_datums=1 wk_hist_gate=off wk_overlay_skip=3 wk_series_invented=0 wk_fetch_failed=0 cashflow=4/10 offerings_pdfs=7 offerings_queue=11 offerings_pending=5 parse_failed=0 discovery=walking frontier=2026-08-01 gate_frontier=2026-10-01 soft=none'
     )
+  })
+
+  it('marks discovery exhausted when all family cursors are done', () => {
+    const line = formatCiIngestNoticeLine({
+      changed: false,
+      asOf: '2026-12-08',
+      appendedRows: 0,
+      inflationAppendedRows: 0,
+      buborAppendedRows: 0,
+      settlementCalendarTouchedYears: 0,
+      webkincstarHistoricalGateOpen: true,
+      webkincstarDatumsFetched: ['2026-12-07'],
+      webkincstarOverlaySkipped: 0,
+      webkincstarSeriesInvented: 0,
+      webkincstarFetchFailedDays: 0,
+      offeringPdfsDownloaded: 0,
+      offeringPdfsPending: 0,
+      offeringPdfsParseFailed: 0,
+      offeringTip: { pdfQueue: 0 },
+      offeringBackfill: { pdfQueue: 0 },
+      offeringUnattributed: { pdfQueue: 0 },
+      offeringListingDiscovery: {
+        baba: { endBound: '2032-12-01', exhausted: true },
+        bmap: { endBound: '2018-01-22', exhausted: true },
+        dkj: { endBound: '2025-12-17', exhausted: true },
+        fixmap: { endBound: '2024-03-27', exhausted: true },
+        ktv: { endBound: '2011-02-23', exhausted: true },
+        mapp: { endBound: '2024-06-27', exhausted: true },
+        pmap: { endBound: '2022-03-03', exhausted: true }
+      },
+      cashflowsFetched: 0,
+      cashflowsBacklog: 0,
+      retailInterestSoftFailed: true,
+      webkincstarSoftFailed: false,
+      offeringsSoftFailed: false,
+      offeringBackfillFrontier: '2022-01-14',
+      offeringGateFrontier: '2026-07-06'
+    })
+    expect(line).toContain('discovery=exhausted')
+    expect(line).toContain('soft=retailInterest')
+  })
+})
+
+describe('listingDiscoveryFullyExhausted', () => {
+  const completeExhausted = {
+    baba: { endBound: '2032-12-01', exhausted: true },
+    bmap: { endBound: '2018-01-22', exhausted: true },
+    dkj: { endBound: '2025-12-17', exhausted: true },
+    fixmap: { endBound: '2024-03-27', exhausted: true },
+    ktv: { endBound: '2011-02-23', exhausted: true },
+    mapp: { endBound: '2024-06-27', exhausted: true },
+    pmap: { endBound: '2022-03-03', exhausted: true }
+  } as const
+
+  it('returns false for null, empty, or partial maps', () => {
+    expect(listingDiscoveryFullyExhausted(null)).toBe(false)
+    expect(listingDiscoveryFullyExhausted(undefined)).toBe(false)
+    expect(listingDiscoveryFullyExhausted({})).toBe(false)
+    expect(
+      listingDiscoveryFullyExhausted({
+        ktv: { endBound: '2011-02-23', exhausted: true },
+        pmap: { endBound: '2022-03-03', exhausted: true }
+      })
+    ).toBe(false)
+  })
+
+  it('returns true only when every offering family is present and exhausted', () => {
+    expect(listingDiscoveryFullyExhausted(completeExhausted)).toBe(true)
+    expect(
+      listingDiscoveryFullyExhausted({
+        ...completeExhausted,
+        pmap: { endBound: '2022-03-03', exhausted: false }
+      })
+    ).toBe(false)
   })
 })
 
 describe('formatCiIngestStepSummary', () => {
-  it('splits tip vs backfill listing/queue/outcomes and shows frontier holders', () => {
-    const md = formatCiIngestStepSummary({
-      changed: true,
-      asOf: '2026-11-24',
-      webkincstarHistoricalGateOpen: true,
-      webkincstarHistoricalEnabled: true,
-      webkincstarDatumsFetched: ['2026-11-23'],
-      webkincstarOverlaySkipped: 3,
-      webkincstarOverlaySkippedSeries: [
-        { family: 'dkj', id: 'D261028', name: 'D261028' },
-        { family: 'ktv', id: '2026_H', name: '2026/H' },
-        { family: 'mapp', id: 'N2026_41', name: 'N2026/41' }
-      ],
-      webkincstarSeriesInvented: 0,
-      webkincstarSeriesInventedSeries: [],
-      webkincstarFetchFailedDays: 0,
-      webkincstarSoftFailed: false,
-      offeringBackfillFrontier: '2022-04-21',
-      offeringBackfillFrontierHolders: [
-        {
-          family: 'pmap',
-          seriesId: 'P260421',
-          resourceType: 'ISSUE',
-          published: '2022-04-21',
-          status: 'transcribed'
+  it('shows sources table including KSH, MNB, and getCashflow', () => {
+    const md = formatCiIngestStepSummary(
+      baseSummaryInput({
+        appendedRows: 5,
+        rewrittenRows: 1,
+        skippedDuplicates: 2,
+        dualSource: true,
+        retailInterestUpdated: true,
+        inflationUpdated: true,
+        inflationAppendedRows: 2,
+        buborUpdated: true,
+        buborAppendedRows: 8,
+        settlementCalendarUpdated: true,
+        settlementCalendarTouchedYears: 1,
+        webkincstarUpdated: true,
+        webkincstarHistoricalGateOpen: true,
+        webkincstarHistoricalEnabled: true,
+        webkincstarDatumsFetched: ['2026-11-23'],
+        priceCalendarAppendedDays: 3,
+        offeringsUpdated: true,
+        cashflowsEnqueued: 2,
+        cashflowsFetched: 5,
+        cashflowsFailed: 1,
+        cashflowsBacklog: 9,
+        offeringTip: withProgress({ familiesOk: 7 }),
+        offeringListingDiscovery: {
+          baba: { endBound: '2032-12-01', exhausted: true },
+          bmap: { endBound: '2018-01-22', exhausted: true },
+          dkj: { endBound: '2025-12-17', exhausted: true },
+          fixmap: { endBound: '2024-03-27', exhausted: true },
+          ktv: { endBound: '2011-02-23', exhausted: true },
+          mapp: { endBound: '2024-06-27', exhausted: true },
+          pmap: { endBound: '2022-03-03', exhausted: true }
         }
-      ],
-      offeringGateFrontier: '2026-07-06',
-      offeringGateFrontierHolders: [
-        {
-          family: 'baba',
-          seriesId: 'B260706',
-          resourceType: 'ISSUE',
-          published: '2026-07-06',
-          status: 'transcribed'
+      })
+    )
+    expect(md).toContain('#### Sources (this run)')
+    expect(md).toContain('| Quotes (ÁKK ± allampapir) | ok |')
+    expect(md).toContain('appended 5 · rewritten 1 · skipped dup 2 (dual-source)')
+    expect(md).toContain('| retailInterest | updated |')
+    expect(md).toContain('| KSH inflation | updated | appended 2 |')
+    expect(md).toContain('| MNB BUBOR | updated | appended 8 |')
+    expect(md).toContain('| MNB settlement | updated | touched 1 years |')
+    expect(md).toContain('| WebKincstár | updated |')
+    expect(md).toContain('| Offerings | updated |')
+    expect(md).toContain('discovery all exhausted')
+    expect(md).toContain('| getCashflow | soft-fail |')
+    expect(md).toContain('enqueued 2 · fetched 5 · failed 1 · backlog 9')
+    expect(md).toContain('#### Soft-fails')
+    expect(md).toContain('| getCashflow | true (1 series) |')
+  })
+
+  it('does not open WK detail solely because historical datums ran', () => {
+    const md = formatCiIngestStepSummary(
+      baseSummaryInput({
+        webkincstarUpdated: true,
+        webkincstarHistoricalGateOpen: true,
+        webkincstarHistoricalEnabled: true,
+        webkincstarDatumsFetched: ['2026-11-23', '2026-11-22'],
+        priceCalendarAppendedDays: 2
+      })
+    )
+    expect(md).toContain('| WebKincstár | updated |')
+    expect(md).toContain('datums 2026-11-23, 2026-11-22')
+    expect(md).not.toContain('#### WebKincstár')
+    expect(md).not.toContain('ÁKK resolved (hist)')
+  })
+
+  it('keeps a short discovery token in Sources while walking (cursors under frontiers)', () => {
+    const md = formatCiIngestStepSummary(
+      baseSummaryInput({
+        offeringsUpdated: true,
+        offeringTip: withProgress({ familiesOk: 7 }),
+        offeringBackfill: withProgress({
+          familiesOk: 1,
+          rows: { issue: 5, tap: 0, other: 0 },
+          pdfQueue: 1
+        }),
+        offeringListingDiscovery: {
+          pmap: { endBound: '2026-06-30', exhausted: false },
+          ktv: { endBound: '2026-01-01', exhausted: true }
         }
-      ],
-      offeringTip: withProgress({
-        familiesOk: 7,
-        rows: { issue: 10, tap: 2, other: 0 },
-        issueKnownHashed: 9,
-        pdfQueue: 1,
-        pdfsDownloaded: 1,
-        transcribed: [
-          {
-            family: 'dkj',
-            seriesId: 'D261125',
-            resourceType: 'ISSUE',
-            listingSource: 'tip'
-          }
-        ]
-      }),
-      offeringBackfill: withProgress({
-        familiesOk: 6,
-        familiesNoCursor: 1,
-        familiesExhausted: 0,
-        rows: { issue: 20, tap: 0, other: 0 },
-        issueKnownHashed: 12,
-        pdfQueue: 2,
-        pdfsPending: 1,
-        pdfsParseFailed: 1,
-        pdfsSkippedNoSchedule: 1,
-        parseFailed: [
-          {
-            family: 'ktv',
-            seriesId: '2026_A',
-            resourceType: 'ISSUE',
-            listingSource: 'backfill'
-          }
-        ],
-        skipped: [
-          {
-            family: 'mapp',
-            seriesId: 'N2026_01',
-            resourceType: 'ISSUE',
-            listingSource: 'backfill'
-          }
-        ],
-        pending: [
+      })
+    )
+    expect(md).toMatch(/\| Offerings \| updated \|[^|\n]*discovery walking/)
+    expect(md).not.toMatch(/\| Offerings \| updated \|[^|\n]*pmap=2026-06-30/)
+    expect(md).toContain('listing discovery cursors |')
+    expect(md).toContain('pmap=2026-06-30')
+  })
+
+  it('collapses backfill when listing discovery is fully exhausted', () => {
+    const md = formatCiIngestStepSummary(
+      baseSummaryInput({
+        webkincstarHistoricalGateOpen: true,
+        webkincstarHistoricalEnabled: true,
+        webkincstarDatumsFetched: ['2026-11-23'],
+        offeringBackfillFrontier: '2022-04-21',
+        offeringBackfillFrontierHolders: [
           {
             family: 'pmap',
-            seriesId: 'P250101',
+            seriesId: 'P260421',
             resourceType: 'ISSUE',
-            listingSource: 'backfill'
+            published: '2022-04-21',
+            status: 'transcribed'
           }
-        ]
-      }),
-      offeringListingDiscovery: {
-        pmap: { endBound: '2026-06-30', exhausted: false },
-        ktv: { endBound: '2026-01-01', exhausted: true }
-      },
-      offeringUnattributed: emptyOfferingSourceProgress(),
-      offeringPdfsDownloaded: 2,
-      offeringPdfsPending: 1,
-      offeringPdfsParseFailed: 1,
-      offeringPdfsSkippedNoSchedule: 1,
-      offeringsSoftFailed: false,
-      retailInterestSoftFailed: false,
-      wordingCalendarsCleared: 12,
-      cashflowCalendarsRestored: 4
-    })
+        ],
+        offeringGateFrontier: '2026-07-06',
+        offeringGateFrontierHolders: [
+          {
+            family: 'baba',
+            seriesId: 'B260706',
+            resourceType: 'ISSUE',
+            published: '2026-07-06',
+            status: 'transcribed'
+          }
+        ],
+        offeringTip: withProgress({
+          familiesOk: 7,
+          rows: { issue: 10, tap: 2, other: 0 },
+          issueKnownHashed: 9,
+          pdfQueue: 1,
+          pdfsDownloaded: 1,
+          transcribed: [
+            {
+              family: 'dkj',
+              seriesId: 'D261125',
+              resourceType: 'ISSUE',
+              listingSource: 'tip'
+            }
+          ]
+        }),
+        offeringBackfill: withProgress({
+          familiesExhausted: 7,
+          rows: { issue: 0, tap: 0, other: 0 }
+        }),
+        offeringListingDiscovery: {
+          baba: { endBound: '2032-12-01', exhausted: true },
+          bmap: { endBound: '2018-01-22', exhausted: true },
+          dkj: { endBound: '2025-12-17', exhausted: true },
+          fixmap: { endBound: '2024-03-27', exhausted: true },
+          ktv: { endBound: '2011-02-23', exhausted: true },
+          mapp: { endBound: '2024-06-27', exhausted: true },
+          pmap: { endBound: '2022-03-03', exhausted: true }
+        },
+        offeringPdfsDownloaded: 1,
+        offeringPdfsPending: 0,
+        wordingCalendarsCleared: 0,
+        cashflowCalendarsRestored: 0
+      })
+    )
+    expect(md).toContain('#### Offerings — tip')
+    expect(md).not.toContain('#### Offerings — backfill')
+    expect(md).toContain('Listing discovery: all exhausted')
+    expect(md).toContain('PDF transcribed (tip) by family:')
+    expect(md).toContain('- **dkj:** D261125 (ISSUE)')
+    expect(md).not.toContain('PDF parse_failed (tip) by family:')
+    expect(md).not.toContain('*(none)*')
+    expect(md).not.toContain('wording calendars cleared')
+    expect(md).not.toContain('cashflow calendars restored')
+    expect(md).toContain('deepest tip-success frontier holders | pmap/P260421/ISSUE')
+    expect(md).toContain('shallowest tip-success frontier holders | baba/B260706/ISSUE')
+    expect(md).toContain('listing discovery | all exhausted')
+  })
+
+  it('keeps backfill block and ADR 0050 rows while discovery is walking', () => {
+    const md = formatCiIngestStepSummary(
+      baseSummaryInput({
+        webkincstarHistoricalGateOpen: true,
+        webkincstarHistoricalEnabled: true,
+        webkincstarDatumsFetched: ['2026-11-23'],
+        webkincstarOverlaySkipped: 3,
+        webkincstarOverlaySkippedSeries: [
+          { family: 'dkj', id: 'D261028', name: 'D261028' },
+          { family: 'ktv', id: '2026_H', name: '2026/H' },
+          { family: 'mapp', id: 'N2026_41', name: 'N2026/41' }
+        ],
+        offeringBackfillFrontier: '2022-04-21',
+        offeringBackfillFrontierHolders: [
+          {
+            family: 'pmap',
+            seriesId: 'P260421',
+            resourceType: 'ISSUE',
+            published: '2022-04-21',
+            status: 'transcribed'
+          }
+        ],
+        offeringGateFrontier: '2026-07-06',
+        offeringGateFrontierHolders: [
+          {
+            family: 'baba',
+            seriesId: 'B260706',
+            resourceType: 'ISSUE',
+            published: '2026-07-06',
+            status: 'transcribed'
+          }
+        ],
+        offeringTip: withProgress({
+          familiesOk: 7,
+          rows: { issue: 10, tap: 2, other: 0 },
+          issueKnownHashed: 9,
+          pdfQueue: 1,
+          pdfsDownloaded: 1,
+          transcribed: [
+            {
+              family: 'dkj',
+              seriesId: 'D261125',
+              resourceType: 'ISSUE',
+              listingSource: 'tip'
+            }
+          ]
+        }),
+        offeringBackfill: withProgress({
+          familiesOk: 6,
+          familiesNoCursor: 1,
+          familiesExhausted: 0,
+          rows: { issue: 20, tap: 0, other: 0 },
+          issueKnownHashed: 12,
+          pdfQueue: 2,
+          pdfsPending: 1,
+          pdfsParseFailed: 1,
+          pdfsSkippedNoSchedule: 1,
+          parseFailed: [
+            {
+              family: 'ktv',
+              seriesId: '2026_A',
+              resourceType: 'ISSUE',
+              listingSource: 'backfill'
+            }
+          ],
+          skipped: [
+            {
+              family: 'mapp',
+              seriesId: 'N2026_01',
+              resourceType: 'ISSUE',
+              listingSource: 'backfill'
+            }
+          ],
+          pending: [
+            {
+              family: 'pmap',
+              seriesId: 'P250101',
+              resourceType: 'ISSUE',
+              listingSource: 'backfill'
+            }
+          ]
+        }),
+        offeringListingDiscovery: {
+          pmap: { endBound: '2026-06-30', exhausted: false },
+          ktv: { endBound: '2026-01-01', exhausted: true }
+        },
+        offeringPdfsDownloaded: 2,
+        offeringPdfsPending: 1,
+        offeringPdfsParseFailed: 1,
+        offeringPdfsSkippedNoSchedule: 1,
+        wordingCalendarsCleared: 12,
+        cashflowCalendarsRestored: 4
+      })
+    )
     expect(md).toContain('#### Offerings — tip')
     expect(md).toContain('#### Offerings — backfill')
     expect(md).toContain('Overlay soft-skipped series (by family):')
@@ -188,129 +477,89 @@ describe('formatCiIngestStepSummary', () => {
     expect(md).toContain('listing discovery cursors |')
     expect(md).toContain('pmap=2026-06-30')
     expect(md).toContain('ktv=exhausted@2026-01-01')
-    expect(md).toContain('deepest tip-success frontier (archive depth, min)')
-    expect(md).toContain('deepest tip-success frontier holders | pmap/P260421/ISSUE')
-    expect(md).toContain('shallowest tip-success frontier holders | baba/B260706/ISSUE')
     expect(md).toContain('wording calendars cleared (ADR 0050) | 12')
     expect(md).toContain('cashflow calendars restored (ADR 0050) | 4')
     expect(md).toContain('Totals: pdfs tip=1 bf=0 unk=0 | queue tip=1 bf=2 unk=0 | pending tip=0 bf=1 unk=0')
   })
 
   it('shows unattributed block for archive-only reparse outcomes', () => {
-    const md = formatCiIngestStepSummary({
-      changed: true,
-      asOf: '2026-11-24',
-      webkincstarHistoricalGateOpen: false,
-      webkincstarHistoricalEnabled: false,
-      webkincstarDatumsFetched: [],
-      webkincstarOverlaySkipped: 0,
-      webkincstarOverlaySkippedSeries: [],
-      webkincstarSeriesInvented: 0,
-      webkincstarSeriesInventedSeries: [],
-      webkincstarFetchFailedDays: 0,
-      webkincstarSoftFailed: false,
-      offeringBackfillFrontier: null,
-      offeringBackfillFrontierHolders: [],
-      offeringGateFrontier: null,
-      offeringGateFrontierHolders: [],
-      offeringTip: emptyOfferingSourceProgress(),
-      offeringBackfill: emptyOfferingSourceProgress(),
-      offeringUnattributed: withProgress({
-        pdfQueue: 1,
-        pdfsDownloaded: 1,
-        transcribed: [
-          {
-            family: 'dkj',
-            seriesId: 'D250101',
-            resourceType: 'ISSUE',
-            listingSource: 'unknown'
-          }
-        ]
-      }),
-      offeringPdfsDownloaded: 1,
-      offeringPdfsPending: 0,
-      offeringPdfsParseFailed: 0,
-      offeringPdfsSkippedNoSchedule: 0,
-      offeringsSoftFailed: false,
-      retailInterestSoftFailed: false
-    })
+    const md = formatCiIngestStepSummary(
+      baseSummaryInput({
+        offeringUnattributed: withProgress({
+          pdfQueue: 1,
+          pdfsDownloaded: 1,
+          transcribed: [
+            {
+              family: 'dkj',
+              seriesId: 'D250101',
+              resourceType: 'ISSUE',
+              listingSource: 'unknown'
+            }
+          ]
+        }),
+        offeringPdfsDownloaded: 1
+      })
+    )
     expect(md).toContain('#### Offerings — unattributed (archive reparse)')
     expect(md).toContain('- **dkj:** D250101 (ISSUE)')
     expect(md).toContain('unk=1')
   })
 
-  it('emits quiet-queue lines when tip and backfill queues are empty', () => {
-    const md = formatCiIngestStepSummary({
-      changed: true,
-      asOf: '2026-11-24',
-      webkincstarHistoricalGateOpen: true,
-      webkincstarHistoricalEnabled: true,
-      webkincstarDatumsFetched: ['2026-11-23'],
-      webkincstarOverlaySkipped: 0,
-      webkincstarOverlaySkippedSeries: [],
-      webkincstarSeriesInvented: 0,
-      webkincstarSeriesInventedSeries: [],
-      webkincstarFetchFailedDays: 0,
-      webkincstarSoftFailed: false,
-      offeringBackfillFrontier: '2022-01-14',
-      offeringBackfillFrontierHolders: [],
-      offeringGateFrontier: '2026-07-06',
-      offeringGateFrontierHolders: [],
-      offeringTip: withProgress({
-        familiesOk: 7,
-        rows: { issue: 40, tap: 5, other: 0 },
-        issueKnownHashed: 40,
-        pdfQueue: 0
-      }),
-      offeringBackfill: withProgress({
-        familiesOk: 7,
-        rows: { issue: 30, tap: 0, other: 0 },
-        issueKnownHashed: 30,
-        pdfQueue: 0
-      }),
-      offeringUnattributed: emptyOfferingSourceProgress(),
-      offeringPdfsDownloaded: 0,
-      offeringPdfsPending: 0,
-      offeringPdfsParseFailed: 0,
-      offeringPdfsSkippedNoSchedule: 0,
-      offeringsSoftFailed: false,
-      retailInterestSoftFailed: false
-    })
-    expect(md).toContain('No new tip ISSUE PDFs queued')
-    expect(md).toContain('No new backfill ISSUE PDFs queued')
+  it('omits empty outcome lists and quiet-queue prose on quiet tip days', () => {
+    const md = formatCiIngestStepSummary(
+      baseSummaryInput({
+        webkincstarHistoricalGateOpen: true,
+        webkincstarHistoricalEnabled: true,
+        webkincstarDatumsFetched: ['2026-11-23'],
+        offeringBackfillFrontier: '2022-01-14',
+        offeringGateFrontier: '2026-07-06',
+        offeringTip: withProgress({
+          familiesOk: 7,
+          rows: { issue: 40, tap: 5, other: 0 },
+          issueKnownHashed: 40,
+          pdfQueue: 0
+        }),
+        offeringBackfill: withProgress({
+          familiesExhausted: 7
+        }),
+        offeringListingDiscovery: {
+          baba: { endBound: '2032-12-01', exhausted: true },
+          bmap: { endBound: '2018-01-22', exhausted: true },
+          dkj: { endBound: '2025-12-17', exhausted: true },
+          fixmap: { endBound: '2024-03-27', exhausted: true },
+          ktv: { endBound: '2011-02-23', exhausted: true },
+          mapp: { endBound: '2024-06-27', exhausted: true },
+          pmap: { endBound: '2022-03-03', exhausted: true }
+        }
+      })
+    )
+    expect(md).not.toContain('No new tip ISSUE PDFs queued')
+    expect(md).not.toContain('No new backfill ISSUE PDFs queued')
+    expect(md).not.toContain('*(none)*')
+    expect(md).not.toContain('#### Offerings — backfill')
     expect(md).toContain('Totals: pdfs tip=0 bf=0 unk=0 | queue tip=0 bf=0 unk=0 | pending tip=0 bf=0 unk=0')
   })
 
   it('escapes backslashes and pipes in series labels for markdown cells', () => {
-    const md = formatCiIngestStepSummary({
-      changed: false,
-      asOf: '2026-11-24',
-      webkincstarHistoricalGateOpen: false,
-      webkincstarHistoricalEnabled: false,
-      webkincstarDatumsFetched: [],
-      webkincstarOverlaySkipped: 1,
-      webkincstarOverlaySkippedSeries: [
-        { family: 'dkj', id: 'A|B\\C', name: 'A|B\\C' }
-      ],
-      webkincstarSeriesInvented: 0,
-      webkincstarSeriesInventedSeries: [],
-      webkincstarFetchFailedDays: 0,
-      webkincstarSoftFailed: false,
-      offeringBackfillFrontier: null,
-      offeringBackfillFrontierHolders: [],
-      offeringGateFrontier: null,
-      offeringGateFrontierHolders: [],
-      offeringTip: emptyOfferingSourceProgress(),
-      offeringBackfill: emptyOfferingSourceProgress(),
-      offeringUnattributed: emptyOfferingSourceProgress(),
-      offeringPdfsDownloaded: 0,
-      offeringPdfsPending: 0,
-      offeringPdfsParseFailed: 0,
-      offeringPdfsSkippedNoSchedule: 0,
-      offeringsSoftFailed: false,
-      retailInterestSoftFailed: false
-    })
+    const md = formatCiIngestStepSummary(
+      baseSummaryInput({
+        webkincstarOverlaySkipped: 1,
+        webkincstarOverlaySkippedSeries: [
+          { family: 'dkj', id: 'A|B\\C', name: 'A|B\\C' }
+        ]
+      })
+    )
     expect(md).toContain('- **dkj:** A\\|B\\\\C')
+  })
+
+  it('shows Soft-fails section only when a soft-fail is true', () => {
+    const quiet = formatCiIngestStepSummary(baseSummaryInput())
+    expect(quiet).not.toContain('#### Soft-fails')
+    const soft = formatCiIngestStepSummary(
+      baseSummaryInput({ retailInterestSoftFailed: true })
+    )
+    expect(soft).toContain('#### Soft-fails')
+    expect(soft).toContain('| retailInterest | true |')
   })
 })
 
@@ -355,28 +604,30 @@ describe('runCiIngest', () => {
       expect(output1).toContain('offering_backfill_frontier=')
       expect(output1).toContain('offering_gate_frontier=')
       expect(output1).toContain('offering_pdfs_skipped_no_schedule=')
-      expect(output1).toContain('offering_pdfs_tip=')
-      expect(output1).toContain('offering_queue_bf=')
+      expect(output1).toContain('quote_appended_rows=')
+      expect(output1).toContain('inflation_appended_rows=')
+      expect(output1).toContain('bubor_appended_rows=')
+      expect(output1).toContain('cashflows_backlog=')
+      expect(output1).toContain('listing_discovery_exhausted=')
+      expect(output1).not.toContain('offering_pdfs_tip=')
+      expect(output1).not.toContain('offering_queue_bf=')
       const summary1 = await readFile(summaryFile, 'utf8')
-      expect(summary1).toContain('#### WebKincstár')
-      expect(summary1).toContain('#### Offerings — tip')
-      expect(summary1).toContain('#### Offerings — backfill')
-      expect(summary1).toContain('historical gate (shallowest frontier) | closed')
-      expect(summary1).toContain('historical datums included | no')
-      expect(summary1).toContain('listing discovery cursors')
+      expect(summary1).toContain('#### Sources (this run)')
+      expect(summary1).toContain('| KSH inflation |')
+      expect(summary1).toContain('| MNB BUBOR |')
+      expect(summary1).toContain('| MNB settlement |')
+      expect(summary1).toContain('| getCashflow |')
       expect(summary1).toContain('deepest tip-success frontier (archive depth, min)')
       expect(summary1).toContain('shallowest tip-success frontier (gate readiness, max)')
-      expect(summary1).toContain('PDF transcribed (tip) by family:')
-      expect(summary1).toContain('PDF transcribed (backfill) by family:')
       expect(stdoutSpy.mock.calls.some((c) => String(c[0]).startsWith('::notice::'))).toBe(
         true
       )
       expect(
         stdoutSpy.mock.calls.some(
           (c) =>
-            String(c[0]).includes('pdfs_tip=') &&
-            String(c[0]).includes('queue_bf=') &&
-            String(c[0]).includes('discovery_exhausted=')
+            String(c[0]).includes('quotes=+') &&
+            String(c[0]).includes('discovery=') &&
+            String(c[0]).includes('cashflow=')
         )
       ).toBe(true)
 

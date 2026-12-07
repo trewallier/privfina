@@ -1,6 +1,7 @@
 import { EXIT_ERROR, EXIT_UNCHANGED, EXIT_UPDATED, ingestMarketData } from './ingest.ts'
 import {
   formatCiIngestStepSummary,
+  listingDiscoveryFullyExhausted,
   type CiIngestSummaryInput,
   type OfferingPdfSeriesRef,
   type OfferingSourceProgress,
@@ -16,7 +17,7 @@ import type { OfferingFamilyCode } from './offering-families.ts'
 import type { AkkEnvelope, AllampapirEnvelope } from './types.ts'
 import type { WebkincstarReportName } from './webkincstar-reports.ts'
 
-export { formatCiIngestStepSummary } from './ci-ingest-summary.ts'
+export { formatCiIngestStepSummary, listingDiscoveryFullyExhausted } from './ci-ingest-summary.ts'
 
 export interface CiIngestOptions {
   outRoot: string
@@ -52,6 +53,20 @@ export interface CiIngestOptions {
 export interface CiIngestResult {
   changed: boolean
   asOf: string | null
+  appendedRows: number
+  skippedDuplicates: number
+  rewrittenRows: number
+  dualSource: boolean
+  retailInterestUpdated: boolean
+  inflationUpdated: boolean
+  inflationAppendedRows: number
+  buborUpdated: boolean
+  buborAppendedRows: number
+  settlementCalendarUpdated: boolean
+  settlementCalendarTouchedYears: number
+  webkincstarUpdated: boolean
+  priceCalendarAppendedDays: number
+  offeringsUpdated: boolean
   offeringPdfsDownloaded: number
   offeringPdfsPending: number
   offeringPdfsParseFailed: number
@@ -91,6 +106,10 @@ export interface CiIngestResult {
   wkOriginSoftFail: number
   webkincstarSoftFailed: boolean
   retailInterestSoftFailed: boolean
+  cashflowsEnqueued: number
+  cashflowsFetched: number
+  cashflowsFailed: number
+  cashflowsBacklog: number
   wordingCalendarsCleared: number
   cashflowCalendarsRestored: number
   exitCode: typeof EXIT_UPDATED | typeof EXIT_UNCHANGED | typeof EXIT_ERROR
@@ -98,58 +117,68 @@ export interface CiIngestResult {
 
 /**
  * Build the quiet Actions `::notice::` one-liner for the overview list.
- * `wk_hist_gate` is gate readiness; not the same as historical datums enabled
- * (operator explicit `webkincstarDatums` can fetch history with the gate closed).
- * Tip vs backfill PDF/queue/pending are split; `frontier=` / `gate_frontier=` remain
- * deepest / shallowest tip-success frontiers; `discovery_exhausted=` counts families
- * whose listing discovery cursor is done.
+ * Prefers combined PDF/queue/pending and per-source deltas over tip/bf splits.
  * Exported for unit tests.
  */
 export function formatCiIngestNoticeLine(result: {
   changed: boolean
   asOf: string | null
+  appendedRows: number
+  inflationAppendedRows: number
+  buborAppendedRows: number
+  settlementCalendarTouchedYears: number
   webkincstarHistoricalGateOpen: boolean
+  webkincstarDatumsFetched: string[]
   webkincstarOverlaySkipped: number
   webkincstarSeriesInvented: number
-  akkResolvedSeries: number
-  akkResolveExtraGets: number
-  wkOriginPromotedSameId: number
-  wkOriginRenamedMerged: number
-  wkOriginSoftFail: number
   webkincstarFetchFailedDays: number
-  offeringTip: Pick<OfferingSourceProgress, 'pdfsDownloaded' | 'pdfQueue' | 'pdfsPending'>
-  offeringBackfill: Pick<
-    OfferingSourceProgress,
-    'pdfsDownloaded' | 'pdfQueue' | 'pdfsPending' | 'familiesExhausted'
-  >
+  offeringPdfsDownloaded: number
+  offeringPdfsPending: number
   offeringPdfsParseFailed: number
+  offeringTip: Pick<OfferingSourceProgress, 'pdfQueue'>
+  offeringBackfill: Pick<OfferingSourceProgress, 'pdfQueue'>
+  offeringUnattributed: Pick<OfferingSourceProgress, 'pdfQueue'>
+  offeringListingDiscovery: CiIngestSummaryInput['offeringListingDiscovery']
+  cashflowsFetched: number
+  cashflowsBacklog: number
+  retailInterestSoftFailed: boolean
+  webkincstarSoftFailed: boolean
+  offeringsSoftFailed: boolean
   offeringBackfillFrontier: string | null
   offeringGateFrontier: string | null
 }): string {
-  const tip = result.offeringTip
-  const bf = result.offeringBackfill
+  const queue =
+    result.offeringTip.pdfQueue +
+    result.offeringBackfill.pdfQueue +
+    result.offeringUnattributed.pdfQueue
+  const discovery = listingDiscoveryFullyExhausted(result.offeringListingDiscovery)
+    ? 'exhausted'
+    : 'walking'
+  const soft: string[] = []
+  if (result.retailInterestSoftFailed) soft.push('retailInterest')
+  if (result.webkincstarSoftFailed) soft.push('wk')
+  if (result.offeringsSoftFailed) soft.push('offerings')
   return [
     `changed=${result.changed}`,
     `as_of=${result.asOf ?? ''}`,
+    `quotes=+${result.appendedRows}`,
+    `inflation=+${result.inflationAppendedRows}`,
+    `bubor=+${result.buborAppendedRows}`,
+    `settlement=${result.settlementCalendarTouchedYears}`,
+    `wk_datums=${result.webkincstarDatumsFetched.length}`,
     `wk_hist_gate=${result.webkincstarHistoricalGateOpen ? 'on' : 'off'}`,
     `wk_overlay_skip=${result.webkincstarOverlaySkipped}`,
     `wk_series_invented=${result.webkincstarSeriesInvented}`,
-    `akk_resolved=${result.akkResolvedSeries}`,
-    `akk_resolve_gets=${result.akkResolveExtraGets}`,
-    `wk_promote_same=${result.wkOriginPromotedSameId}`,
-    `wk_rename_merge=${result.wkOriginRenamedMerged}`,
-    `wk_origin_soft_fail=${result.wkOriginSoftFail}`,
     `wk_fetch_failed=${result.webkincstarFetchFailedDays}`,
-    `pdfs_tip=${tip.pdfsDownloaded}`,
-    `pdfs_bf=${bf.pdfsDownloaded}`,
-    `queue_tip=${tip.pdfQueue}`,
-    `queue_bf=${bf.pdfQueue}`,
-    `pending_tip=${tip.pdfsPending}`,
-    `pending_bf=${bf.pdfsPending}`,
+    `cashflow=${result.cashflowsFetched}/${result.cashflowsBacklog}`,
+    `offerings_pdfs=${result.offeringPdfsDownloaded}`,
+    `offerings_queue=${queue}`,
+    `offerings_pending=${result.offeringPdfsPending}`,
     `parse_failed=${result.offeringPdfsParseFailed}`,
-    `discovery_exhausted=${bf.familiesExhausted}`,
+    `discovery=${discovery}`,
     `frontier=${result.offeringBackfillFrontier ?? ''}`,
-    `gate_frontier=${result.offeringGateFrontier ?? ''}`
+    `gate_frontier=${result.offeringGateFrontier ?? ''}`,
+    `soft=${soft.length > 0 ? soft.join(',') : 'none'}`
   ].join(' ')
 }
 
@@ -193,6 +222,20 @@ export async function runCiIngest(options: CiIngestOptions): Promise<CiIngestRes
   const result: CiIngestResult = {
     changed: report.changed,
     asOf: report.asOf,
+    appendedRows: report.appendedRows,
+    skippedDuplicates: report.skippedDuplicates,
+    rewrittenRows: report.rewrittenRows,
+    dualSource: report.dualSource,
+    retailInterestUpdated: report.retailInterestUpdated,
+    inflationUpdated: report.inflationUpdated,
+    inflationAppendedRows: report.inflationAppendedRows,
+    buborUpdated: report.buborUpdated,
+    buborAppendedRows: report.buborAppendedRows,
+    settlementCalendarUpdated: report.settlementCalendarUpdated,
+    settlementCalendarTouchedYears: report.settlementCalendarTouchedYears,
+    webkincstarUpdated: report.webkincstarUpdated,
+    priceCalendarAppendedDays: report.priceCalendarAppendedDays,
+    offeringsUpdated: report.offeringsUpdated,
     offeringPdfsDownloaded: report.offeringPdfsDownloaded,
     offeringPdfsPending: report.offeringPdfsPending,
     offeringPdfsParseFailed: report.offeringPdfsParseFailed,
@@ -227,6 +270,10 @@ export async function runCiIngest(options: CiIngestOptions): Promise<CiIngestRes
     wkOriginSoftFail: report.wkOriginSoftFail,
     webkincstarSoftFailed: report.webkincstarSoftFailed,
     retailInterestSoftFailed: report.retailInterestSoftFailed,
+    cashflowsEnqueued: report.cashflowsEnqueued,
+    cashflowsFetched: report.cashflowsFetched,
+    cashflowsFailed: report.cashflowsFailed,
+    cashflowsBacklog: report.cashflowsBacklog,
     wordingCalendarsCleared: report.wordingCalendarsCleared,
     cashflowCalendarsRestored: report.cashflowCalendarsRestored,
     exitCode: report.changed ? EXIT_UPDATED : EXIT_UNCHANGED
@@ -246,12 +293,6 @@ export async function runCiIngest(options: CiIngestOptions): Promise<CiIngestRes
     'offering_pdfs_refresh_downloaded',
     String(result.offeringPdfsRefreshDownloaded)
   )
-  writeGithubOutput('offering_pdfs_tip', String(result.offeringTip.pdfsDownloaded))
-  writeGithubOutput('offering_pdfs_bf', String(result.offeringBackfill.pdfsDownloaded))
-  writeGithubOutput('offering_queue_tip', String(result.offeringTip.pdfQueue))
-  writeGithubOutput('offering_queue_bf', String(result.offeringBackfill.pdfQueue))
-  writeGithubOutput('offering_pending_tip', String(result.offeringTip.pdfsPending))
-  writeGithubOutput('offering_pending_bf', String(result.offeringBackfill.pdfsPending))
   writeGithubOutput('offering_backfill_frontier', result.offeringBackfillFrontier ?? '')
   writeGithubOutput('offering_gate_frontier', result.offeringGateFrontier ?? '')
   writeGithubOutput('offerings_soft_failed', result.offeringsSoftFailed ? 'true' : 'false')
@@ -277,6 +318,21 @@ export async function runCiIngest(options: CiIngestOptions): Promise<CiIngestRes
   writeGithubOutput(
     'retail_interest_soft_failed',
     result.retailInterestSoftFailed ? 'true' : 'false'
+  )
+  writeGithubOutput('inflation_appended_rows', String(result.inflationAppendedRows))
+  writeGithubOutput('bubor_appended_rows', String(result.buborAppendedRows))
+  writeGithubOutput(
+    'settlement_calendar_touched_years',
+    String(result.settlementCalendarTouchedYears)
+  )
+  writeGithubOutput('quote_appended_rows', String(result.appendedRows))
+  writeGithubOutput('cashflows_enqueued', String(result.cashflowsEnqueued))
+  writeGithubOutput('cashflows_fetched', String(result.cashflowsFetched))
+  writeGithubOutput('cashflows_failed', String(result.cashflowsFailed))
+  writeGithubOutput('cashflows_backlog', String(result.cashflowsBacklog))
+  writeGithubOutput(
+    'listing_discovery_exhausted',
+    listingDiscoveryFullyExhausted(result.offeringListingDiscovery) ? 'true' : 'false'
   )
 
   writeGithubStepSummary(formatCiIngestStepSummary(result))

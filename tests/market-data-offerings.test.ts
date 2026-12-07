@@ -1158,7 +1158,7 @@ describe('parseOfferingPdfText', () => {
     expect(parsed.paymentDates).toHaveLength(12)
   })
 
-  it('parses MÁPP Kamatteljesítés table payment dates', async () => {
+  it('parses MÁPP Kamatteljesítés table payment dates and Éves kamat (ADR 0053)', async () => {
     const { parseOfferingPdfText } = await import('../tools/market-data/parse-offering-pdf.ts')
     const text = await readFile(
       path.join(fixtures, 'offerings/pdf-text/mapp-2031-m26.txt'),
@@ -1174,6 +1174,28 @@ describe('parseOfferingPdfText', () => {
       '2030-02-27',
       '2031-02-27'
     ])
+    expect(parsed.paymentRates).toEqual([6.5, 6.75, 7, 7.25, 7.5])
+    expect(parsed.paymentPeriodStarts).toEqual([
+      '2026-01-06',
+      '2027-02-27',
+      '2028-02-27',
+      '2029-02-27',
+      '2030-02-27'
+    ])
+  })
+
+  it('parses MÁPP Éves kamat whole-number percent forms (ADR 0053)', async () => {
+    const { parseOfferingPdfText } = await import('../tools/market-data/parse-offering-pdf.ts')
+    const text = `
+Kamatteljesítési napok, éves kamat és a tényleges kamat mértéke:
+2026.01.06 - 2027.02.27 2027.02.27 7% 7%
+2027.02.27 - 2028.02.27 2028.02.27 7,25% 7,25%
+Kamatszámítás algoritmusa: Tényleges/tényleges
+Lejárat napja: 2028. február 27.
+`
+    const parsed = parseOfferingPdfText(text)
+    expect(parsed.paymentDates).toEqual(['2027-02-27', '2028-02-27'])
+    expect(parsed.paymentRates).toEqual([7, 7.25])
   })
 
   it('accepts DKJ zero-coupon ISSUE with empty paymentDates + ACT/360', async () => {

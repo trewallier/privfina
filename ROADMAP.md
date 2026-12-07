@@ -745,7 +745,7 @@ Constraints
 Plan slices (implement in order; each slice should stay PR-sized)
 - [x] ADR 0050 + ROADMAP / ownership / spec / README / ADR 0041·0044·0049 cross-links.
 - [x] Market-data: remove wording expanders from offering PDF parse; `paymentDatesSource`; rewrite parser fixtures/tests.
-- [x] Market-data: upsert offering calendars from getCashflow; `workflow_dispatch` invalidate_wording_calendars scrub + counters; workflow wiring.
+- [x] Market-data: upsert offering calendars from getCashflow; ADR 0050 wording scrub via CLI/env (Actions dispatch input retired after cutover) + counters; workflow wiring.
 - [x] SPA/docs: prefer cashflow over offering calendars; product notes; cutover runbook verify (2027/B).
 
 Out of scope for §6s

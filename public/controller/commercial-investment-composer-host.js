@@ -45,6 +45,9 @@ import {
 import {
   browserTodayIso,
   ensureDefaultPurchaseDateValue,
+  familyHasNyomdaiSeries,
+  filterSeriesForNyomdaiPreference,
+  isNyomdaiSeries,
   resolveSeriesSelectValue
 } from './market-data-composer.js'
 import {
@@ -84,6 +87,12 @@ function createCommercialInvestmentComposerHost({
   )
   const commercialInvestmentMarketRow = document.getElementById(
     'commercial-investment-market-row'
+  )
+  const commercialInvestmentNyomdaiFilterRow = document.getElementById(
+    'commercial-investment-nyomdai-filter-row'
+  )
+  const commercialInvestmentHideNyomdaiInput = document.getElementById(
+    'commercial-investment-hide-nyomdai'
   )
   const commercialInvestmentSeriesInput = document.getElementById(
     'commercial-investment-series'
@@ -333,6 +342,30 @@ function createCommercialInvestmentComposerHost({
     }
   }
 
+  /** Session UI preference: hide paper-form (nyomdai) series. Default on. */
+  function readHideNyomdaiPreference() {
+    if (!commercialInvestmentHideNyomdaiInput) return true
+    return Boolean(commercialInvestmentHideNyomdaiInput.checked)
+  }
+
+  function setHideNyomdaiPreference(hide) {
+    if (commercialInvestmentHideNyomdaiInput) {
+      commercialInvestmentHideNyomdaiInput.checked = Boolean(hide)
+    }
+  }
+
+  function setNyomdaiFilterRowVisible(visible) {
+    if (commercialInvestmentNyomdaiFilterRow) {
+      commercialInvestmentNyomdaiFilterRow.hidden = !visible
+    }
+  }
+
+  function visibleCommercialMarketSeries() {
+    return filterSeriesForNyomdaiPreference(commercialMarketFamilyState.series, {
+      hideNyomdai: readHideNyomdaiPreference()
+    })
+  }
+
   function readCommercialMarketCurrentFields(family) {
     const entry = getCommercialInvestmentFamily(family)
     if (!entry || !commercialInvestmentForm) {
@@ -536,7 +569,8 @@ function createCommercialInvestmentComposerHost({
     commercialInvestmentSeriesInput.appendChild(manual)
 
     const todayIso = budapestTodayIso()
-    commercialMarketFamilyState.series.forEach((entry) => {
+    const visibleSeries = visibleCommercialMarketSeries()
+    visibleSeries.forEach((entry) => {
       const option = document.createElement('option')
       option.value = entry.id
       option.textContent = formatSeriesOptionLabel(entry, todayIso)
@@ -546,12 +580,22 @@ function createCommercialInvestmentComposerHost({
       commercialInvestmentSeriesInput.appendChild(option)
     })
 
-    const available = commercialMarketFamilyState.series.map((entry) => entry.id)
+    const available = visibleSeries.map((entry) => entry.id)
     commercialInvestmentSeriesInput.value = resolveSeriesSelectValue(
       selectedId,
       currentValue,
       available
     )
+  }
+
+  function handleNyomdaiFilterChange() {
+    const previousId = commercialInvestmentSeriesInput?.value || ''
+    rebuildCommercialMarketSeriesOptions(undefined)
+    const nextId = commercialInvestmentSeriesInput?.value || ''
+    if (previousId && previousId !== nextId) {
+      void applyCommercialMarketSelection()
+      syncCommercialInvestmentPreview()
+    }
   }
 
   function clearCommercialMarketSelection() {
@@ -576,6 +620,7 @@ function createCommercialInvestmentComposerHost({
       bubor: null,
       settlementCalendar: null
     }
+    setNyomdaiFilterRowVisible(false)
     rebuildCommercialMarketSeriesOptions('')
     clearCommercialMarketSelection()
     setCommercialMarketRowVisible(false)
@@ -625,6 +670,7 @@ function createCommercialInvestmentComposerHost({
       if (commercialInvestmentMarketRow) {
         commercialInvestmentMarketRow.hidden = false
       }
+      setNyomdaiFilterRowVisible(false)
       if (commercialInvestmentSeriesInput) {
         commercialInvestmentSeriesInput.disabled = true
       }
@@ -640,7 +686,19 @@ function createCommercialInvestmentComposerHost({
     setCommercialMarketRowVisible(true)
     // Product/family refresh forces Manual entry unless edit restore supplies an id.
     const restoreSeriesId =
-      restoreMarketSeriesId !== undefined && restoreMarketSeriesId !== null ? String(restoreMarketSeriesId) : ''
+      restoreMarketSeriesId !== undefined && restoreMarketSeriesId !== null
+        ? String(restoreMarketSeriesId)
+        : ''
+    const hasNyomdai = familyHasNyomdaiSeries(commercialMarketFamilyState.series)
+    setNyomdaiFilterRowVisible(hasNyomdai)
+    // Edit restore of a nyomdai series: show paper form so the saved id stays selectable.
+    if (restoreSeriesId) {
+      const restoredSeries =
+        commercialMarketFamilyState.series.find((entry) => entry.id === restoreSeriesId) || null
+      if (isNyomdaiSeries(restoredSeries) && readHideNyomdaiPreference()) {
+        setHideNyomdaiPreference(false)
+      }
+    }
     rebuildCommercialMarketSeriesOptions(restoreSeriesId ? restoreSeriesId : '')
     const updated = formatCommercialMarketUpdatedHint(commercialMarketFamilyState.generatedAt)
     const idleHint =
@@ -1155,6 +1213,11 @@ function createCommercialInvestmentComposerHost({
         }
         applyCommercialInvestmentProductUi(commercialInvestmentProductInput.value)
         syncCommercialInvestmentPreview()
+      })
+    }
+    if (commercialInvestmentHideNyomdaiInput) {
+      commercialInvestmentHideNyomdaiInput.addEventListener('change', () => {
+        handleNyomdaiFilterChange()
       })
     }
     if (commercialInvestmentSeriesInput) {

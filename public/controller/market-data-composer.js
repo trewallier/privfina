@@ -20,6 +20,54 @@ export function resolveSeriesSelectValue(requestedId, currentValue, availableIds
   return available.has(previous) ? previous : ''
 }
 
+/** Paper-form (nyomdai) display names: Nyyyy/nn (MÁPP) or Kyyyy/nn (1MÁP). Not demat …/Mn. */
+const NYOMDAI_SERIES_NAME_RE = /^[NK]\d{4}\/\d+$/i
+/** LongName-style id when display name is missing (N261115 / K240123). */
+const NYOMDAI_SERIES_ID_RE = /^[NK]\d{6}$/i
+
+/**
+ * True when a series display name is paper-form (nyomdai), not dematerialized.
+ * @param {unknown} name
+ */
+export function isNyomdaiSeriesName(name) {
+  return NYOMDAI_SERIES_NAME_RE.test(String(name || '').trim())
+}
+
+/**
+ * True when a published series row is paper-form (nyomdai).
+ * Prefers display `name`; falls back to id only when name is missing.
+ * @param {{ name?: unknown, id?: unknown }|null|undefined} series
+ */
+export function isNyomdaiSeries(series) {
+  if (!series || typeof series !== 'object') return false
+  const name = String(series.name || '').trim()
+  if (name) return isNyomdaiSeriesName(name)
+  return NYOMDAI_SERIES_ID_RE.test(String(series.id || '').trim())
+}
+
+/**
+ * True when the loaded family list includes at least one nyomdai series.
+ * @param {Iterable<{ name?: unknown, id?: unknown }>|null|undefined} seriesList
+ */
+export function familyHasNyomdaiSeries(seriesList) {
+  if (!seriesList) return false
+  for (const series of seriesList) {
+    if (isNyomdaiSeries(series)) return true
+  }
+  return false
+}
+
+/**
+ * When `hideNyomdai` is true, drop paper-form rows; otherwise pass through.
+ * @param {ReadonlyArray<{ name?: unknown, id?: unknown }>|null|undefined} seriesList
+ * @param {{ hideNyomdai?: boolean }} [options]
+ */
+export function filterSeriesForNyomdaiPreference(seriesList, { hideNyomdai = true } = {}) {
+  const list = Array.isArray(seriesList) ? seriesList : []
+  if (!hideNyomdai) return [...list]
+  return list.filter((series) => !isNyomdaiSeries(series))
+}
+
 /** Browser-local calendar YYYY-MM-DD (commercial PMÁP/BMÁP purchase-date default). */
 export function browserTodayIso(date = new Date()) {
   const year = date.getFullYear()

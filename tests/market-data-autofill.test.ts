@@ -594,7 +594,17 @@ describe('market-data-autofill', () => {
       'Later period rates publish after inflation / index reset.'
     )
 
-    // Fixed families still open-end a single band.
+    // BMÁP shares reset semantics — same closed-window overlay.
+    const bmapMerged = mergeCouponScheduleWithOfferingPayments({
+      coupons,
+      offering,
+      issueDate: '2026-07-20',
+      family: 'bmap'
+    })
+    expect(bmapMerged.schedule?.find((r) => r.from === '2026-07-20')?.rate).toBe(4.5)
+    expect(bmapMerged.schedule?.find((r) => r.from === '2027-02-21')?.rate).toBeNull()
+
+    // Non-reset families still open-end a single band (even when editor semantics are stepped).
     const fixmapMerged = mergeCouponScheduleWithOfferingPayments({
       coupons,
       offering,

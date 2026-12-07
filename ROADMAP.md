@@ -552,7 +552,7 @@ Plan slices
 Goal: Coupon periods Rate % matches published reality — PMÁP/BMÁP do not paint the current period across future resets; MÁP Plusz fills from ISSUE PDF Éves kamat (not kamatok min–max dual rows).
 
 Plan slices
-- [ ] SPA: single-band open-end only for fixed coupon families; `pmap`/`bmap` closed-window overlay + null unknown periods + soft-hint; registry `couponRateSemantics` (`fixed` / `stepped` / `reset`) drives editor propagate + hints.
+- [x] SPA: single-band open-end only when `couponRateSemantics !== 'reset'`; `pmap`/`bmap` closed-window overlay + null unknown periods + soft-hint; registry `couponRateSemantics` (`fixed` / `stepped` / `reset`) drives editor propagate + hints.
 - [ ] Ingest: MÁPP Kamatteljesítés Éves kamat → `families/mapp/coupons/<id>.json` (PDF ladder > retailInterest); incomplete refresh when coupons still kamatok-shaped (ADR follow-on).
 
 #### Later remaining families

@@ -543,6 +543,75 @@ describe('market-data-autofill', () => {
     expect(pmap.softHints).not.toContain(
       'Full coupon calendar unavailable — offering payment dates missing.'
     )
+    expect(pmap.softHints).toContain(
+      'Later period rates publish after inflation / index reset.'
+    )
+  })
+
+  it('does not open-end a single PMÁP band across future reset years (2036/I1 shape)', () => {
+    const coupons = {
+      cols: ['from', 'to', 'rate'],
+      rows: [['2026-07-20', '2027-02-20', 4.5]]
+    }
+    const offering = {
+      paymentDates: [
+        '2027-02-21',
+        '2028-02-21',
+        '2029-02-21',
+        '2030-02-21',
+        '2031-02-21',
+        '2032-02-21',
+        '2033-02-21',
+        '2034-02-21',
+        '2035-02-21',
+        '2036-02-21'
+      ]
+    }
+    const merged = mergeCouponScheduleWithOfferingPayments({
+      coupons,
+      offering,
+      issueDate: '2026-07-20',
+      family: 'pmap'
+    })
+    expect(merged.schedule?.find((r) => r.from === '2026-07-20')?.rate).toBe(4.5)
+    expect(merged.schedule?.find((r) => r.from === '2027-02-21')?.rate).toBeNull()
+    expect(merged.schedule?.find((r) => r.from === '2036-02-21')?.rate).toBeNull()
+
+    const pmap = buildMarketAutofillPatch({
+      family: 'pmap',
+      series: { issue: '2026-07-20', mat: '2036-02-21', offered: true },
+      quote: { d: '2026-12-04', ask: 100.1, bid: 100 },
+      coupons,
+      offering,
+      current: { purchaseDate: '2026-12-04' }
+    })
+    expect(pmap.fields.annualCouponRatePct).toBe(4.5)
+    expect(pmap.fields.couponSchedule?.find((r) => r.from === '2026-07-20')?.rate).toBe(4.5)
+    expect(
+      pmap.fields.couponSchedule?.filter((r) => r.from !== '2026-07-20').every((r) => r.rate == null)
+    ).toBe(true)
+    expect(pmap.softHints).toContain(
+      'Later period rates publish after inflation / index reset.'
+    )
+
+    // BMÁP shares reset semantics — same closed-window overlay.
+    const bmapMerged = mergeCouponScheduleWithOfferingPayments({
+      coupons,
+      offering,
+      issueDate: '2026-07-20',
+      family: 'bmap'
+    })
+    expect(bmapMerged.schedule?.find((r) => r.from === '2026-07-20')?.rate).toBe(4.5)
+    expect(bmapMerged.schedule?.find((r) => r.from === '2027-02-21')?.rate).toBeNull()
+
+    // Non-reset families still open-end a single band (even when editor semantics are stepped).
+    const fixmapMerged = mergeCouponScheduleWithOfferingPayments({
+      coupons,
+      offering,
+      issueDate: '2026-07-20',
+      family: 'fixmap'
+    })
+    expect(fixmapMerged.schedule?.every((r) => r.rate === 4.5)).toBe(true)
   })
 
   it('clamps multi-year coupon bands so inserted paymentDates never overlap', () => {

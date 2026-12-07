@@ -225,28 +225,42 @@ export function pickModalCouponRatePct(coupons) {
 }
 
 /**
+ * True when registry marks the family as inflation/index reset-linked.
+ * Drives single-band open-end denial (same source as editor couponRateSemantics).
+ * @param {string|null|undefined} family
+ */
+function isResetLinkedCouponFamily(family) {
+  return getCommercialInvestmentFamily(family)?.couponRateSemantics === 'reset'
+}
+
+/**
  * Union offering paymentDates (+ issue) with coupon rate bands for the coupon periods table.
  * When paymentDates exist, calendar anchors are issue ∪ paymentDates only — retailInterest
  * coupon `from` values are rate-validity windows (often saleWindow.from), not accrual starts.
- * A single published rate band is open-ended for overlay (fixed FixMÁP ga for life).
- * Open-ending applies only when `definedRateRows.length === 1`. Multi-row equal
- * rates (duplicate bands) still use closed covering windows — typical FixMÁP is
- * one row; document if retailInterest ever emits duplicate equal bands.
- * Stepped / multi-band products keep closed-window covering; unknown periods stay null.
+ * A single published rate band is open-ended for overlay onto the payment calendar only when
+ * `definedRateRows.length === 1` and the family is not reset-linked (`couponRateSemantics !==
+ * 'reset'`). This open-end path is independent of editor propagate mode (`fixed` vs
+ * `stepped`). Multi-row equal rates still use closed covering windows. Stepped / multi-band /
+ * reset-linked products keep closed-window covering; unknown periods stay null.
  * Do not invent anniversary dates when payments are missing.
  * @returns {{ schedule: Array<{ from: string, to: string|null, rate: number|null }>|null, missingPaymentCalendar: boolean }}
  */
 export function mergeCouponScheduleWithOfferingPayments({
   coupons = null,
   offering = null,
-  issueDate = null
+  issueDate = null,
+  family = null
 } = {}) {
   const fromCoupons = couponsFileToCouponSchedule(coupons) || []
   const definedRateRows = fromCoupons.filter((row) => row.rate != null)
-  // One published rate row (typical closed FixMÁP): retail `to` is sale-window
+  // One published rate row (typical closed FixMÁP / flat ga): retail `to` is sale-window
   // validity, not rate lifetime — open-end for overlay onto the payment calendar.
+  // Reset-linked (PMÁP/BMÁP): a single known period must not paint future reset years.
+  const allowSingleBandOpenEnd = !isResetLinkedCouponFamily(family)
   const singleFixedRate =
-    definedRateRows.length === 1 ? definedRateRows[0].rate : null
+    allowSingleBandOpenEnd && definedRateRows.length === 1
+      ? definedRateRows[0].rate
+      : null
   const overlayBands =
     singleFixedRate != null
       ? [{ from: definedRateRows[0].from, to: null, rate: singleFixedRate }]
@@ -913,7 +927,8 @@ export function buildMarketAutofillPatch({
     const merged = mergeCouponScheduleWithOfferingPayments({
       coupons,
       offering: offeringWithCashflowDates,
-      issueDate: series?.issue
+      issueDate: series?.issue,
+      family
     })
     if (merged.schedule) {
       setField('couponSchedule', merged.schedule)
@@ -925,6 +940,15 @@ export function buildMarketAutofillPatch({
     ) {
       softHints.push(
         'Full coupon calendar unavailable — offering payment dates missing.'
+      )
+    }
+    if (
+      isResetLinkedCouponFamily(family) &&
+      Array.isArray(merged.schedule) &&
+      merged.schedule.some((row) => row.rate == null)
+    ) {
+      softHints.push(
+        'Later period rates publish after inflation / index reset.'
       )
     }
     const interestByPayment = akkCashflowInterestByPaymentIsoFromFile(cashflow)

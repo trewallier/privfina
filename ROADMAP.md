@@ -548,6 +548,13 @@ Plan slices
 - [x] MÁK FLOAT: expand rábocsátás quarterly `fordulónap` / `Kamatfizetési napok` month-day lists into `paymentDates` (all-null rates; never invent coupon files).
 - [x] Residual (non-MÁK / tip): FixMÁP two-column kamatfizetés layout locked in parser fixtures; incomplete transcribed offerings (missing `paymentDates` / ktv FIX rates) drain via daily leftover-slot PDF refresh (shared ≤20/family cap); ÁKK FIX coupon seed covers Rate % without PDF burst; FLOAT Rate % overlay is SPA-only (ADR 0047). Closed series with no archive ISSUE remain on listing-discovery / §6m historical tracks — soft-hint until an ISSUE appears; do not invent anniversary calendars.
 
+#### Accurate coupon-table rates (PMÁP reset + MÁP+ PDF ladder)
+Goal: Coupon periods Rate % matches published reality — PMÁP/BMÁP do not paint the current period across future resets; MÁP Plusz fills from ISSUE PDF Éves kamat (not kamatok min–max dual rows).
+
+Plan slices
+- [x] SPA: single-band open-end only when `couponRateSemantics !== 'reset'`; `pmap`/`bmap` closed-window overlay + null unknown periods + soft-hint; registry `couponRateSemantics` (`fixed` / `stepped` / `reset`) drives editor propagate + hints.
+- [ ] Ingest: MÁPP Kamatteljesítés Éves kamat → `families/mapp/coupons/<id>.json` (PDF ladder > retailInterest); incomplete refresh when coupons still kamatok-shaped (ADR follow-on).
+
 #### Later remaining families
 - [ ] Per-family: YAML + catalog `spec-only` → calc-aligned → schedule-usable → commercially-usable (+ fully-spec-backed embed) on commercial investment picker (`emap`, `omap`, `ktj`, `map2`). Prefer recording `commercially-usable` explicitly when SPA already clears that bar, unless following the DKJ–FixMÁP omit-middle-rung precedent with a catalog note.
 - [x] Decide PEMÁP vs EMÁP family split: **keep unified under `emap`** until product rules diverge (no `pemap` folder in the FixMÁP stack).

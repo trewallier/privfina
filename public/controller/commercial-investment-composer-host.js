@@ -45,9 +45,9 @@ import {
 import {
   browserTodayIso,
   ensureDefaultPurchaseDateValue,
-  familyHasNyomdaiSeries,
-  filterSeriesForNyomdaiPreference,
-  isNyomdaiSeries,
+  familyHasPrintedFormedSeries,
+  filterSeriesForPrintedFormedPreference,
+  isPrintedFormedSeries,
   resolveSeriesSelectValue
 } from './market-data-composer.js'
 import {
@@ -88,11 +88,11 @@ function createCommercialInvestmentComposerHost({
   const commercialInvestmentMarketRow = document.getElementById(
     'commercial-investment-market-row'
   )
-  const commercialInvestmentNyomdaiFilterRow = document.getElementById(
-    'commercial-investment-nyomdai-filter-row'
+  const commercialInvestmentPrintedFormedFilterRow = document.getElementById(
+    'commercial-investment-printed-formed-filter-row'
   )
-  const commercialInvestmentHideNyomdaiInput = document.getElementById(
-    'commercial-investment-hide-nyomdai'
+  const commercialInvestmentHidePrintedFormedInput = document.getElementById(
+    'commercial-investment-hide-printed-formed'
   )
   const commercialInvestmentSeriesInput = document.getElementById(
     'commercial-investment-series'
@@ -343,26 +343,26 @@ function createCommercialInvestmentComposerHost({
   }
 
   /** Session UI preference: hide printed formed (nyomdai) series. Default on. */
-  function readHideNyomdaiPreference() {
-    if (!commercialInvestmentHideNyomdaiInput) return true
-    return Boolean(commercialInvestmentHideNyomdaiInput.checked)
+  function readHidePrintedFormedPreference() {
+    if (!commercialInvestmentHidePrintedFormedInput) return true
+    return Boolean(commercialInvestmentHidePrintedFormedInput.checked)
   }
 
-  function setHideNyomdaiPreference(hide) {
-    if (commercialInvestmentHideNyomdaiInput) {
-      commercialInvestmentHideNyomdaiInput.checked = Boolean(hide)
+  function setHidePrintedFormedPreference(hide) {
+    if (commercialInvestmentHidePrintedFormedInput) {
+      commercialInvestmentHidePrintedFormedInput.checked = Boolean(hide)
     }
   }
 
-  function setNyomdaiFilterRowVisible(visible) {
-    if (commercialInvestmentNyomdaiFilterRow) {
-      commercialInvestmentNyomdaiFilterRow.hidden = !visible
+  function setPrintedFormedFilterRowVisible(visible) {
+    if (commercialInvestmentPrintedFormedFilterRow) {
+      commercialInvestmentPrintedFormedFilterRow.hidden = !visible
     }
   }
 
   function visibleCommercialMarketSeries() {
-    return filterSeriesForNyomdaiPreference(commercialMarketFamilyState.series, {
-      hideNyomdai: readHideNyomdaiPreference()
+    return filterSeriesForPrintedFormedPreference(commercialMarketFamilyState.series, {
+      hidePrintedFormed: readHidePrintedFormedPreference()
     })
   }
 
@@ -588,7 +588,7 @@ function createCommercialInvestmentComposerHost({
     )
   }
 
-  function handleNyomdaiFilterChange() {
+  function handlePrintedFormedFilterChange() {
     const previousId = commercialInvestmentSeriesInput?.value || ''
     rebuildCommercialMarketSeriesOptions(undefined)
     const nextId = commercialInvestmentSeriesInput?.value || ''
@@ -620,7 +620,7 @@ function createCommercialInvestmentComposerHost({
       bubor: null,
       settlementCalendar: null
     }
-    setNyomdaiFilterRowVisible(false)
+    setPrintedFormedFilterRowVisible(false)
     rebuildCommercialMarketSeriesOptions('')
     clearCommercialMarketSelection()
     setCommercialMarketRowVisible(false)
@@ -670,7 +670,7 @@ function createCommercialInvestmentComposerHost({
       if (commercialInvestmentMarketRow) {
         commercialInvestmentMarketRow.hidden = false
       }
-      setNyomdaiFilterRowVisible(false)
+      setPrintedFormedFilterRowVisible(false)
       if (commercialInvestmentSeriesInput) {
         commercialInvestmentSeriesInput.disabled = true
       }
@@ -689,14 +689,14 @@ function createCommercialInvestmentComposerHost({
       restoreMarketSeriesId !== undefined && restoreMarketSeriesId !== null
         ? String(restoreMarketSeriesId)
         : ''
-    const hasNyomdai = familyHasNyomdaiSeries(commercialMarketFamilyState.series)
-    setNyomdaiFilterRowVisible(hasNyomdai)
+    const hasPrintedFormed = familyHasPrintedFormedSeries(commercialMarketFamilyState.series)
+    setPrintedFormedFilterRowVisible(hasPrintedFormed)
     // Edit restore of a printed formed series: show them so the saved id stays selectable.
     if (restoreSeriesId) {
       const restoredSeries =
         commercialMarketFamilyState.series.find((entry) => entry.id === restoreSeriesId) || null
-      if (isNyomdaiSeries(restoredSeries) && readHideNyomdaiPreference()) {
-        setHideNyomdaiPreference(false)
+      if (isPrintedFormedSeries(restoredSeries) && readHidePrintedFormedPreference()) {
+        setHidePrintedFormedPreference(false)
       }
     }
     rebuildCommercialMarketSeriesOptions(restoreSeriesId ? restoreSeriesId : '')
@@ -1215,9 +1215,9 @@ function createCommercialInvestmentComposerHost({
         syncCommercialInvestmentPreview()
       })
     }
-    if (commercialInvestmentHideNyomdaiInput) {
-      commercialInvestmentHideNyomdaiInput.addEventListener('change', () => {
-        handleNyomdaiFilterChange()
+    if (commercialInvestmentHidePrintedFormedInput) {
+      commercialInvestmentHidePrintedFormedInput.addEventListener('change', () => {
+        handlePrintedFormedFilterChange()
       })
     }
     if (commercialInvestmentSeriesInput) {

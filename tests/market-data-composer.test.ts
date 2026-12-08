@@ -4,10 +4,10 @@ import { resolve } from 'path'
 import {
   browserTodayIso,
   ensureDefaultPurchaseDateValue,
-  familyHasNyomdaiSeries,
-  filterSeriesForNyomdaiPreference,
-  isNyomdaiSeries,
-  isNyomdaiSeriesName,
+  familyHasPrintedFormedSeries,
+  filterSeriesForPrintedFormedPreference,
+  isPrintedFormedSeries,
+  isPrintedFormedSeriesName,
   resolveSeriesSelectValue
 } from '../public/controller/market-data-composer.js'
 
@@ -45,24 +45,24 @@ describe('market-data-composer helpers', () => {
   })
 
   it('classifies printed formed (nyomdai) names and dematerialized /M names', () => {
-    expect(isNyomdaiSeriesName('N2026/46')).toBe(true)
-    expect(isNyomdaiSeriesName('K2024/23')).toBe(true)
-    expect(isNyomdaiSeriesName('n2027/01')).toBe(true)
-    expect(isNyomdaiSeriesName('2031/M6')).toBe(false)
-    expect(isNyomdaiSeriesName('N2029/M1')).toBe(false)
-    expect(isNyomdaiSeriesName('D261223')).toBe(false)
-    expect(isNyomdaiSeriesName('')).toBe(false)
+    expect(isPrintedFormedSeriesName('N2026/46')).toBe(true)
+    expect(isPrintedFormedSeriesName('K2024/23')).toBe(true)
+    expect(isPrintedFormedSeriesName('n2027/01')).toBe(true)
+    expect(isPrintedFormedSeriesName('2031/M6')).toBe(false)
+    expect(isPrintedFormedSeriesName('N2029/M1')).toBe(false)
+    expect(isPrintedFormedSeriesName('D261223')).toBe(false)
+    expect(isPrintedFormedSeriesName('')).toBe(false)
 
-    expect(isNyomdaiSeries({ name: 'N2026/46', id: 'N261115' })).toBe(true)
-    expect(isNyomdaiSeries({ name: '2031/M6', id: 'A311127M26' })).toBe(false)
-    expect(isNyomdaiSeries({ name: 'N2029/M1', id: 'A290627M24' })).toBe(false)
+    expect(isPrintedFormedSeries({ name: 'N2026/46', id: 'N261115' })).toBe(true)
+    expect(isPrintedFormedSeries({ name: '2031/M6', id: 'A311127M26' })).toBe(false)
+    expect(isPrintedFormedSeries({ name: 'N2029/M1', id: 'A290627M24' })).toBe(false)
     // Name wins over id-shaped longName.
-    expect(isNyomdaiSeries({ name: '2031/M6', id: 'N261115' })).toBe(false)
+    expect(isPrintedFormedSeries({ name: '2031/M6', id: 'N261115' })).toBe(false)
     // Id fallback only when name missing.
-    expect(isNyomdaiSeries({ id: 'N261115' })).toBe(true)
-    expect(isNyomdaiSeries({ id: 'K240123' })).toBe(true)
-    expect(isNyomdaiSeries({ id: 'D261223' })).toBe(false)
-    expect(isNyomdaiSeries(null)).toBe(false)
+    expect(isPrintedFormedSeries({ id: 'N261115' })).toBe(true)
+    expect(isPrintedFormedSeries({ id: 'K240123' })).toBe(true)
+    expect(isPrintedFormedSeries({ id: 'D261223' })).toBe(false)
+    expect(isPrintedFormedSeries(null)).toBe(false)
   })
 
   it('detects printed formed presence and filters those rows when hide is on', () => {
@@ -72,22 +72,22 @@ describe('market-data-composer helpers', () => {
       { id: 'K240123', name: 'K2024/23' },
       { id: 'A290627M24', name: 'N2029/M1' }
     ]
-    expect(familyHasNyomdaiSeries(mix)).toBe(true)
-    expect(familyHasNyomdaiSeries([{ id: 'A311127M26', name: '2031/M6' }])).toBe(false)
-    expect(familyHasNyomdaiSeries([])).toBe(false)
-    expect(familyHasNyomdaiSeries(null)).toBe(false)
+    expect(familyHasPrintedFormedSeries(mix)).toBe(true)
+    expect(familyHasPrintedFormedSeries([{ id: 'A311127M26', name: '2031/M6' }])).toBe(false)
+    expect(familyHasPrintedFormedSeries([])).toBe(false)
+    expect(familyHasPrintedFormedSeries(null)).toBe(false)
 
-    expect(filterSeriesForNyomdaiPreference(mix, { hideNyomdai: true }).map((s) => s.id)).toEqual([
+    expect(filterSeriesForPrintedFormedPreference(mix, { hidePrintedFormed: true }).map((s) => s.id)).toEqual([
       'A311127M26',
       'A290627M24'
     ])
-    expect(filterSeriesForNyomdaiPreference(mix, { hideNyomdai: false }).map((s) => s.id)).toEqual([
+    expect(filterSeriesForPrintedFormedPreference(mix, { hidePrintedFormed: false }).map((s) => s.id)).toEqual([
       'N261115',
       'A311127M26',
       'K240123',
       'A290627M24'
     ])
-    expect(filterSeriesForNyomdaiPreference(mix).map((s) => s.id)).toEqual([
+    expect(filterSeriesForPrintedFormedPreference(mix).map((s) => s.id)).toEqual([
       'A311127M26',
       'A290627M24'
     ])
@@ -181,22 +181,25 @@ describe('commercial investment UI markup contracts', () => {
   })
 
   it('shows a data-driven printed formed filter under Treasury product', () => {
-    expect(indexHtml).toContain('id="commercial-investment-nyomdai-filter-row"')
-    expect(indexHtml).toContain('id="commercial-investment-hide-nyomdai"')
+    expect(indexHtml).toContain('id="commercial-investment-printed-formed-filter-row"')
+    expect(indexHtml).toContain('id="commercial-investment-hide-printed-formed"')
     expect(indexHtml).toContain('Hide printed formed series')
     expect(indexHtml).toMatch(
-      /id="commercial-investment-product"[\s\S]*?id="commercial-investment-nyomdai-filter-row"[\s\S]*?id="commercial-investment-market-row"/
+      /id="commercial-investment-product"[\s\S]*?id="commercial-investment-printed-formed-filter-row"[\s\S]*?id="commercial-investment-market-row"/
     )
     expect(indexHtml).toMatch(
-      /id="commercial-investment-hide-nyomdai"[^>]*\schecked/
+      /id="commercial-investment-hide-printed-formed"[^>]*\schecked/
     )
     expect(indexHtml).not.toContain('Hide paper-form (nyomdai) series')
-    expect(commercialHost).toContain('familyHasNyomdaiSeries')
-    expect(commercialHost).toContain('filterSeriesForNyomdaiPreference')
-    expect(commercialHost).toContain('setNyomdaiFilterRowVisible')
-    expect(commercialHost).toContain('handleNyomdaiFilterChange')
-    expect(commercialHost).toContain('readHideNyomdaiPreference')
-    expect(commercialHost).not.toContain('hasNyomdaiSeries')
+    expect(commercialHost).toContain('familyHasPrintedFormedSeries')
+    expect(commercialHost).toContain('filterSeriesForPrintedFormedPreference')
+    expect(commercialHost).toContain('setPrintedFormedFilterRowVisible')
+    expect(commercialHost).toContain('handlePrintedFormedFilterChange')
+    expect(commercialHost).toContain('readHidePrintedFormedPreference')
+    expect(commercialHost).not.toContain('hideNyomdai')
+    expect(commercialHost).not.toContain('NyomdaiFilter')
+    expect(indexHtml).not.toContain('hide-nyomdai')
+    expect(indexHtml).not.toContain('nyomdai-filter')
   })
 
   it('wires series + purchase/settlement autofill, stale clear, and apply-token guard', () => {

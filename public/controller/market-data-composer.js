@@ -24,16 +24,16 @@ export function resolveSeriesSelectValue(requestedId, currentValue, availableIds
  * Printed formed (nyomdai) display names: Nyyyy/nn (MÁPP) or Kyyyy/nn (1MÁP).
  * Not dematerialized account-form `…/Mn`. Glossary: english-product-naming.md.
  */
-const NYOMDAI_SERIES_NAME_RE = /^[NK]\d{4}\/\d+$/i
+const PRINTED_FORMED_SERIES_NAME_RE = /^[NK]\d{4}\/\d+$/i
 /** LongName-style id when display name is missing (N261115 / K240123). */
-const NYOMDAI_SERIES_ID_RE = /^[NK]\d{6}$/i
+const PRINTED_FORMED_SERIES_ID_RE = /^[NK]\d{6}$/i
 
 /**
  * True when a series display name is printed formed (nyomdai), not dematerialized.
  * @param {unknown} name
  */
-export function isNyomdaiSeriesName(name) {
-  return NYOMDAI_SERIES_NAME_RE.test(String(name || '').trim())
+export function isPrintedFormedSeriesName(name) {
+  return PRINTED_FORMED_SERIES_NAME_RE.test(String(name || '').trim())
 }
 
 /**
@@ -41,34 +41,34 @@ export function isNyomdaiSeriesName(name) {
  * Prefers display `name`; falls back to id only when name is missing.
  * @param {{ name?: unknown, id?: unknown }|null|undefined} series
  */
-export function isNyomdaiSeries(series) {
+export function isPrintedFormedSeries(series) {
   if (!series || typeof series !== 'object') return false
   const name = String(series.name || '').trim()
-  if (name) return isNyomdaiSeriesName(name)
-  return NYOMDAI_SERIES_ID_RE.test(String(series.id || '').trim())
+  if (name) return isPrintedFormedSeriesName(name)
+  return PRINTED_FORMED_SERIES_ID_RE.test(String(series.id || '').trim())
 }
 
 /**
  * True when the loaded family list includes at least one printed formed series.
  * @param {Iterable<{ name?: unknown, id?: unknown }>|null|undefined} seriesList
  */
-export function familyHasNyomdaiSeries(seriesList) {
+export function familyHasPrintedFormedSeries(seriesList) {
   if (!seriesList) return false
   for (const series of seriesList) {
-    if (isNyomdaiSeries(series)) return true
+    if (isPrintedFormedSeries(series)) return true
   }
   return false
 }
 
 /**
- * When `hideNyomdai` is true, drop printed formed rows; otherwise pass through.
+ * When `hidePrintedFormed` is true, drop printed formed rows; otherwise pass through.
  * @param {ReadonlyArray<{ name?: unknown, id?: unknown }>|null|undefined} seriesList
- * @param {{ hideNyomdai?: boolean }} [options]
+ * @param {{ hidePrintedFormed?: boolean }} [options]
  */
-export function filterSeriesForNyomdaiPreference(seriesList, { hideNyomdai = true } = {}) {
+export function filterSeriesForPrintedFormedPreference(seriesList, { hidePrintedFormed = true } = {}) {
   const list = Array.isArray(seriesList) ? seriesList : []
-  if (!hideNyomdai) return [...list]
-  return list.filter((series) => !isNyomdaiSeries(series))
+  if (!hidePrintedFormed) return [...list]
+  return list.filter((series) => !isPrintedFormedSeries(series))
 }
 
 /** Browser-local calendar YYYY-MM-DD (commercial PMÁP/BMÁP purchase-date default). */

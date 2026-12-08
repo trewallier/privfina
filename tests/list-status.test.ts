@@ -7,6 +7,8 @@ import {
   moveItem,
   moveRootEntry,
   normalizeListStatus,
+  placeFolderAfter,
+  placeItemAfter,
   reconcileListStatus,
   renameFolder,
   setFolderCollapsed
@@ -114,5 +116,28 @@ describe('list-status', () => {
 
     status = moveRootEntry(status, { kind: 'folder', id: folderId }, 0)
     expect(status.rootOrder.map((entry) => entry.id)).toEqual([folderId, 'b', 'a', 'c'])
+  })
+
+  it('places duplicated items and folders immediately below the source', () => {
+    let status = reconcileListStatus(emptyListStatus(), ['a', 'b', 'c'])
+    status = placeItemAfter(status, 'dup', 'a')
+    expect(status.rootOrder.map((entry) => entry.id)).toEqual(['a', 'dup', 'b', 'c'])
+
+    status = createFolder(status, 'Group')
+    const folderId = status.folders[0].id
+    status = moveItem(status, 'a', { type: 'folder', folderId })
+    status = moveItem(status, 'b', { type: 'folder', folderId })
+    status = placeItemAfter(status, 'dup-folder-child', 'a')
+    expect(status.folderItemOrder[folderId]).toEqual(['a', 'dup-folder-child', 'b'])
+
+    status = createFolder(status, 'Copy')
+    const copyId = status.folders[1].id
+    status = placeFolderAfter(status, copyId, folderId, 'folder')
+    const folderIndexes = status.rootOrder
+      .map((entry, index) => (entry.kind === 'folder' ? { id: entry.id, index } : null))
+      .filter(Boolean)
+    expect(folderIndexes[0]?.id).toBe(folderId)
+    expect(folderIndexes[1]?.id).toBe(copyId)
+    expect(folderIndexes[1]?.index).toBe((folderIndexes[0]?.index || 0) + 1)
   })
 })

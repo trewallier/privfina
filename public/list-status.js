@@ -310,6 +310,74 @@ function findItemLocation(listStatus, itemId) {
 }
 
 /**
+ * Place `itemId` immediately after `afterItemId` in the same container.
+ * If the reference is missing, append to root. Removes any prior membership first.
+ */
+function placeItemAfter(listStatus, itemId, afterItemId) {
+  if (typeof itemId !== 'string' || !itemId.trim()) {
+    return normalizeListStatus(listStatus)
+  }
+
+  let status = removeItemFromStatus(listStatus, itemId)
+  const location = findItemLocation(status, afterItemId)
+
+  if (!location) {
+    return {
+      ...status,
+      rootOrder: [...status.rootOrder, { kind: 'item', id: itemId }]
+    }
+  }
+
+  if (location.container === 'folder') {
+    const items = [...(status.folderItemOrder[location.folderId] || [])]
+    items.splice(location.index + 1, 0, itemId)
+    return {
+      ...status,
+      folderItemOrder: {
+        ...status.folderItemOrder,
+        [location.folderId]: items
+      }
+    }
+  }
+
+  const rootOrder = [...status.rootOrder]
+  rootOrder.splice(location.index + 1, 0, { kind: 'item', id: itemId })
+  return {
+    ...status,
+    rootOrder
+  }
+}
+
+/**
+ * Place a root folder entry immediately after another root entry (folder or item).
+ * Creates the folder root slot if missing.
+ */
+function placeFolderAfter(listStatus, folderId, afterId, afterKind = 'folder') {
+  if (typeof folderId !== 'string' || !folderId.trim()) {
+    return normalizeListStatus(listStatus)
+  }
+
+  const status = normalizeListStatus(listStatus)
+  if (!status.folders.some((folder) => folder.id === folderId)) {
+    return status
+  }
+
+  const rootOrder = status.rootOrder.filter(
+    (entry) => !(entry.kind === 'folder' && entry.id === folderId)
+  )
+  const afterIndex = rootOrder.findIndex(
+    (entry) => entry.kind === afterKind && entry.id === afterId
+  )
+  const insertAt = afterIndex >= 0 ? afterIndex + 1 : rootOrder.length
+  rootOrder.splice(insertAt, 0, { kind: 'folder', id: folderId })
+
+  return {
+    ...status,
+    rootOrder
+  }
+}
+
+/**
  * Move an item into a folder (append or insert at index) or to root at index.
  * target: { type: 'folder', folderId, index? } | { type: 'root', index? }
  *
@@ -466,6 +534,8 @@ export {
   deleteFolder,
   removeItemFromStatus,
   findItemLocation,
+  placeItemAfter,
+  placeFolderAfter,
   moveItem,
   moveRootEntry,
   buildListOutline,

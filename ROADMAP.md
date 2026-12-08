@@ -48,6 +48,14 @@ Plan slices (implement in order; each slice should stay PR-sized)
 Follow-on list organization (post §4; schema bump allowed)
 - [x] Flat collapsible folders for configured flows (desktop table + mobile cards), drag-and-drop / touch long-press membership and reorder, persisted `listStatus`, export/import schema v5.
 
+Follow-on configured-list UX polish (post §4; UI-only; no domain/persistence changes)
+Goal: folder-level chart include, duplicate with letter suffixes, position-aware folder drops, whole-Ft characteristic amounts (dual period/∑total for recurring-like rows), tighter list density while keeping ≥44px tap targets.
+- [x] Folder visibility eye: session gate so chart includes a child only when folder is included and item is included (`excludedFolderIds`; not in export/`listStatus`).
+- [x] Duplicate action for items and folders: insert below source; display-name letter suffix ` B`…`Z` then `AA`…; deep-copy folder children with new IDs.
+- [x] Position-aware drop into folders: insert index from pointer Y vs visible children (not always append on folder chrome).
+- [x] Card/table characteristic amounts: whole Ft; dual period + ∑total for recurring/salary/subscription; fee-inclusive generated-flow totals for loans/investments/home-savings.
+- [x] Tighter list paddings/gaps on cards and folder chrome; keep 44×44 icon buttons and focus rings.
+
 Follow-on interactive chart UX (post §4; UI-only; no domain/persistence changes)
 Goal: make the cumulative chart easy to navigate on mobile and desktop — pan, zoom, always-readable axis labels — while keeping the same series pipeline and visual language.
 

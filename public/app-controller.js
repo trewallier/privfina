@@ -20,6 +20,7 @@ import {
   createFolder,
   deleteFolder,
   emptyListStatus,
+  findItemLocation,
   moveItem,
   moveRootEntry,
   normalizeListStatus,
@@ -29,6 +30,11 @@ import {
   seedListStatusOrder,
   setFolderCollapsed
 } from './list-status.js'
+import { createIncludeSession } from './list-include.js'
+import {
+  duplicateConfiguredItem as duplicateConfiguredItemState,
+  duplicateFolder as duplicateFolderState
+} from './list-duplicate.js'
 import { buildConfiguredRows } from './render.js'
 import {
   normalizeInstrumentBundles,
@@ -397,8 +403,6 @@ function initController() {
   let editingCommercialLoanId = null
   let editingInvestmentId = null
   let activeInfoTrigger = null
-  const excludedFlowIds = new Set()
-
   function knownConfiguredIds() {
     return [
       ...oneTimeFlows.map((flow) => flow.id),
@@ -438,17 +442,63 @@ function initController() {
     }
   }
 
-  function isFlowIncluded(id) {
-    return !excludedFlowIds.has(id)
-  }
+  const includeSession = createIncludeSession({
+    findFolderIdForItem: (itemId) => findItemLocation(listStatus, itemId)?.folderId || null
+  })
+  const {
+    isFlowIncluded,
+    setFlowIncluded,
+    isFolderIncluded,
+    setFolderIncluded,
+    isItemEffectivelyIncluded: isEffectivelyIncluded,
+    forgetFlow,
+    clear: clearIncludeSession
+  } = includeSession
 
-  function setFlowIncluded(id, included) {
-    if (included) {
-      excludedFlowIds.delete(id)
+  function applyDuplicateResult(result) {
+    if (!result) {
       return
     }
+    oneTimeFlows = result.oneTimeFlows
+    recurringFlows = result.recurringFlows
+    instrumentBundles = result.instrumentBundles
+    if (result.changed.oneTime) {
+      saveCashFlowList(ONE_TIME_STORAGE_KEY, oneTimeFlows)
+    }
+    if (result.changed.recurring) {
+      saveCashFlowList(RECURRING_STORAGE_KEY, recurringFlows)
+    }
+    if (result.changed.instruments) {
+      saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
+    }
+    persistListStatus(result.listStatus)
+    rerender()
+  }
 
-    excludedFlowIds.add(id)
+  function duplicateConfiguredItem(id) {
+    applyDuplicateResult(
+      duplicateConfiguredItemState({
+        id,
+        oneTimeFlows,
+        recurringFlows,
+        instrumentBundles,
+        listStatus,
+        createId: createFlowId
+      })
+    )
+  }
+
+  function duplicateFolder(folderId) {
+    applyDuplicateResult(
+      duplicateFolderState({
+        folderId,
+        oneTimeFlows,
+        recurringFlows,
+        instrumentBundles,
+        listStatus,
+        createId: createFlowId
+      })
+    )
   }
 
   const toast = createToastController(appToast)
@@ -1508,9 +1558,20 @@ function initController() {
       tableBody: rows,
       cardsContainer: cards,
       isFlowIncluded,
+      isFolderIncluded,
       onToggleInclude: (id, included) => {
         setFlowIncluded(id, included)
         rerender()
+      },
+      onToggleFolderInclude: (folderId, included) => {
+        setFolderIncluded(folderId, included)
+        rerender()
+      },
+      onDuplicateItem: (id) => {
+        duplicateConfiguredItem(id)
+      },
+      onDuplicateFolder: (folderId) => {
+        duplicateFolder(folderId)
       },
       onEditOneTime: (id) => {
         startOneTimeEdit(id)
@@ -1521,7 +1582,7 @@ function initController() {
         }
 
         oneTimeFlows = removeFlowById(oneTimeFlows, id)
-        excludedFlowIds.delete(id)
+        forgetFlow(id)
         persistListStatus(removeItemFromStatus(listStatus, id))
         saveCashFlowList(ONE_TIME_STORAGE_KEY, oneTimeFlows)
 
@@ -1541,7 +1602,7 @@ function initController() {
         }
 
         recurringFlows = removeFlowById(recurringFlows, id)
-        excludedFlowIds.delete(id)
+        forgetFlow(id)
         persistListStatus(removeItemFromStatus(listStatus, id))
         saveCashFlowList(RECURRING_STORAGE_KEY, recurringFlows)
 
@@ -1576,7 +1637,7 @@ function initController() {
         }
 
         instrumentBundles = removeFlowById(instrumentBundles, id)
-        excludedFlowIds.delete(id)
+        forgetFlow(id)
         persistListStatus(removeItemFromStatus(listStatus, id))
         saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
 
@@ -1637,9 +1698,9 @@ function initController() {
 
     const refreshToken = ++vizSeriesRefreshToken
     try {
-      const includedOneTime = oneTimeFlows.filter((flow) => isFlowIncluded(flow.id))
-      const includedRecurring = recurringFlows.filter((flow) => isFlowIncluded(flow.id))
-      const includedBundles = instrumentBundles.filter((bundle) => isFlowIncluded(bundle.id))
+      const includedOneTime = oneTimeFlows.filter((flow) => isEffectivelyIncluded(flow.id))
+      const includedRecurring = recurringFlows.filter((flow) => isEffectivelyIncluded(flow.id))
+      const includedBundles = instrumentBundles.filter((bundle) => isEffectivelyIncluded(bundle.id))
       const effectiveFlows = buildEffectiveFlows(
         includedOneTime,
         includedRecurring,
@@ -2238,7 +2299,7 @@ function initController() {
         oneTimeFlows = imported.oneTimeFlows
         recurringFlows = imported.recurringFlows
         instrumentBundles = imported.instrumentBundles
-        excludedFlowIds.clear()
+        clearIncludeSession()
         listStatus = normalizeListStatus(imported.listStatus || emptyListStatus())
         persistListStatus(listStatus)
         saveCashFlowList(ONE_TIME_STORAGE_KEY, oneTimeFlows)

@@ -10,6 +10,16 @@ import {
 } from './controller/chart-viewport.js'
 import { buildListOutline } from './list-status.js'
 import { bindDraggable, bindDropSurface, cancelActiveListDrag } from './list-dnd.js'
+import { computeRecurringLifetimeTotal } from './recurrence.js'
+
+const LIST_AMOUNT_FRACTION_DIGITS = 0
+
+function signedFlowSum(flows) {
+  return (Array.isArray(flows) ? flows : []).reduce((sum, flow) => {
+    const amount = Number(flow?.amount) || 0
+    return sum + (flow?.direction === 'inflow' ? amount : -amount)
+  }, 0)
+}
 
 function buildConfiguredRows(
   oneTimeFlows,
@@ -37,6 +47,7 @@ function buildConfiguredRows(
   }
 
   for (const flow of recurringFlows) {
+    const totalAmount = computeRecurringLifetimeTotal(flow)
     rows.push({
       id: flow.id,
       type: 'recurring',
@@ -46,6 +57,7 @@ function buildConfiguredRows(
       period: flow.period,
       direction: flow.direction,
       amount: flow.amount,
+      totalAmount,
       category: flow.category || 'general',
       included: isFlowIncluded(flow.id)
     })
@@ -55,10 +67,12 @@ function buildConfiguredRows(
     const generatedFlows = Array.isArray(bundle.generatedFlows) ? bundle.generatedFlows : []
     const firstDate = generatedFlows.length > 0 ? generatedFlows[0].date : '-'
     const lastDate = generatedFlows.length > 0 ? generatedFlows[generatedFlows.length - 1].date : '-'
-    const totalAmount = generatedFlows.reduce((sum, flow) => {
-      const signed = flow.direction === 'inflow' ? flow.amount : -flow.amount
-      return sum + signed
-    }, 0)
+    const totalAmount = signedFlowSum(generatedFlows)
+    const isPeriodicInstrument =
+      bundle.instrumentType === 'salary' || bundle.instrumentType === 'subscription'
+    const periodAmount = isPeriodicInstrument
+      ? Number(bundle.config?.amount) || Number(generatedFlows[0]?.amount) || 0
+      : totalAmount
 
     rows.push({
       id: bundle.id,
@@ -71,7 +85,8 @@ function buildConfiguredRows(
           ? bundle.config?.scheduleMode || 'custom-monthly-working-day'
           : bundle.config?.period || '-',
       direction: generatedFlows[0]?.direction || '-',
-      amount: totalAmount,
+      amount: isPeriodicInstrument ? periodAmount : totalAmount,
+      totalAmount: isPeriodicInstrument ? totalAmount : undefined,
       category: generatedFlows[0]?.category || bundle.instrumentType,
       included: isFlowIncluded(bundle.id)
     })
@@ -95,6 +110,7 @@ function escapeHtml(value) {
 function bindRowActions(root, rowData, handlers) {
   const {
     onToggleInclude,
+    onDuplicateItem,
     onEditOneTime,
     onDeleteOneTime,
     onEditRecurring,
@@ -105,6 +121,10 @@ function bindRowActions(root, rowData, handlers) {
 
   root.querySelector('.action-toggle-include')?.addEventListener('click', () => {
     onToggleInclude(rowData.id, !rowData.included)
+  })
+
+  root.querySelector('.action-duplicate')?.addEventListener('click', () => {
+    onDuplicateItem?.(rowData.id, rowData.type)
   })
 
   root.querySelector('.action-edit')?.addEventListener('click', () => {
@@ -128,7 +148,35 @@ function bindRowActions(root, rowData, handlers) {
   })
 }
 
-function renderActionButtons(rowData) {
+function includeToggleCopy(rowData, { folderExcluded = false } = {}) {
+  if (folderExcluded) {
+    if (rowData.included) {
+      return {
+        label: 'Item included, but folder is excluded from cumulative summary',
+        title: 'Folder exclude gates this item off the chart. Toggle item include, or include the folder.'
+      }
+    }
+    return {
+      label: 'Item excluded; folder is also excluded from cumulative summary',
+      title: 'Item and folder are both excluded from the chart. Include the folder and this item to show it.'
+    }
+  }
+
+  if (rowData.included) {
+    return {
+      label: 'Exclude from cumulative summary',
+      title: 'Exclude from cumulative summary'
+    }
+  }
+
+  return {
+    label: 'Include in cumulative summary',
+    title: 'Include in cumulative summary'
+  }
+}
+
+function renderActionButtons(rowData, { folderExcluded = false } = {}) {
+  const includeCopy = includeToggleCopy(rowData, { folderExcluded })
   return `
     <div class="row-actions">
       <button
@@ -136,9 +184,17 @@ function renderActionButtons(rowData) {
         data-id="${rowData.id}"
         data-type="${rowData.type}"
         type="button"
-        aria-label="${rowData.included ? 'Exclude from cumulative summary' : 'Include in cumulative summary'}"
-        title="${rowData.included ? 'Exclude from cumulative summary' : 'Include in cumulative summary'}"
+        aria-label="${escapeHtml(includeCopy.label)}"
+        title="${escapeHtml(includeCopy.title)}"
       >${renderActionIcon('include', rowData.included)}</button>
+      <button
+        class="icon-button action-duplicate"
+        data-id="${rowData.id}"
+        data-type="${rowData.type}"
+        type="button"
+        aria-label="Duplicate cash flow"
+        title="Duplicate cash flow"
+      >${renderActionIcon('duplicate')}</button>
       <button
         class="icon-button action-edit"
         data-id="${rowData.id}"
@@ -159,8 +215,8 @@ function renderActionButtons(rowData) {
   `
 }
 
-function formatSignedAmount(amount, direction) {
-  const absolute = formatMoneyAmount(Math.abs(Number(amount) || 0))
+function formatSignedAmount(amount, direction, { fractionDigits = LIST_AMOUNT_FRACTION_DIGITS } = {}) {
+  const absolute = formatMoneyAmount(Math.abs(Number(amount) || 0), { fractionDigits })
   if (direction === 'outflow' || (typeof amount === 'number' && amount < 0)) {
     return `−${absolute}`
   }
@@ -170,6 +226,53 @@ function formatSignedAmount(amount, direction) {
   }
 
   return absolute
+}
+
+function formatAmountStack(rowData) {
+  const primary = formatSignedAmount(rowData.amount, rowData.direction)
+  if (rowData.totalAmount === undefined || rowData.totalAmount === null) {
+    return { primary, total: null }
+  }
+
+  const totalDirection =
+    Number(rowData.totalAmount) < 0
+      ? 'outflow'
+      : Number(rowData.totalAmount) > 0
+        ? 'inflow'
+        : rowData.direction
+  const total = `∑ ${formatSignedAmount(rowData.totalAmount, totalDirection)}`
+  return { primary, total }
+}
+
+function renderAmountCell(rowData) {
+  const stack = formatAmountStack(rowData)
+  if (!stack.total) {
+    return escapeHtml(stack.primary)
+  }
+  return `<span class="amount-stack"><span class="amount-primary">${escapeHtml(stack.primary)}</span><span class="amount-total">${escapeHtml(stack.total)}</span></span>`
+}
+
+function renderCardAmount(rowData) {
+  const stack = formatAmountStack(rowData)
+  const amountClass =
+    rowData.direction === 'outflow' || Number(rowData.amount) < 0 ? 'is-outflow' : 'is-inflow'
+  const totalClass =
+    Number(rowData.totalAmount) < 0
+      ? 'is-outflow'
+      : Number(rowData.totalAmount) > 0
+        ? 'is-inflow'
+        : amountClass
+
+  if (!stack.total) {
+    return `<p class="flow-card-amount ${amountClass}">${escapeHtml(stack.primary)}</p>`
+  }
+
+  return `
+    <div class="flow-card-amount-stack">
+      <p class="flow-card-amount ${amountClass}">${escapeHtml(stack.primary)}</p>
+      <p class="flow-card-amount-total ${totalClass}">${escapeHtml(stack.total)}</p>
+    </div>
+  `
 }
 
 function formatDateSummary(rowData) {
@@ -214,6 +317,14 @@ function bindFolderActions(root, folder, handlers) {
     handlers.onToggleFolder?.(folder.id, !folder.collapsed)
   })
 
+  root.querySelector('.action-toggle-folder-include')?.addEventListener('click', () => {
+    handlers.onToggleFolderInclude?.(folder.id, !folder.included)
+  })
+
+  root.querySelector('.action-duplicate-folder')?.addEventListener('click', () => {
+    handlers.onDuplicateFolder?.(folder.id)
+  })
+
   root.querySelector('.action-rename-folder')?.addEventListener('click', () => {
     const nextName = window.prompt('Folder name', folder.name)
     if (nextName === null) {
@@ -230,9 +341,34 @@ function bindFolderActions(root, folder, handlers) {
   })
 }
 
+function renderFolderActionButtons(folder) {
+  const included = folder.included !== false
+  const editBlock = folder.collapsed
+    ? ''
+    : `
+      <button class="icon-button action-rename-folder" type="button" aria-label="Rename folder" title="Rename folder">${renderActionIcon('edit')}</button>
+      <button class="icon-button danger action-delete-folder" type="button" aria-label="Delete folder" title="Delete folder">${renderActionIcon('delete')}</button>
+    `
+
+  return `
+    <div class="folder-edit-row">
+      <button
+        class="icon-button action-toggle-folder-include ${included ? 'is-active' : ''}"
+        type="button"
+        aria-label="${included ? 'Exclude folder from cumulative summary' : 'Include folder in cumulative summary'}"
+        title="${included ? 'Exclude folder from cumulative summary' : 'Include folder in cumulative summary'}"
+      >${renderActionIcon('include', included)}</button>
+      <button class="icon-button action-duplicate-folder" type="button" aria-label="Duplicate folder" title="Duplicate folder">${renderActionIcon('duplicate')}</button>
+      ${editBlock}
+    </div>
+  `
+}
+
 function appendItemTableRow(tbody, rowData, handlers, dnd, meta = {}) {
   const row = document.createElement('tr')
-  row.className = meta.nested ? 'flow-item-row is-nested' : 'flow-item-row'
+  const nestedClass = meta.nested ? ' is-nested' : ''
+  const folderExcludedClass = meta.folderExcluded ? ' is-folder-excluded' : ''
+  row.className = `flow-item-row${nestedClass}${folderExcludedClass}`
   row.dataset.id = rowData.id
   row.dataset.itemId = rowData.id
   if (meta.folderId) {
@@ -250,10 +386,10 @@ function appendItemTableRow(tbody, rowData, handlers, dnd, meta = {}) {
       <td>${escapeHtml(rowData.endOrCount)}</td>
       <td>${escapeHtml(rowData.period)}</td>
       <td>${escapeHtml(rowData.direction)}</td>
-      <td>${formatMoneyAmount(rowData.amount)}</td>
+      <td>${renderAmountCell(rowData)}</td>
       <td>${escapeHtml(rowData.category)}</td>
       <td class="action-col">
-        ${renderActionButtons(rowData)}
+        ${renderActionButtons(rowData, { folderExcluded: Boolean(meta.folderExcluded) })}
       </td>
     `
 
@@ -273,15 +409,6 @@ function appendFolderTableRows(tbody, folderEntry, handlers, dnd, rootIndex) {
   header.dataset.dropIndex = String(items.length)
   header.dataset.rootIndex = String(rootIndex)
 
-  const editBlock = folder.collapsed
-    ? ''
-    : `
-      <div class="folder-edit-row">
-        <button class="icon-button action-rename-folder" type="button" aria-label="Rename folder" title="Rename folder">${renderActionIcon('edit')}</button>
-        <button class="icon-button danger action-delete-folder" type="button" aria-label="Delete folder" title="Delete folder">${renderActionIcon('delete')}</button>
-      </div>
-    `
-
   header.innerHTML = `
     <td colspan="8">
       <div class="folder-header">
@@ -289,7 +416,7 @@ function appendFolderTableRows(tbody, folderEntry, handlers, dnd, rootIndex) {
           <span class="folder-chevron" aria-hidden="true">${folder.collapsed ? '▶' : '▼'}</span>
           <span class="folder-name">${escapeHtml(folder.name)}</span>
         </button>
-        ${editBlock}
+        ${renderFolderActionButtons(folder)}
       </div>
     </td>
   `
@@ -302,10 +429,12 @@ function appendFolderTableRows(tbody, folderEntry, handlers, dnd, rootIndex) {
   tbody.appendChild(header)
 
   if (!folder.collapsed) {
+    const folderExcluded = folder.included === false
     items.forEach((rowData, index) => {
       appendItemTableRow(tbody, rowData, handlers, dnd, {
         nested: true,
         folderId: folder.id,
+        folderExcluded,
         index
       })
     })
@@ -342,7 +471,9 @@ function renderConfiguredTable(options) {
 
 function appendItemCard(container, rowData, handlers, dnd, meta = {}) {
   const card = document.createElement('article')
-  card.className = meta.nested ? 'flow-card is-nested' : 'flow-card'
+  const nestedClass = meta.nested ? ' is-nested' : ''
+  const folderExcludedClass = meta.folderExcluded ? ' is-folder-excluded' : ''
+  card.className = `flow-card${nestedClass}${folderExcludedClass}`
   card.dataset.id = rowData.id
   card.dataset.type = rowData.type
   card.dataset.itemId = rowData.id
@@ -355,20 +486,17 @@ function appendItemCard(container, rowData, handlers, dnd, meta = {}) {
     card.dataset.dropIndex = String(meta.index ?? 0)
   }
 
-  const amountClass =
-    rowData.direction === 'outflow' || Number(rowData.amount) < 0 ? 'is-outflow' : 'is-inflow'
-
   card.innerHTML = `
       <div class="flow-card-top">
         <div class="flow-card-heading">
           <span class="flow-card-type">${escapeHtml(rowData.type)}</span>
           <h4 class="flow-card-title">${escapeHtml(rowData.label)}</h4>
         </div>
-        <p class="flow-card-amount ${amountClass}">${formatSignedAmount(rowData.amount, rowData.direction)}</p>
+        ${renderCardAmount(rowData)}
       </div>
       <p class="flow-card-meta">${escapeHtml(formatDateSummary(rowData))}</p>
       <div class="flow-card-actions">
-        ${renderActionButtons(rowData)}
+        ${renderActionButtons(rowData, { folderExcluded: Boolean(meta.folderExcluded) })}
       </div>
     `
 
@@ -388,22 +516,13 @@ function appendFolderCard(container, folderEntry, handlers, dnd, rootIndex) {
   block.dataset.dropIndex = String(items.length)
   block.dataset.rootIndex = String(rootIndex)
 
-  const editBlock = folder.collapsed
-    ? ''
-    : `
-      <div class="folder-edit-row">
-        <button class="icon-button action-rename-folder" type="button" aria-label="Rename folder" title="Rename folder">${renderActionIcon('edit')}</button>
-        <button class="icon-button danger action-delete-folder" type="button" aria-label="Delete folder" title="Delete folder">${renderActionIcon('delete')}</button>
-      </div>
-    `
-
   block.innerHTML = `
     <div class="folder-header">
       <button class="folder-toggle action-toggle-folder" type="button" aria-expanded="${folder.collapsed ? 'false' : 'true'}" aria-label="${folder.collapsed ? 'Expand folder' : 'Collapse folder'}">
         <span class="folder-chevron" aria-hidden="true">${folder.collapsed ? '▶' : '▼'}</span>
         <span class="folder-name">${escapeHtml(folder.name)}</span>
       </button>
-      ${editBlock}
+      ${renderFolderActionButtons(folder)}
     </div>
     <div class="folder-children"></div>
   `
@@ -418,10 +537,12 @@ function appendFolderCard(container, folderEntry, handlers, dnd, rootIndex) {
 
   const children = block.querySelector('.folder-children')
   if (!folder.collapsed) {
+    const folderExcluded = folder.included === false
     items.forEach((rowData, index) => {
       appendItemCard(children, rowData, handlers, dnd, {
         nested: true,
         folderId: folder.id,
+        folderExcluded,
         index
       })
     })
@@ -481,6 +602,7 @@ function renderConfiguredLists(options) {
 
   const handlers = {
     onToggleInclude,
+    onDuplicateItem: options.onDuplicateItem,
     onEditOneTime,
     onDeleteOneTime,
     onEditRecurring,
@@ -488,11 +610,16 @@ function renderConfiguredLists(options) {
     onEditInstrument,
     onDeleteInstrument,
     onToggleFolder,
+    onToggleFolderInclude: options.onToggleFolderInclude,
+    onDuplicateFolder: options.onDuplicateFolder,
     onRenameFolder,
     onDeleteFolder
   }
 
-  const outline =
+  const isFolderIncluded =
+    typeof options.isFolderIncluded === 'function' ? options.isFolderIncluded : () => true
+
+  const rawOutline =
     providedOutline ||
     resolveOutline({
       oneTimeFlows,
@@ -501,6 +628,19 @@ function renderConfiguredLists(options) {
       isFlowIncluded,
       listStatus
     })
+
+  const outline = rawOutline.map((entry) => {
+    if (entry.type !== 'folder') {
+      return entry
+    }
+    return {
+      ...entry,
+      folder: {
+        ...entry.folder,
+        included: isFolderIncluded(entry.folder.id)
+      }
+    }
+  })
 
   const dndRoot =
     cardsContainer?.closest('#configured-section') ||
@@ -531,6 +671,10 @@ function renderActionIcon(type, included = false) {
 
   if (type === 'delete') {
     return '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 4h11" stroke-width="1.4" stroke-linecap="round"/><path d="M6 1.8h4" stroke-width="1.4" stroke-linecap="round"/><path d="M4 4l.7 9.2a1 1 0 0 0 1 .8h4.6a1 1 0 0 0 1-.8L12 4" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 6.4v5" stroke-width="1.4" stroke-linecap="round"/><path d="M9.5 6.4v5" stroke-width="1.4" stroke-linecap="round"/></svg>'
+  }
+
+  if (type === 'duplicate') {
+    return '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.2" stroke-width="1.4"/><path d="M3.5 10.5V3.5A1 1 0 0 1 4.5 2.5h7" stroke-width="1.4" stroke-linecap="round"/></svg>'
   }
 
   if (included) {

@@ -92,7 +92,8 @@ function readDropTarget(element) {
     return {
       type: 'folder',
       folderId: node.dataset.folderId,
-      index: parseDropIndex(node.dataset.dropIndex)
+      index: parseDropIndex(node.dataset.dropIndex),
+      dropSurface: type
     }
   }
 
@@ -104,6 +105,78 @@ function readDropTarget(element) {
   }
 
   return null
+}
+
+/**
+ * True when a drop node is geometrically laid out. Table + cards both mount under
+ * `#configured-section`; the CSS-hidden surface still matches querySelectorAll but
+ * reports empty client rects — those must not affect insert indices.
+ */
+function isLaidOutDropNode(node) {
+  if (!node) {
+    return false
+  }
+  if (typeof node.getClientRects === 'function') {
+    try {
+      return node.getClientRects().length > 0
+    } catch {
+      // Fall through to bounding-rect check for odd hosts.
+    }
+  }
+  const rect = typeof node.getBoundingClientRect === 'function' ? node.getBoundingClientRect() : null
+  return Boolean(rect && (Number(rect.width) > 0 || Number(rect.height) > 0))
+}
+
+/**
+ * When dropping on folder chrome (not a child row), compute insert-before index
+ * from pointer Y vs visible folder-item midpoints. Collapsed folders keep the
+ * fallback index (append). Empty expanded folders insert at 0.
+ */
+function resolveFolderDropIndex(root, folderId, clientY, fallbackIndex) {
+  if (typeof folderId !== 'string' || !folderId.trim()) {
+    return fallbackIndex
+  }
+
+  const scope = root && typeof root.querySelectorAll === 'function' ? root : null
+  if (!scope || !Number.isFinite(clientY)) {
+    return fallbackIndex
+  }
+
+  const children = [...scope.querySelectorAll('[data-drop-target="folder-item"]')].filter(
+    (node) => node.dataset.folderId === folderId && isLaidOutDropNode(node)
+  )
+
+  if (!children.length) {
+    // Collapsed / no laid-out children → keep append fallback. Empty expanded → 0.
+    return Number.isInteger(fallbackIndex) ? fallbackIndex : 0
+  }
+
+  for (let index = 0; index < children.length; index += 1) {
+    const rect = children[index].getBoundingClientRect()
+    const midpoint = rect.top + rect.height / 2
+    if (clientY < midpoint) {
+      return index
+    }
+  }
+
+  return children.length
+}
+
+function refineDropTarget(target, root, clientY) {
+  if (!target || target.type !== 'folder' || target.dropSurface !== 'folder') {
+    if (!target) {
+      return target
+    }
+    const { dropSurface, ...rest } = target
+    return rest
+  }
+
+  const index = resolveFolderDropIndex(root, target.folderId, clientY, target.index)
+  return {
+    type: 'folder',
+    folderId: target.folderId,
+    index
+  }
 }
 
 function clearDropHighlights(root) {
@@ -368,6 +441,7 @@ function elementFromPointIgnoringDragChrome(clientX, clientY, drag) {
 }
 
 function finishTouchDrop(event, root, onDrop) {
+  // clientY captured below for position-aware folder inserts.
   if (!activeDrag || activeDrag.mode !== 'touch') {
     return
   }
@@ -378,7 +452,8 @@ function finishTouchDrop(event, root, onDrop) {
   const clientX = event?.clientX ?? activeDrag.lastX
   const clientY = event?.clientY ?? activeDrag.lastY
   const under = elementFromPointIgnoringDragChrome(clientX, clientY, activeDrag)
-  const target = readDropTarget(under)
+  const rawTarget = readDropTarget(under)
+  const target = refineDropTarget(rawTarget, root, clientY)
   const payload = activeDrag.payload
   endActiveDrag(root)
 
@@ -711,14 +786,15 @@ function bindDropSurface(root, onDrop) {
   })
 
   root.addEventListener('drop', (event) => {
-    const target = readDropTarget(event.target)
-    if (!target) {
+    const rawTarget = readDropTarget(event.target)
+    if (!rawTarget) {
       endActiveDrag(root)
       return
     }
     event.preventDefault()
     event.stopPropagation()
 
+    const target = refineDropTarget(rawTarget, root, event.clientY)
     const raw = event.dataTransfer.getData(DRAG_MIME) || event.dataTransfer.getData('text/plain')
     const payload = parseDragPayload(raw) || activeDrag?.payload
     const handler = root.__privfinaListDrop
@@ -737,8 +813,11 @@ export {
   bindDropSurface,
   cancelActiveListDrag,
   clampGhostOrigin,
+  isLaidOutDropNode,
   parseDragPayload,
   readDropTarget,
+  refineDropTarget,
+  resolveFolderDropIndex,
   LONG_PRESS_MS,
   MOVE_CANCEL_PX,
   SCROLL_CLAIM_MS

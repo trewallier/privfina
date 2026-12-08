@@ -70,14 +70,62 @@ describe('configured flow row model', () => {
     expect(rows[1]).toMatchObject({
       type: 'salary',
       label: 'Paycheck',
-      amount: 200,
+      amount: 100,
+      totalAmount: 200,
       included: true
+    })
+    expect(rows[0]).toMatchObject({
+      type: 'recurring',
+      amount: 5,
+      totalAmount: -15
     })
   })
 
-  it('formats signed amounts for card display', () => {
-    expect(formatSignedAmount(12.5, 'inflow')).toBe('+12.50')
-    expect(formatSignedAmount(12.5, 'outflow')).toBe('−12.50')
+  it('formats signed amounts for card display as whole forints', () => {
+    expect(formatSignedAmount(12.5, 'inflow')).toBe('+13')
+    expect(formatSignedAmount(12.4, 'outflow')).toBe('−12')
+  })
+
+  it('exposes dual period and lifetime totals for recurring and salary rows', () => {
+    const rows = buildConfiguredRows(
+      [],
+      [
+        {
+          id: 'r1',
+          startDate: '2024-01-01',
+          endDate: '2024-03-01',
+          period: '0 0 1 * *',
+          amount: 5,
+          direction: 'outflow',
+          category: 'rent'
+        }
+      ],
+      [
+        {
+          id: 'b1',
+          instrumentType: 'salary',
+          label: 'Paycheck',
+          config: { amount: 100, scheduleMode: 'custom-monthly-working-day' },
+          generatedFlows: [
+            { date: '2024-01-10', amount: 100, direction: 'inflow', category: 'salary' },
+            { date: '2024-02-10', amount: 100, direction: 'inflow', category: 'salary' }
+          ]
+        }
+      ],
+      () => true,
+      { sortByDate: false }
+    )
+
+    expect(rows[0]).toMatchObject({
+      id: 'r1',
+      amount: 5,
+      totalAmount: -15
+    })
+    expect(rows[1]).toMatchObject({
+      id: 'b1',
+      amount: 100,
+      totalAmount: 200
+    })
   })
 })
 

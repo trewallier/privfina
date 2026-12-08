@@ -20,13 +20,16 @@ export function resolveSeriesSelectValue(requestedId, currentValue, availableIds
   return available.has(previous) ? previous : ''
 }
 
-/** Paper-form (nyomdai) display names: Nyyyy/nn (MÁPP) or Kyyyy/nn (1MÁP). Not demat …/Mn. */
+/**
+ * Printed formed (nyomdai) display names: Nyyyy/nn (MÁPP) or Kyyyy/nn (1MÁP).
+ * Not dematerialized account-form `…/Mn`. Glossary: english-product-naming.md.
+ */
 const NYOMDAI_SERIES_NAME_RE = /^[NK]\d{4}\/\d+$/i
 /** LongName-style id when display name is missing (N261115 / K240123). */
 const NYOMDAI_SERIES_ID_RE = /^[NK]\d{6}$/i
 
 /**
- * True when a series display name is paper-form (nyomdai), not dematerialized.
+ * True when a series display name is printed formed (nyomdai), not dematerialized.
  * @param {unknown} name
  */
 export function isNyomdaiSeriesName(name) {
@@ -34,7 +37,7 @@ export function isNyomdaiSeriesName(name) {
 }
 
 /**
- * True when a published series row is paper-form (nyomdai).
+ * True when a published series row is printed formed (nyomdai).
  * Prefers display `name`; falls back to id only when name is missing.
  * @param {{ name?: unknown, id?: unknown }|null|undefined} series
  */
@@ -46,7 +49,7 @@ export function isNyomdaiSeries(series) {
 }
 
 /**
- * True when the loaded family list includes at least one nyomdai series.
+ * True when the loaded family list includes at least one printed formed series.
  * @param {Iterable<{ name?: unknown, id?: unknown }>|null|undefined} seriesList
  */
 export function familyHasNyomdaiSeries(seriesList) {
@@ -58,7 +61,7 @@ export function familyHasNyomdaiSeries(seriesList) {
 }
 
 /**
- * When `hideNyomdai` is true, drop paper-form rows; otherwise pass through.
+ * When `hideNyomdai` is true, drop printed formed rows; otherwise pass through.
  * @param {ReadonlyArray<{ name?: unknown, id?: unknown }>|null|undefined} seriesList
  * @param {{ hideNyomdai?: boolean }} [options]
  */

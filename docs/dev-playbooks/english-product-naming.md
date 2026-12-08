@@ -27,6 +27,9 @@ Issuer phrasing for treasury products: **ÁKK / Hungarian State Treasury**.
 | Bonus Hungarian Government Security (BMÁP) | Bónusz Magyar Állampapír |
 | Fixed Hungarian Government Security (FixMÁP) | Fix Magyar Állampapír |
 | Hungarian Government Security Plus (MÁP Plusz) | Magyar Állampapír Plusz |
+| Printed formed | nyomdai (Államkincstár EN: Printed government securities / Printed formed Hungarian Government Securities Plus) |
+| Printed formed Hungarian Government Securities Plus | Nyomdai Magyar Állampapír Plusz |
+| Dematerialized (account-form) | dematerializált / számlás (opposite of printed formed; e.g. MÁP Plusz `…/Mn`) |
 | Baby Bond (Babakötvény) | Babakötvény |
 | Hungarian Government Bond (MÁK) | Magyar Államkötvény (machine id `ktv` / ÁKK label `KTV`) |
 | Home Savings (LTP / lakástakarékpénztár) | lakás-előtakarékosság |

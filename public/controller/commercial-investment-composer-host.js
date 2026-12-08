@@ -342,7 +342,7 @@ function createCommercialInvestmentComposerHost({
     }
   }
 
-  /** Session UI preference: hide paper-form (nyomdai) series. Default on. */
+  /** Session UI preference: hide printed formed (nyomdai) series. Default on. */
   function readHideNyomdaiPreference() {
     if (!commercialInvestmentHideNyomdaiInput) return true
     return Boolean(commercialInvestmentHideNyomdaiInput.checked)
@@ -691,7 +691,7 @@ function createCommercialInvestmentComposerHost({
         : ''
     const hasNyomdai = familyHasNyomdaiSeries(commercialMarketFamilyState.series)
     setNyomdaiFilterRowVisible(hasNyomdai)
-    // Edit restore of a nyomdai series: show paper form so the saved id stays selectable.
+    // Edit restore of a printed formed series: show them so the saved id stays selectable.
     if (restoreSeriesId) {
       const restoredSeries =
         commercialMarketFamilyState.series.find((entry) => entry.id === restoreSeriesId) || null

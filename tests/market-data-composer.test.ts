@@ -44,7 +44,7 @@ describe('market-data-composer helpers', () => {
     expect(filled.value).toBe('2026-06-15')
   })
 
-  it('classifies nyomdai paper-form names and dematerialized /M names', () => {
+  it('classifies printed formed (nyomdai) names and dematerialized /M names', () => {
     expect(isNyomdaiSeriesName('N2026/46')).toBe(true)
     expect(isNyomdaiSeriesName('K2024/23')).toBe(true)
     expect(isNyomdaiSeriesName('n2027/01')).toBe(true)
@@ -65,7 +65,7 @@ describe('market-data-composer helpers', () => {
     expect(isNyomdaiSeries(null)).toBe(false)
   })
 
-  it('detects nyomdai presence and filters paper-form rows when hide is on', () => {
+  it('detects printed formed presence and filters those rows when hide is on', () => {
     const mix = [
       { id: 'N261115', name: 'N2026/46' },
       { id: 'A311127M26', name: '2031/M6' },
@@ -180,15 +180,17 @@ describe('commercial investment UI markup contracts', () => {
     expect(commercialFamilyRegistry).toContain("productCode: 'ktv'")
   })
 
-  it('shows a data-driven nyomdai filter under Treasury product', () => {
+  it('shows a data-driven printed formed filter under Treasury product', () => {
     expect(indexHtml).toContain('id="commercial-investment-nyomdai-filter-row"')
     expect(indexHtml).toContain('id="commercial-investment-hide-nyomdai"')
+    expect(indexHtml).toContain('Hide printed formed series')
     expect(indexHtml).toMatch(
       /id="commercial-investment-product"[\s\S]*?id="commercial-investment-nyomdai-filter-row"[\s\S]*?id="commercial-investment-market-row"/
     )
     expect(indexHtml).toMatch(
       /id="commercial-investment-hide-nyomdai"[^>]*\schecked/
     )
+    expect(indexHtml).not.toContain('Hide paper-form (nyomdai) series')
     expect(commercialHost).toContain('familyHasNyomdaiSeries')
     expect(commercialHost).toContain('filterSeriesForNyomdaiPreference')
     expect(commercialHost).toContain('setNyomdaiFilterRowVisible')

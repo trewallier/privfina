@@ -453,6 +453,10 @@ Out of scope for §6i
 Late add-on after §6i close; does not reopen the §6i ingest/calendar slices.
 - [x] Discount (DKJ) buy/sell % history chart under the commercial discount host: two linear lines (Buy % = `ask` / eladási, Sell % = `bid` / vételi) from the selected series’ published quote file; reuses viz-pane `renderChart` primitives (multi-line / `%` / linear path + hover tooltip); Manual entry / no history / non-discount product hides the chart; no pan/zoom toolbar on the embedded host.
 
+##### §6i follow-on — hide printed formed (nyomdai) series (UI-only)
+Data-driven picker filter; no ingest/schema change. English term: **printed formed** (Államkincstár EN); see [`docs/dev-playbooks/english-product-naming.md`](docs/dev-playbooks/english-product-naming.md).
+- [x] Commercial Market series picker: **Hide printed formed series** under Treasury product when the loaded family includes any printed formed names (`Nyyyy/nn`, `Kyyyy/nn`); default checked → dematerialized (account-form) options only; uncheck to include printed formed; edit restore of a printed formed `marketSeriesId` unchecks the filter (session-only).
+
 #### 6j) Additional government securities on commercial composer (subsequent)
 Goal: add catalog product specs and commercial investment hosts for families already (or newly) published on the market-data branch, reusing ADR 0038 v2 series/coupon shapes.
 

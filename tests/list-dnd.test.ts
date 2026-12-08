@@ -5,6 +5,8 @@ import {
   MOVE_CANCEL_PX,
   parseDragPayload,
   readDropTarget,
+  refineDropTarget,
+  resolveFolderDropIndex,
   SCROLL_CLAIM_MS
 } from '../public/list-dnd.js'
 
@@ -54,7 +56,7 @@ describe('list-dnd helpers', () => {
           dropIndex: '3'
         })
       )
-    ).toEqual({ type: 'folder', folderId: 'f1', index: 3 })
+    ).toEqual({ type: 'folder', folderId: 'f1', index: 3, dropSurface: 'folder' })
 
     expect(
       readDropTarget(
@@ -64,10 +66,50 @@ describe('list-dnd helpers', () => {
           dropIndex: '1'
         })
       )
-    ).toEqual({ type: 'folder', folderId: 'f1', index: 1 })
+    ).toEqual({ type: 'folder', folderId: 'f1', index: 1, dropSurface: 'folder-item' })
 
     expect(readDropTarget(dropNode({}))).toBeNull()
     expect(readDropTarget(null)).toBeNull()
+  })
+
+  it('resolves folder-shell drop index from pointer Y among visible children', () => {
+    const child = (folderId, top, height) => {
+      const node = {
+        dataset: { dropTarget: 'folder-item', folderId },
+        getBoundingClientRect: () => ({ top, height, bottom: top + height })
+      }
+      return node
+    }
+    const root = {
+      querySelectorAll(selector) {
+        if (selector !== '[data-drop-target="folder-item"]') {
+          return []
+        }
+        return [child('f1', 100, 40), child('f1', 150, 40), child('other', 200, 40)]
+      }
+    }
+
+    expect(resolveFolderDropIndex(root, 'f1', 110, 3)).toBe(0)
+    expect(resolveFolderDropIndex(root, 'f1', 145, 3)).toBe(1)
+    expect(resolveFolderDropIndex(root, 'f1', 200, 3)).toBe(2)
+    expect(resolveFolderDropIndex(root, 'f1', Number.NaN, 3)).toBe(3)
+    expect(resolveFolderDropIndex({ querySelectorAll: () => [] }, 'f1', 120, 3)).toBe(3)
+
+    expect(
+      refineDropTarget(
+        { type: 'folder', folderId: 'f1', index: 3, dropSurface: 'folder' },
+        root,
+        110
+      )
+    ).toEqual({ type: 'folder', folderId: 'f1', index: 0 })
+
+    expect(
+      refineDropTarget(
+        { type: 'folder', folderId: 'f1', index: 1, dropSurface: 'folder-item' },
+        root,
+        110
+      )
+    ).toEqual({ type: 'folder', folderId: 'f1', index: 1 })
   })
 
   it('clamps ghost origin inside the viewport so drag chrome cannot widen the page', () => {

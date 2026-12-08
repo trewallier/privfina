@@ -957,8 +957,9 @@
 
       .row-actions {
         display: flex;
-        gap: 8px;
+        gap: 4px;
         align-items: center;
+        flex-wrap: wrap;
       }
 
       .icon-button {
@@ -1395,15 +1396,15 @@
 
       .flow-card-list {
         display: none;
-        margin-top: 10px;
-        gap: 10px;
+        margin-top: 8px;
+        gap: 8px;
       }
 
       .flow-card {
         border: 1px solid var(--border);
         border-radius: 12px;
         background: var(--surface);
-        padding: 12px 14px;
+        padding: 8px 10px;
         min-width: 0;
         max-width: 100%;
         overflow: clip;
@@ -1412,7 +1413,7 @@
       .flow-card-top {
         display: flex;
         justify-content: space-between;
-        gap: 12px;
+        gap: 10px;
         align-items: flex-start;
         min-width: 0;
       }
@@ -1438,6 +1439,14 @@
         word-break: break-word;
       }
 
+      .flow-card-amount-stack {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 2px;
+        flex: 0 0 auto;
+      }
+
       .flow-card-amount {
         margin: 0;
         font-weight: 700;
@@ -1446,27 +1455,55 @@
         flex: 0 0 auto;
       }
 
-      .flow-card-amount.is-inflow {
+      .flow-card-amount-total {
+        margin: 0;
+        font-size: 0.78rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        opacity: 0.85;
+      }
+
+      .flow-card-amount.is-inflow,
+      .flow-card-amount-total.is-inflow {
         color: var(--success);
       }
 
-      .flow-card-amount.is-outflow {
+      .flow-card-amount.is-outflow,
+      .flow-card-amount-total.is-outflow {
         color: var(--danger);
       }
 
-      .flow-card-meta {
-        margin: 8px 0 0;
+      .amount-stack {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 2px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .amount-primary {
+        font-weight: 600;
+      }
+
+      .amount-total {
+        font-size: 0.78rem;
         color: var(--muted);
-        font-size: 0.9rem;
+      }
+
+      .flow-card-meta {
+        margin: 6px 0 0;
+        color: var(--muted);
+        font-size: 0.85rem;
         line-height: 1.35;
       }
 
       .flow-card-actions {
-        margin-top: 12px;
+        margin-top: 8px;
       }
 
       .flow-card-empty {
-        padding: 20px;
+        padding: 16px;
         border-radius: 12px;
         background: var(--accent-soft);
         color: var(--muted);
@@ -1480,7 +1517,7 @@
       .flow-folder-card {
         border: 1px solid var(--border);
         border-radius: 12px;
-        padding: 10px 12px;
+        padding: 8px 10px;
         min-width: 0;
         max-width: 100%;
         overflow: clip;
@@ -1491,7 +1528,7 @@
         flex-direction: row;
         flex-wrap: wrap;
         align-items: center;
-        gap: 8px 10px;
+        gap: 6px 8px;
         min-width: 0;
         max-width: 100%;
       }
@@ -1534,21 +1571,22 @@
       .folder-edit-row {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 4px;
         margin-left: 0;
+        flex-wrap: wrap;
       }
 
       .folder-children {
         display: grid;
-        gap: 10px;
-        margin-top: 10px;
+        gap: 8px;
+        margin-top: 8px;
         min-width: 0;
         max-width: 100%;
       }
 
       .flow-card.is-nested,
       tr.flow-item-row.is-nested td:first-child {
-        padding-left: 22px;
+        padding-left: 16px;
       }
 
       tr.flow-item-row.is-nested td:first-child {

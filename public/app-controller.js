@@ -24,20 +24,20 @@ import {
   moveItem,
   moveRootEntry,
   normalizeListStatus,
-  placeFolderAfter,
-  placeItemAfter,
   reconcileListStatus,
   removeItemFromStatus,
   renameFolder,
   seedListStatusOrder,
   setFolderCollapsed
 } from './list-status.js'
-import { nextDuplicateDisplayName } from './duplicate-name.js'
-import { isEffectivelyIncluded as isItemEffectivelyIncluded } from './list-include.js'
+import { createIncludeSession } from './list-include.js'
+import {
+  duplicateConfiguredItem as duplicateConfiguredItemState,
+  duplicateFolder as duplicateFolderState
+} from './list-duplicate.js'
 import { buildConfiguredRows } from './render.js'
 import {
   normalizeInstrumentBundles,
-  stampGeneratedFlowLineage,
   generateSalaryInstrumentBundle,
   generateSubscriptionInstrumentBundle,
   createLoanRepaymentPreview,
@@ -403,9 +403,6 @@ function initController() {
   let editingCommercialLoanId = null
   let editingInvestmentId = null
   let activeInfoTrigger = null
-  const excludedFlowIds = new Set()
-  const excludedFolderIds = new Set()
-
   function knownConfiguredIds() {
     return [
       ...oneTimeFlows.map((flow) => flow.id),
@@ -445,194 +442,63 @@ function initController() {
     }
   }
 
-  function isFlowIncluded(id) {
-    return !excludedFlowIds.has(id)
-  }
+  const includeSession = createIncludeSession({
+    findFolderIdForItem: (itemId) => findItemLocation(listStatus, itemId)?.folderId || null
+  })
+  const {
+    isFlowIncluded,
+    setFlowIncluded,
+    isFolderIncluded,
+    setFolderIncluded,
+    isItemEffectivelyIncluded: isEffectivelyIncluded,
+    forgetFlow,
+    clear: clearIncludeSession
+  } = includeSession
 
-  function setFlowIncluded(id, included) {
-    if (included) {
-      excludedFlowIds.delete(id)
+  function applyDuplicateResult(result) {
+    if (!result) {
       return
     }
-
-    excludedFlowIds.add(id)
-  }
-
-  function isFolderIncluded(folderId) {
-    return !excludedFolderIds.has(folderId)
-  }
-
-  function setFolderIncluded(folderId, included) {
-    if (included) {
-      excludedFolderIds.delete(folderId)
-      return
+    oneTimeFlows = result.oneTimeFlows
+    recurringFlows = result.recurringFlows
+    instrumentBundles = result.instrumentBundles
+    if (result.changed.oneTime) {
+      saveCashFlowList(ONE_TIME_STORAGE_KEY, oneTimeFlows)
     }
-    excludedFolderIds.add(folderId)
-  }
-
-  function folderIdForItem(itemId) {
-    return findItemLocation(listStatus, itemId)?.folderId || null
-  }
-
-  function isEffectivelyIncluded(id) {
-    return isItemEffectivelyIncluded(isFlowIncluded(id), folderIdForItem(id), isFolderIncluded)
-  }
-
-  function collectDisplayNames() {
-    const names = [
-      ...oneTimeFlows.map((flow) => flow.category || 'general'),
-      ...recurringFlows.map((flow) => flow.category || 'general'),
-      ...instrumentBundles.map((bundle) => bundle.label || bundle.instrumentType),
-      ...listStatus.folders.map((folder) => folder.name)
-    ]
-    return names
-  }
-
-  function cloneInstrumentBundle(bundle, nextLabel) {
-    const nextId = createFlowId('instrument')
-    const cloned = structuredClone
-      ? structuredClone(bundle)
-      : JSON.parse(JSON.stringify(bundle))
-    cloned.id = nextId
-    cloned.label = nextLabel
-    cloned.createdAt = new Date().toISOString()
-    cloned.updatedAt = cloned.createdAt
-    cloned.generatedFlows = stampGeneratedFlowLineage(
-      Array.isArray(cloned.generatedFlows) ? cloned.generatedFlows : [],
-      nextId,
-      cloned.instrumentType
-    )
-    return cloned
+    if (result.changed.recurring) {
+      saveCashFlowList(RECURRING_STORAGE_KEY, recurringFlows)
+    }
+    if (result.changed.instruments) {
+      saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
+    }
+    persistListStatus(result.listStatus)
+    rerender()
   }
 
   function duplicateConfiguredItem(id) {
-    const oneTime = oneTimeFlows.find((flow) => flow.id === id)
-    if (oneTime) {
-      const nextId = createFlowId('one')
-      const nextCategory = nextDuplicateDisplayName(
-        oneTime.category || 'general',
-        collectDisplayNames()
-      )
-      const clone = {
-        ...oneTime,
-        id: nextId,
-        category: nextCategory
-      }
-      oneTimeFlows = [...oneTimeFlows, clone]
-      saveCashFlowList(ONE_TIME_STORAGE_KEY, oneTimeFlows)
-      persistListStatus(placeItemAfter(listStatus, nextId, id))
-      rerender()
-      return
-    }
-
-    const recurring = recurringFlows.find((flow) => flow.id === id)
-    if (recurring) {
-      const nextId = createFlowId('recurring')
-      const nextCategory = nextDuplicateDisplayName(
-        recurring.category || 'general',
-        collectDisplayNames()
-      )
-      const clone = {
-        ...recurring,
-        id: nextId,
-        category: nextCategory
-      }
-      recurringFlows = [...recurringFlows, clone]
-      saveCashFlowList(RECURRING_STORAGE_KEY, recurringFlows)
-      persistListStatus(placeItemAfter(listStatus, nextId, id))
-      rerender()
-      return
-    }
-
-    const bundle = instrumentBundles.find((entry) => entry.id === id)
-    if (!bundle) {
-      return
-    }
-
-    const nextLabel = nextDuplicateDisplayName(
-      bundle.label || bundle.instrumentType,
-      collectDisplayNames()
+    applyDuplicateResult(
+      duplicateConfiguredItemState({
+        id,
+        oneTimeFlows,
+        recurringFlows,
+        instrumentBundles,
+        listStatus,
+        createId: createFlowId
+      })
     )
-    const clone = cloneInstrumentBundle(bundle, nextLabel)
-    instrumentBundles = [...instrumentBundles, clone]
-    saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
-    persistListStatus(placeItemAfter(listStatus, clone.id, id))
-    rerender()
-  }
-
-  function growingDisplayNames(extraNames = []) {
-    return [...collectDisplayNames(), ...extraNames]
   }
 
   function duplicateFolder(folderId) {
-    const source = listStatus.folders.find((folder) => folder.id === folderId)
-    if (!source) {
-      return
-    }
-
-    const nextName = nextDuplicateDisplayName(source.name, collectDisplayNames())
-    const childIds = [...(listStatus.folderItemOrder[folderId] || [])]
-    let status = createFolder(listStatus, nextName)
-    const newFolder = status.folders[status.folders.length - 1]
-    status = placeFolderAfter(status, newFolder.id, folderId, 'folder')
-
-    const clonedChildIds = []
-    const extraNames = [nextName]
-
-    for (const childId of childIds) {
-      const oneTime = oneTimeFlows.find((flow) => flow.id === childId)
-      if (oneTime) {
-        const nextId = createFlowId('one')
-        const category = nextDuplicateDisplayName(
-          oneTime.category || 'general',
-          growingDisplayNames(extraNames)
-        )
-        oneTimeFlows = [...oneTimeFlows, { ...oneTime, id: nextId, category }]
-        extraNames.push(category)
-        clonedChildIds.push(nextId)
-        continue
-      }
-
-      const recurring = recurringFlows.find((flow) => flow.id === childId)
-      if (recurring) {
-        const nextId = createFlowId('recurring')
-        const category = nextDuplicateDisplayName(
-          recurring.category || 'general',
-          growingDisplayNames(extraNames)
-        )
-        recurringFlows = [...recurringFlows, { ...recurring, id: nextId, category }]
-        extraNames.push(category)
-        clonedChildIds.push(nextId)
-        continue
-      }
-
-      const bundle = instrumentBundles.find((entry) => entry.id === childId)
-      if (!bundle) {
-        continue
-      }
-      const nextLabel = nextDuplicateDisplayName(
-        bundle.label || bundle.instrumentType,
-        growingDisplayNames(extraNames)
-      )
-      const clone = cloneInstrumentBundle(bundle, nextLabel)
-      instrumentBundles = [...instrumentBundles, clone]
-      extraNames.push(nextLabel)
-      clonedChildIds.push(clone.id)
-    }
-
-    status = {
-      ...status,
-      folderItemOrder: {
-        ...status.folderItemOrder,
-        [newFolder.id]: clonedChildIds
-      }
-    }
-
-    saveCashFlowList(ONE_TIME_STORAGE_KEY, oneTimeFlows)
-    saveCashFlowList(RECURRING_STORAGE_KEY, recurringFlows)
-    saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
-    persistListStatus(status)
-    rerender()
+    applyDuplicateResult(
+      duplicateFolderState({
+        folderId,
+        oneTimeFlows,
+        recurringFlows,
+        instrumentBundles,
+        listStatus,
+        createId: createFlowId
+      })
+    )
   }
 
   const toast = createToastController(appToast)
@@ -1716,7 +1582,7 @@ function initController() {
         }
 
         oneTimeFlows = removeFlowById(oneTimeFlows, id)
-        excludedFlowIds.delete(id)
+        forgetFlow(id)
         persistListStatus(removeItemFromStatus(listStatus, id))
         saveCashFlowList(ONE_TIME_STORAGE_KEY, oneTimeFlows)
 
@@ -1736,7 +1602,7 @@ function initController() {
         }
 
         recurringFlows = removeFlowById(recurringFlows, id)
-        excludedFlowIds.delete(id)
+        forgetFlow(id)
         persistListStatus(removeItemFromStatus(listStatus, id))
         saveCashFlowList(RECURRING_STORAGE_KEY, recurringFlows)
 
@@ -1771,7 +1637,7 @@ function initController() {
         }
 
         instrumentBundles = removeFlowById(instrumentBundles, id)
-        excludedFlowIds.delete(id)
+        forgetFlow(id)
         persistListStatus(removeItemFromStatus(listStatus, id))
         saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
 
@@ -2433,8 +2299,7 @@ function initController() {
         oneTimeFlows = imported.oneTimeFlows
         recurringFlows = imported.recurringFlows
         instrumentBundles = imported.instrumentBundles
-        excludedFlowIds.clear()
-        excludedFolderIds.clear()
+        clearIncludeSession()
         listStatus = normalizeListStatus(imported.listStatus || emptyListStatus())
         persistListStatus(listStatus)
         saveCashFlowList(ONE_TIME_STORAGE_KEY, oneTimeFlows)

@@ -10,7 +10,7 @@ import {
 } from './controller/chart-viewport.js'
 import { buildListOutline } from './list-status.js'
 import { bindDraggable, bindDropSurface, cancelActiveListDrag } from './list-dnd.js'
-import { expandRecurringFlows } from './recurrence.js'
+import { computeRecurringLifetimeTotal } from './recurrence.js'
 
 const LIST_AMOUNT_FRACTION_DIGITS = 0
 
@@ -19,28 +19,6 @@ function signedFlowSum(flows) {
     const amount = Number(flow?.amount) || 0
     return sum + (flow?.direction === 'inflow' ? amount : -amount)
   }, 0)
-}
-
-function computeRecurringLifetimeTotal(flow) {
-  const hasOccurrences =
-    Number.isInteger(Number(flow?.occurrences)) && Number(flow.occurrences) > 0
-  const endDate =
-    typeof flow?.endDate === 'string' && flow.endDate.trim() ? flow.endDate.trim() : undefined
-  if (!hasOccurrences && !endDate) {
-    return undefined
-  }
-
-  const startDate = String(flow.startDate || '').trim()
-  if (!startDate) {
-    return undefined
-  }
-
-  try {
-    const rangeEnd = endDate || '9999-12-31'
-    return signedFlowSum(expandRecurringFlows(flow, startDate, rangeEnd))
-  } catch {
-    return undefined
-  }
 }
 
 function buildConfiguredRows(

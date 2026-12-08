@@ -33,6 +33,7 @@ import {
   setFolderCollapsed
 } from './list-status.js'
 import { nextDuplicateDisplayName } from './duplicate-name.js'
+import { isEffectivelyIncluded as isItemEffectivelyIncluded } from './list-include.js'
 import { buildConfiguredRows } from './render.js'
 import {
   normalizeInstrumentBundles,
@@ -474,14 +475,7 @@ function initController() {
   }
 
   function isEffectivelyIncluded(id) {
-    if (!isFlowIncluded(id)) {
-      return false
-    }
-    const folderId = folderIdForItem(id)
-    if (folderId && !isFolderIncluded(folderId)) {
-      return false
-    }
-    return true
+    return isItemEffectivelyIncluded(isFlowIncluded(id), folderIdForItem(id), isFolderIncluded)
   }
 
   function collectDisplayNames() {

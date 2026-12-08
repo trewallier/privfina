@@ -76,7 +76,11 @@ describe('list-dnd helpers', () => {
     const child = (folderId, top, height) => {
       const node = {
         dataset: { dropTarget: 'folder-item', folderId },
-        getBoundingClientRect: () => ({ top, height, bottom: top + height })
+        getClientRects: () =>
+          height > 0 || top > 0
+            ? [{ top, height, bottom: top + height, width: 100, left: 0, right: 100 }]
+            : [],
+        getBoundingClientRect: () => ({ top, height, width: height > 0 ? 100 : 0, bottom: top + height })
       }
       return node
     }
@@ -110,6 +114,38 @@ describe('list-dnd helpers', () => {
         110
       )
     ).toEqual({ type: 'folder', folderId: 'f1', index: 1 })
+  })
+
+  it('ignores CSS-hidden dual-surface folder-item nodes when resolving insert index', () => {
+    const hidden = (folderId) => ({
+      dataset: { dropTarget: 'folder-item', folderId },
+      getClientRects: () => [],
+      getBoundingClientRect: () => ({ top: 0, height: 0, width: 0, bottom: 0 })
+    })
+    const visible = (folderId, top, height) => ({
+      dataset: { dropTarget: 'folder-item', folderId },
+      getClientRects: () => [{ top, height, bottom: top + height, width: 120, left: 0, right: 120 }],
+      getBoundingClientRect: () => ({ top, height, width: 120, bottom: top + height })
+    })
+
+    // Table (hidden) precedes cards (visible), matching #configured-section mount order.
+    const root = {
+      querySelectorAll(selector) {
+        if (selector !== '[data-drop-target="folder-item"]') {
+          return []
+        }
+        return [
+          hidden('f1'),
+          hidden('f1'),
+          visible('f1', 200, 40),
+          visible('f1', 250, 40)
+        ]
+      }
+    }
+
+    expect(resolveFolderDropIndex(root, 'f1', 210, 2)).toBe(0)
+    expect(resolveFolderDropIndex(root, 'f1', 255, 2)).toBe(1)
+    expect(resolveFolderDropIndex(root, 'f1', 300, 2)).toBe(2)
   })
 
   it('clamps ghost origin inside the viewport so drag chrome cannot widen the page', () => {

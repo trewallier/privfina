@@ -108,6 +108,26 @@ function readDropTarget(element) {
 }
 
 /**
+ * True when a drop node is geometrically laid out. Table + cards both mount under
+ * `#configured-section`; the CSS-hidden surface still matches querySelectorAll but
+ * reports empty client rects — those must not affect insert indices.
+ */
+function isLaidOutDropNode(node) {
+  if (!node) {
+    return false
+  }
+  if (typeof node.getClientRects === 'function') {
+    try {
+      return node.getClientRects().length > 0
+    } catch {
+      // Fall through to bounding-rect check for odd hosts.
+    }
+  }
+  const rect = typeof node.getBoundingClientRect === 'function' ? node.getBoundingClientRect() : null
+  return Boolean(rect && (Number(rect.width) > 0 || Number(rect.height) > 0))
+}
+
+/**
  * When dropping on folder chrome (not a child row), compute insert-before index
  * from pointer Y vs visible folder-item midpoints. Collapsed folders keep the
  * fallback index (append). Empty expanded folders insert at 0.
@@ -123,11 +143,11 @@ function resolveFolderDropIndex(root, folderId, clientY, fallbackIndex) {
   }
 
   const children = [...scope.querySelectorAll('[data-drop-target="folder-item"]')].filter(
-    (node) => node.dataset.folderId === folderId
+    (node) => node.dataset.folderId === folderId && isLaidOutDropNode(node)
   )
 
   if (!children.length) {
-    // Collapsed: no visible children → keep append fallback. Empty expanded → 0.
+    // Collapsed / no laid-out children → keep append fallback. Empty expanded → 0.
     return Number.isInteger(fallbackIndex) ? fallbackIndex : 0
   }
 
@@ -793,6 +813,7 @@ export {
   bindDropSurface,
   cancelActiveListDrag,
   clampGhostOrigin,
+  isLaidOutDropNode,
   parseDragPayload,
   readDropTarget,
   refineDropTarget,

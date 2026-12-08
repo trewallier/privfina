@@ -235,7 +235,7 @@ Acceptance criteria
 - [x] Item order and folder collapsed state persist in browser `listStatus` and are saved/restored by export/import JSON (schema v5 `data.listStatus`).
 - [x] Deleting a folder moves its items back to the root list without deleting the flows.
 - [x] Users can toggle a folder include/exclude eye; the chart includes a child flow only when both the folder and the item are included (session-only; not exported).
-- [x] Users can duplicate any configured item or folder; the copy is inserted immediately below the source with a display-name letter suffix starting at ` B` (next alphabet label when a suffix already exists; after `Z` continues `AA`…); duplicating a folder deep-copies its children with new IDs.
+- [x] Users can duplicate any configured item or folder; the copy is inserted immediately below the source with a display-name letter suffix starting at ` B` (any trailing ASCII letter token after whitespace counts as a suffix, so `Plan A` → `Plan B`; after `Z` continues `AA`…); duplicating a folder deep-copies its children with new IDs.
 - [x] Dropping an item onto a folder inserts at the pointer position among visible children (not always at the bottom); collapsed/empty folders still accept membership.
 - [x] Configured-list characteristic amounts use whole-forint precision; recurring/salary/subscription cards show period amount above and ∑ lifetime total below when the schedule is bounded; loan/investment/home-savings totals sum all generated cash flows including fee legs.
 - [x] Evaluation-result cache covers recurring evaluate/expand and instrument range slices, with explicit invalidation on definition/bundle mutations.

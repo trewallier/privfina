@@ -1,5 +1,9 @@
 /**
  * Display-name letter suffixes for duplicate actions (` B` … `Z`, then `AA` …).
+ *
+ * Any trailing ASCII letter token after whitespace counts as a suffix
+ * (`Rent B`, `Plan A`). Duplicating `Plan A` therefore yields `Plan B`, not
+ * `Plan A B` — intentional product rule for the letter-label sequence.
  */
 
 const SUFFIX_PATTERN = /^(.*?)(?:\s+([A-Z]+))?$/

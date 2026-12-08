@@ -360,7 +360,9 @@ function renderFolderActionButtons(folder) {
 
 function appendItemTableRow(tbody, rowData, handlers, dnd, meta = {}) {
   const row = document.createElement('tr')
-  row.className = meta.nested ? 'flow-item-row is-nested' : 'flow-item-row'
+  const nestedClass = meta.nested ? ' is-nested' : ''
+  const folderExcludedClass = meta.folderExcluded ? ' is-folder-excluded' : ''
+  row.className = `flow-item-row${nestedClass}${folderExcludedClass}`
   row.dataset.id = rowData.id
   row.dataset.itemId = rowData.id
   if (meta.folderId) {
@@ -421,10 +423,12 @@ function appendFolderTableRows(tbody, folderEntry, handlers, dnd, rootIndex) {
   tbody.appendChild(header)
 
   if (!folder.collapsed) {
+    const folderExcluded = folder.included === false
     items.forEach((rowData, index) => {
       appendItemTableRow(tbody, rowData, handlers, dnd, {
         nested: true,
         folderId: folder.id,
+        folderExcluded,
         index
       })
     })
@@ -461,7 +465,9 @@ function renderConfiguredTable(options) {
 
 function appendItemCard(container, rowData, handlers, dnd, meta = {}) {
   const card = document.createElement('article')
-  card.className = meta.nested ? 'flow-card is-nested' : 'flow-card'
+  const nestedClass = meta.nested ? ' is-nested' : ''
+  const folderExcludedClass = meta.folderExcluded ? ' is-folder-excluded' : ''
+  card.className = `flow-card${nestedClass}${folderExcludedClass}`
   card.dataset.id = rowData.id
   card.dataset.type = rowData.type
   card.dataset.itemId = rowData.id
@@ -525,10 +531,12 @@ function appendFolderCard(container, folderEntry, handlers, dnd, rootIndex) {
 
   const children = block.querySelector('.folder-children')
   if (!folder.collapsed) {
+    const folderExcluded = folder.included === false
     items.forEach((rowData, index) => {
       appendItemCard(children, rowData, handlers, dnd, {
         nested: true,
         folderId: folder.id,
+        folderExcluded,
         index
       })
     })

@@ -26,4 +26,9 @@ describe('duplicate-name', () => {
     expect(nextDuplicateDisplayName('Rent', ['Rent B', 'Rent C'])).toBe('Rent D')
     expect(nextDuplicateDisplayName('Rent Z', ['Rent Z'])).toBe('Rent AA')
   })
+
+  it('treats any trailing letter token as a suffix (Plan A → Plan B)', () => {
+    expect(nextDuplicateDisplayName('Plan A', ['Plan A'])).toBe('Plan B')
+    expect(nextDuplicateDisplayName('Series B', ['Series B'])).toBe('Series C')
+  })
 })

@@ -170,7 +170,35 @@ function bindRowActions(root, rowData, handlers) {
   })
 }
 
-function renderActionButtons(rowData) {
+function includeToggleCopy(rowData, { folderExcluded = false } = {}) {
+  if (folderExcluded) {
+    if (rowData.included) {
+      return {
+        label: 'Item included, but folder is excluded from cumulative summary',
+        title: 'Folder exclude gates this item off the chart. Toggle item include, or include the folder.'
+      }
+    }
+    return {
+      label: 'Item excluded; folder is also excluded from cumulative summary',
+      title: 'Item and folder are both excluded from the chart. Include the folder and this item to show it.'
+    }
+  }
+
+  if (rowData.included) {
+    return {
+      label: 'Exclude from cumulative summary',
+      title: 'Exclude from cumulative summary'
+    }
+  }
+
+  return {
+    label: 'Include in cumulative summary',
+    title: 'Include in cumulative summary'
+  }
+}
+
+function renderActionButtons(rowData, { folderExcluded = false } = {}) {
+  const includeCopy = includeToggleCopy(rowData, { folderExcluded })
   return `
     <div class="row-actions">
       <button
@@ -178,8 +206,8 @@ function renderActionButtons(rowData) {
         data-id="${rowData.id}"
         data-type="${rowData.type}"
         type="button"
-        aria-label="${rowData.included ? 'Exclude from cumulative summary' : 'Include in cumulative summary'}"
-        title="${rowData.included ? 'Exclude from cumulative summary' : 'Include in cumulative summary'}"
+        aria-label="${escapeHtml(includeCopy.label)}"
+        title="${escapeHtml(includeCopy.title)}"
       >${renderActionIcon('include', rowData.included)}</button>
       <button
         class="icon-button action-duplicate"
@@ -383,7 +411,7 @@ function appendItemTableRow(tbody, rowData, handlers, dnd, meta = {}) {
       <td>${renderAmountCell(rowData)}</td>
       <td>${escapeHtml(rowData.category)}</td>
       <td class="action-col">
-        ${renderActionButtons(rowData)}
+        ${renderActionButtons(rowData, { folderExcluded: Boolean(meta.folderExcluded) })}
       </td>
     `
 
@@ -490,7 +518,7 @@ function appendItemCard(container, rowData, handlers, dnd, meta = {}) {
       </div>
       <p class="flow-card-meta">${escapeHtml(formatDateSummary(rowData))}</p>
       <div class="flow-card-actions">
-        ${renderActionButtons(rowData)}
+        ${renderActionButtons(rowData, { folderExcluded: Boolean(meta.folderExcluded) })}
       </div>
     `
 

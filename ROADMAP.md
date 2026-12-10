@@ -248,7 +248,8 @@ Out of scope for §5g
 - [ ] Add import and export helpers for CSV or spreadsheet workflows.
 - [ ] Define Node package management and update strategy (ADR required)
 - [x] Add GitHub Actions CI/CD workflows for build, test, and deploy
-- [x] Harden PR CI vs Pages deploy (read-only `ci.yml`, official Pages Actions deploy, SHA-pinned Actions) per ADR 0007 — playbook: [`docs/dev-playbooks/ci-and-supply-chain.md`](docs/dev-playbooks/ci-and-supply-chain.md)
+- [x] Harden PR CI vs Pages deploy (read-only `ci.yml`, official Pages Actions deploy, Actions pinned via workflow dependency lockfile) per ADR 0007 / 0054 — playbook: [`docs/dev-playbooks/ci-and-supply-chain.md`](docs/dev-playbooks/ci-and-supply-chain.md)
+- [x] Adopt GitHub Actions [workflow dependency lockfiles](https://docs.github.com/en/actions/how-tos/secure-your-work/lock-workflow-dependencies) (`.github/workflows/actions.lock` + `actions-lock` verify job) per ADR 0054
 - [x] Define supply-chain security policy: Dependabot (npm + Actions), CodeQL, lockfile + `npm ci`, `SECURITY.md` / private reporting; signing deferred with Node package ADR
 - [x] Harden market-data workflow runtime installs: pin `ubuntu-26.04`, SHA256-verify + cache Poppler debs, App token `client-id` (clear `app-id` warning), lockfile-local `tsx` — playbook §E
 - [ ] Document update strategy and release process (patch/minor/major cadence)

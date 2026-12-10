@@ -1,6 +1,6 @@
 # 0007 — Security basics for public repositories and CI workflows
 
-Status: accepted
+Status: accepted (Action pinning mechanism superseded in part by [ADR 0054](0054-workflow-dependency-lockfiles.md) — workflow dependency lockfile + release tags in YAML)
 
 Date: 2026-06-10
 

@@ -7,6 +7,7 @@ Implements [ADR 0007](../adr/0007-security-basics-public-repo-workflows-guardrai
 | Workflow | File | When | Job / check name | Privileges |
 | --- | --- | --- | --- | --- |
 | CI | [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) | PR / push targeting **repository default branch** | **`validate`**, **`e2e`** (Playwright Chromium smoke; ADR 0043) | top-level deny; jobs `contents: read` |
+| Actions lockfile | [`.github/workflows/actions-lock.yml`](../../.github/workflows/actions-lock.yml) | same | **`actions-lock`** (`gh-actions-lock --verify`; ADR 0054) | top-level deny; job `contents: read` |
 | CodeQL | [`.github/workflows/codeql.yml`](../../.github/workflows/codeql.yml) | same + weekly schedule | **`Analyze`** | top-level deny; job `contents`/`actions` read + `security-events: write` |
 | Deploy | [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml) | push to **repository default branch** only | build (+ materialize `market-data` tip) + deploy | top-level deny; build read; deploy `pages: write` + `id-token: write` |
 | Market data | [`.github/workflows/market-data.yml`](../../.github/workflows/market-data.yml) | daily schedule + `workflow_dispatch` (not every default-branch push) | **`ingest`** (read) → artifact → **`push`** (App token) | top-level deny; ingest `contents: read` on `ubuntu-26.04` (ÁKK + allampapir.hu prices + retailInterest kamatok + KSH ara0040 CSV + MNB `bubor2.xls` + MNB elszámolásforgalmi XLSX + WebKincstár daily price PDFs + ÁKK `getPublicOfferings` / offering PDFs ≤20 per family; pinned hash-verified Poppler); push uses GitHub App installation token (`client-id` var) only; no PR to default branch; skips full app `validate` (ADR 0034 / 0035 / 0036 / 0037 / 0039 / 0041 / 0042 / 0045 / 0046 / ROADMAP §6b–§6e / §6h / §6k / §6n / §6o / §6p) |
@@ -17,7 +18,7 @@ Implements [ADR 0007](../adr/0007-security-basics-public-repo-workflows-guardrai
 2. **Default branch, not hardcoded `master`** — `on.pull_request` / `on.push` branch filters cannot use expressions. Jobs gate with `github.event.repository.default_branch` (`github.base_ref` for PRs, `github.ref_name` for pushes) so a default-branch rename does not require editing triggers.
 3. **Shallow checkout** — `actions/checkout` with `fetch-depth: 1` and `persist-credentials: false` everywhere (no full history; no leftover credentials).
 4. **Never** `pull_request_target`. Untrusted PR code must not run with write tokens or deploy credentials.
-5. Pin every `uses:` to a **full commit SHA** with a version comment.
+5. Pin Actions via [`.github/workflows/actions.lock`](../../.github/workflows/actions.lock) (ADR 0054). Workflow `uses:` lines use **full release tags** (for example `actions/checkout@v7.0.1`); never edit the lockfile by hand — run `gh actions-lock` after adding/changing `uses:` (see [Lock workflow dependencies](https://docs.github.com/en/actions/how-tos/secure-your-work/lock-workflow-dependencies)).
 
 ## Contributor checklist
 
@@ -27,7 +28,7 @@ Implements [ADR 0007](../adr/0007-security-basics-public-repo-workflows-guardrai
 4. Do not add custom secrets to workflows; the SPA needs none for Pages.
 5. When editing workflows: keep the invariants above; CODEOWNERS will request maintainer review ([`.github/CODEOWNERS`](../../.github/CODEOWNERS)).
 6. EBKM diagnosis / probe suites under [`tests/exploratory/`](../../tests/exploratory/) are **not** part of `npm test` / CI. Run them only when working that diagnosis: `npm run test:exploratory`.
-7. Playwright UI smoke lives under [`e2e/`](../../e2e/) and is **not** part of `npm test`. Formula / YAML parity stays in Vitest. Local: `npx playwright install chromium` once, then `npm run test:e2e` (builds + previews). The CI **`e2e`** job caches Chromium at `~/.cache/ms-playwright` with key `playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}` (SHA-pinned `actions/cache`, same pattern as Poppler): **miss** → `npx playwright install --with-deps chromium`; **hit** → `npx playwright install-deps chromium` only. CI builds `dist-web` in a prior step and runs preview-only via `webServer`; keep `workers: 1` while smoke stays localStorage-heavy / fixture-bound.
+7. Playwright UI smoke lives under [`e2e/`](../../e2e/) and is **not** part of `npm test`. Formula / YAML parity stays in Vitest. Local: `npx playwright install chromium` once, then `npm run test:e2e` (builds + previews). The CI **`e2e`** job caches Chromium at `~/.cache/ms-playwright` with key `playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}` (lockfile-pinned `actions/cache`, same pattern as Poppler): **miss** → `npx playwright install --with-deps chromium`; **hit** → `npx playwright install-deps chromium` only. CI builds `dist-web` in a prior step and runs preview-only via `webServer`; keep `workers: 1` while smoke stays localStorage-heavy / fixture-bound.
 
 ## Maintainer checklist (one-time + ongoing)
 
@@ -45,6 +46,7 @@ Implements [ADR 0007](../adr/0007-security-basics-public-repo-workflows-guardrai
 3. Require status checks to pass before merging, and require branches to be up to date:
    - `validate` (workflow **CI**)
    - `e2e` (workflow **CI**, Playwright Chromium smoke) — enable after the first green `e2e` run so the check name is available (ADR 0043 / ROADMAP §6)
+   - `actions-lock` (workflow **Actions lockfile**) — enable after the first green `actions-lock` run so the check name is available (ADR 0054)
    - `Analyze` (workflow **CodeQL**) — enable after the first green CodeQL run so the check name is available
 4. Require at least one approving review (use admin bypass sparingly on a solo-maintained repo).
 5. Restrict who can push to matching branches (no direct contributor pushes to the default branch).
@@ -63,7 +65,7 @@ Implements [ADR 0007](../adr/0007-security-basics-public-repo-workflows-guardrai
 ### D. Reviewing Dependabot / workflow PRs
 
 1. Require green **`validate`** and **`e2e`** (and CodeQL when required) before merge.
-2. For `github-actions` bumps: confirm the PR updates the **SHA pin** (and version comment), not only a tag.
+2. For `github-actions` bumps: confirm the PR updates both the workflow **release tag** and [`.github/workflows/actions.lock`](../../.github/workflows/actions.lock) (`commit` / rare `owner_id`/`repo_id`). Dependabot regenerates lockfile entries for onboarded workflows; treat a changed `commit` like any other dependency bump.
 3. Prefer first-party or widely audited Actions; avoid new third-party Actions without explicit vetting (ADR 0007).
 4. Do not expand deploy privileges to PR events.
 
@@ -99,7 +101,7 @@ Follow GitHub’s least-privilege guidance: keep the default `GITHUB_TOKEN` read
 6. Unchanged digests → green, `push` skipped. Push is non-`--force`. `concurrency.cancel-in-progress: false`. Smoke with `workflow_dispatch` after merge + App setup.
 7. **Pages materialization (ROADMAP §6b / §6f):** `deploy.yml` resolves whether `market-data` exists (same `resolve-branch` helper as ingest), checks out that tip only when present (sparse `data/market/v2`), and copies it into `dist-web/data/market/v2/` for same-origin SPA `fetch`. Soft-fail with a warning if resolve/checkout/tree is unavailable so product Pages still deploys; the SPA degrades to manual entry. **§6f cutover checklist after merging ADR 0038 code:** (1) `workflow_dispatch` Market data ingest, (2) confirm `market-data` tip has `data/market/v2/manifest.json` (first run lifts `v1` quotes / drops `prem` / joins coupons), (3) confirm `GET /privfina/data/market/v2/manifest.json` returns 200 on live Pages. Push job clears prior `v2` before artifact extract so orphan coupons/quotes cannot linger.
 8. Local dry-run: `npm run market-data:ingest -- --help`.
-9. Optional later: Actions **workflow dependency lockfiles**; enforce CODEOWNERS required reviews on `.github/workflows/**` when multi-maintainer review is available.
+9. **Workflow dependency lockfiles (ADR 0054):** [`.github/workflows/actions.lock`](../../.github/workflows/actions.lock) is committed and verified by the **`actions-lock`** job. Install the CLI extension with `gh extension install github/gh-actions-lock` (upgrade: `gh extension upgrade gh-actions-lock`). After editing any workflow `uses:`, run `gh actions-lock` from the repo root and commit the lockfile with the workflow change. Never hand-edit `actions.lock`. Org/enterprise **Require lockfile** policy remains optional (GitHub Enterprise Cloud). Keep CODEOWNERS required reviews on `.github/workflows/**` when multi-maintainer review is available (`.github/workflows/` already covers `actions.lock`).
 10. `refs/inflation.json` (ADR 0037 / ROADMAP §6e) is published from KSH `ara0040.csv` (Összesen only; append-first). `refs/bubor.json` (ADR 0045 / ROADMAP §6o) is published from MNB `bubor2.xls` (canonical tenors; append-first; full history on first tip; raw XLS never committed). `refs/settlement-calendar.json` (ADR 0046 / ROADMAP §6p) is published from MNB elszámolásforgalmi XLSX calendars (`HU-VIBER` `closed`/`open` exceptions; year-replace on newer source digest; raw XLSX never committed). SheetJS CE for those spreadsheet parses is installed as a **CDN tarball** (`xlsx@0.20.3` from `cdn.sheetjs.com` in root `devDependencies`) — not the frozen npm `xlsx@0.18.5` — and stays Actions/tooling-only (never in the Vite SPA graph). SchemaVersion 2 publishes kamatok into `families/{fam}/coupons/<id>.json` + series `offered` (ADR 0038 / ROADMAP §6f) — not flat `refs/retail-interest.json`. `refs/price-calendar.json` (ADR 0039 / ROADMAP §6h) records WebKincstár report×datum status (`priced` / `no_price` / `fetch_failed`) with source attribution / accuracy disclaimer; raw PDFs are never committed. `refs/offering-archive.json` + `families/{fam}/offerings/<id>.json` (ADR 0041 / ROADMAP §6k) capture ÁKK nyilvános ajánlattétel sale windows / payment dates (raw offering PDFs never committed; ≤20 PDF downloads per family per run). Optional later: `refs/dkj-base.json` (BMÁP DKJ-base remains manual until a source is named).
 
 ## Explicit non-goals (for now)

@@ -978,7 +978,8 @@ function resolveChartLines(options, theme) {
     return options.lines.map((line, index) => ({
       key: line.key,
       label: line.label || line.key,
-      color: line.color || palette[index] || theme.series
+      color: line.color || palette[index] || theme.series,
+      ...(line.dashAfterDate ? { dashAfterDate: String(line.dashAfterDate) } : {})
     }))
   }
   return [
@@ -988,6 +989,35 @@ function resolveChartLines(options, theme) {
       color: theme.series
     }
   ]
+}
+
+/** Projected overlay segment dash pattern (matches crosshair visual language). */
+const SERIES_PROJECTED_DASHARRAY = '4 3'
+
+/**
+ * Split a series into observed (date <= frontier) and projected (date >= frontier)
+ * windows so hold/linear paths join continuously at the frontier day.
+ */
+function splitSeriesAtDashFrontier(series, dashAfterDate) {
+  if (!dashAfterDate || !Array.isArray(series) || !series.length) {
+    return { observed: series, projected: [] }
+  }
+  const frontier = String(dashAfterDate)
+  const observed = []
+  const projected = []
+  for (const point of series) {
+    const date = String(point?.date || '')
+    if (!date) {
+      continue
+    }
+    if (date <= frontier) {
+      observed.push(point)
+    }
+    if (date >= frontier) {
+      projected.push(point)
+    }
+  }
+  return { observed, projected }
 }
 
 function renderChart(series, container, options = {}) {
@@ -1092,9 +1122,31 @@ function renderChart(series, container, options = {}) {
       : ''
   const lineMarkup = lines
     .map((line) => {
-      const path = buildSeriesPath(plotSeries, xScale, yScale, line.key, pathStyle)
       const stroke = sanitizeCssColor(line.color, theme.series)
-      return `<path class="series-line" data-series-key="${escapeHtml(line.key)}" d="${path}" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round" />`
+      const keyAttr = escapeHtml(line.key)
+      const dashAfterDate = line.dashAfterDate ? String(line.dashAfterDate) : ''
+      if (!dashAfterDate) {
+        const path = buildSeriesPath(plotSeries, xScale, yScale, line.key, pathStyle)
+        if (!path) {
+          return ''
+        }
+        return `<path class="series-line" data-series-key="${keyAttr}" d="${path}" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round" />`
+      }
+      const { observed, projected } = splitSeriesAtDashFrontier(plotSeries, dashAfterDate)
+      const solidPath = buildSeriesPath(observed, xScale, yScale, line.key, pathStyle)
+      const dashedPath = buildSeriesPath(projected, xScale, yScale, line.key, pathStyle)
+      const parts = []
+      if (solidPath) {
+        parts.push(
+          `<path class="series-line" data-series-key="${keyAttr}" data-series-segment="observed" d="${solidPath}" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round" />`
+        )
+      }
+      if (dashedPath) {
+        parts.push(
+          `<path class="series-line series-line-projected" data-series-key="${keyAttr}" data-series-segment="projected" d="${dashedPath}" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="${SERIES_PROJECTED_DASHARRAY}" />`
+        )
+      }
+      return parts.join('')
     })
     .join('')
 

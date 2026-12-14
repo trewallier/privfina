@@ -184,6 +184,44 @@ describe('renderChart multi-line plumbing', () => {
     expect(container.innerHTML).not.toContain('class="series-area"')
   })
 
+  it('splits a series into solid observed and dashed projected segments at dashAfterDate', () => {
+    const container = { innerHTML: '', querySelector: () => null, setAttribute: () => {} }
+    const theme = readChartThemeColors()
+    renderChart(
+      [
+        { date: '2024-01-01', cumulativeTotal: 100, inflationRebased: 100 },
+        { date: '2024-02-01', cumulativeTotal: 110, inflationRebased: 108 },
+        { date: '2024-03-01', cumulativeTotal: 120, inflationRebased: 115 },
+        { date: '2024-04-01', cumulativeTotal: 130, inflationRebased: 122 }
+      ],
+      container,
+      {
+        width: 640,
+        height: 280,
+        lines: [
+          {
+            key: 'inflationRebased',
+            label: 'Inflation-adjusted',
+            color: theme.seriesInflation,
+            dashAfterDate: '2024-02-01'
+          }
+        ]
+      }
+    )
+
+    expect(container.innerHTML).toContain('data-series-segment="observed"')
+    expect(container.innerHTML).toContain('data-series-segment="projected"')
+    expect(container.innerHTML).toContain('series-line-projected')
+    expect(container.innerHTML).toMatch(
+      /data-series-segment="projected"[^>]*stroke-dasharray="4 3"/
+    )
+    const observedPath = container.innerHTML.match(
+      /<path class="series-line"[^>]*data-series-segment="observed"[^>]*>/
+    )?.[0]
+    expect(observedPath).toBeTruthy()
+    expect(observedPath).not.toContain('stroke-dasharray')
+  })
+
   it('uses crosshair tooltipText and values for multi-series tooltips', () => {
     const tooltip = { hidden: true, textContent: '', style: { left: '', top: '' } }
     const lineX = { setAttribute() {} }

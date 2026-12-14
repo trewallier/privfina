@@ -30,8 +30,15 @@ describe('constant-currency chart adapter', () => {
   })
 
   it('keeps mid-range BUBOR overlay when the series leads before the first fixing', () => {
-    // Fixture 3M first fixing is 2026-08-19. Leading Jan–Jun days lack A(d); T is covered.
-    const merged = mergeConstantCurrencyOverlays({
+    // Sparse 3M: first fixing 2026-08-19. Leading Jan–Jun lack A(d); T is covered.
+    const thinBubor = {
+      ...buborFixture,
+      series: {
+        ...buborFixture.series,
+        '3M': { cols: ['date', 'pct'], rows: [['2026-08-19', 5.5]] }
+      }
+    }
+    const { series: merged, dashAfterByKey } = mergeConstantCurrencyOverlays({
       cumulativeSeries: [
         { date: '2026-01-15', cumulativeTotal: 100, positionValue: 100 },
         { date: '2026-06-15', cumulativeTotal: 80, positionValue: 80 },
@@ -41,7 +48,7 @@ describe('constant-currency chart adapter', () => {
       referenceDate: '2026-09-01',
       buborTenor: '3M',
       inflationFile: null,
-      buborFile: buborFixture
+      buborFile: thinBubor
     })
     expect(merged[0].buborRebased).toBeUndefined()
     expect(merged[1].buborRebased).toBeUndefined()
@@ -49,9 +56,12 @@ describe('constant-currency chart adapter', () => {
     expect(merged[3].buborRebased).toEqual(expect.any(Number))
     expect(merged[3].buborRebased).not.toBe(95)
     expect(merged[0].cumulativeTotal).toBe(100)
+    // Oct 20 is after the only fixing → projected dash frontier.
+    expect(dashAfterByKey.buborRebased).toBe('2026-08-19')
+    expect(merged[3].date > dashAfterByKey.buborRebased).toBe(true)
   })
 
-  it('suffix-truncates inflation after a mom coverage hole and skips leading gaps', () => {
+  it('projects inflation past a historical mom gap via tip LOCF and sets dash frontier', () => {
     const thinInflation = {
       ...inflationFixture,
       series: {
@@ -61,13 +71,13 @@ describe('constant-currency chart adapter', () => {
           rows: [
             ['2026-01', 0.2],
             ['2026-02', 0.1],
-            // gap March
+            // gap March — contiguous chain ends at Feb; April published row is not joined
             ['2026-04', 0.3]
           ]
         }
       }
     }
-    const merged = mergeConstantCurrencyOverlays({
+    const { series: merged, dashAfterByKey } = mergeConstantCurrencyOverlays({
       cumulativeSeries: [
         { date: '2025-12-15', cumulativeTotal: 10, positionValue: 10 },
         { date: '2026-01-15', cumulativeTotal: 20, positionValue: 20 },
@@ -82,9 +92,11 @@ describe('constant-currency chart adapter', () => {
     expect(merged[0].inflationRebased).toBeUndefined()
     expect(merged[1].inflationRebased).toBeCloseTo(20, 8)
     expect(merged[2].inflationRebased).toEqual(expect.any(Number))
-    // March is missing from the contiguous mom chain → suffix truncate (April not invented).
-    expect(merged[3].inflationRebased).toBeUndefined()
-    expect(merged[4].inflationRebased).toBeUndefined()
+    // Tip LOCF from Feb mom projects March/April (published April after the hole is unused).
+    expect(merged[3].inflationRebased).toEqual(expect.any(Number))
+    expect(merged[4].inflationRebased).toEqual(expect.any(Number))
+    expect(dashAfterByKey.inflationRebased).toBe('2026-02-28')
+    expect(merged[3].date > dashAfterByKey.inflationRebased).toBe(true)
   })
 
   it('switches BUBOR tenor and changes the overlay when fixings differ', () => {
@@ -112,13 +124,14 @@ describe('constant-currency chart adapter', () => {
       buborTenor: '6M',
       buborFile: dualTenor
     })
-    expect(threeM[0].buborRebased).toBeCloseTo(100, 8)
-    expect(sixM[0].buborRebased).toBeCloseTo(100, 8)
-    expect(threeM[1].buborRebased).not.toBeCloseTo(Number(sixM[1].buborRebased), 8)
+    expect(threeM.series[0].buborRebased).toBeCloseTo(100, 8)
+    expect(sixM.series[0].buborRebased).toBeCloseTo(100, 8)
+    expect(threeM.series[1].buborRebased).not.toBeCloseTo(Number(sixM.series[1].buborRebased), 8)
+    expect(threeM.dashAfterByKey.buborRebased).toBe('2026-08-19')
   })
 
   it('soft-fails to no overlay keys when refs are missing', () => {
-    const merged = mergeConstantCurrencyOverlays({
+    const { series: merged, dashAfterByKey } = mergeConstantCurrencyOverlays({
       cumulativeSeries: [{ date: '2026-01-15', cumulativeTotal: 50, positionValue: 50 }],
       referenceDate: '2026-01-15',
       inflationFile: null,
@@ -127,5 +140,6 @@ describe('constant-currency chart adapter', () => {
     expect(merged[0].inflationRebased).toBeUndefined()
     expect(merged[0].buborRebased).toBeUndefined()
     expect(merged[0].cumulativeTotal).toBe(50)
+    expect(dashAfterByKey).toEqual({})
   })
 })

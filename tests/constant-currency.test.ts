@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   buildBuborAccumulation,
   buildMomChainIndex,
+  buildMomChainIndexWithLocfProjection,
   buildRebasedSeries,
   buborFactorOnDay,
+  buborObservationFrontier,
   cpiIndexOnDay,
   createDefaultConstantCurrencyRebasePolicy,
+  lastIsoDayOfYearMonth,
   mergeRebasedOverlaysIntoCumulativeSeries
 } from '../src/finance_engine/engine'
 
@@ -47,6 +50,69 @@ describe('cpiIndexOnDay', () => {
   it('returns null for months absent from the chain', () => {
     expect(cpiIndexOnDay(chain, '2024-03-01')).toBeNull()
     expect(cpiIndexOnDay(chain, '2023-12-31')).toBeNull()
+  })
+})
+
+describe('buildMomChainIndexWithLocfProjection', () => {
+  it('extends past the tip with last mom % and reports observation frontier', () => {
+    const projected = buildMomChainIndexWithLocfProjection(
+      [
+        ['2024-01', 1],
+        ['2024-02', 2]
+      ],
+      { throughYm: '2024-04' }
+    )
+    expect(projected.lastObservationYm).toBe('2024-02')
+    expect(projected.lastObservationDate).toBe('2024-02-29')
+    expect(lastIsoDayOfYearMonth('2024-02')).toBe('2024-02-29')
+    expect(projected.tipMomPct).toBe(2)
+    expect(projected.chain.map((point) => point.ym)).toEqual([
+      '2024-01',
+      '2024-02',
+      '2024-03',
+      '2024-04'
+    ])
+    const feb = projected.chain[1].index
+    expect(projected.chain[2].index).toBeCloseTo(feb * 1.02, 10)
+    expect(projected.chain[3].index).toBeCloseTo(feb * 1.02 * 1.02, 10)
+    expect(cpiIndexOnDay(projected.chain, '2024-04-15')).toBeCloseTo(projected.chain[3].index, 10)
+  })
+
+  it('still breaks the contiguous published prefix on a calendar gap', () => {
+    const projected = buildMomChainIndexWithLocfProjection(
+      [
+        ['2024-01', 1],
+        ['2024-02', 1],
+        ['2024-04', 5]
+      ],
+      { throughYm: '2024-04' }
+    )
+    expect(projected.lastObservationYm).toBe('2024-02')
+    expect(projected.chain.map((point) => point.ym)).toEqual([
+      '2024-01',
+      '2024-02',
+      '2024-03',
+      '2024-04'
+    ])
+    // April uses tip LOCF from Feb (1%), not the orphan published 5%.
+    const feb = projected.chain[1].index
+    expect(projected.chain[3].index).toBeCloseTo(feb * 1.01 * 1.01, 10)
+  })
+})
+
+describe('buborObservationFrontier', () => {
+  it('returns the last fixing on or before the window end', () => {
+    expect(
+      buborObservationFrontier(
+        [
+          ['2024-01-01', 3.6],
+          ['2024-01-10', 4.0],
+          ['2024-02-01', 5.0]
+        ],
+        '2024-01-31'
+      )
+    ).toBe('2024-01-10')
+    expect(buborObservationFrontier([['2024-02-01', 5.0]], '2024-01-31')).toBeNull()
   })
 })
 

@@ -78,25 +78,21 @@ describe('buildMomChainIndexWithLocfProjection', () => {
     expect(cpiIndexOnDay(projected.chain, '2024-04-15')).toBeCloseTo(projected.chain[3].index, 10)
   })
 
-  it('still breaks the contiguous published prefix on a calendar gap', () => {
+  it('leaves a historical mom gap as a hole (no tip LOCF into or across it)', () => {
     const projected = buildMomChainIndexWithLocfProjection(
       [
         ['2024-01', 1],
         ['2024-02', 1],
         ['2024-04', 5]
       ],
-      { throughYm: '2024-04' }
+      { throughYm: '2024-05' }
     )
     expect(projected.lastObservationYm).toBe('2024-02')
-    expect(projected.chain.map((point) => point.ym)).toEqual([
-      '2024-01',
-      '2024-02',
-      '2024-03',
-      '2024-04'
-    ])
-    // April uses tip LOCF from Feb (1%), not the orphan published 5%.
-    const feb = projected.chain[1].index
-    expect(projected.chain[3].index).toBeCloseTo(feb * 1.01 * 1.01, 10)
+    expect(projected.lastObservationDate).toBe('2024-02-29')
+    // Contiguous prefix only; orphan April is not joined; tip LOCF does not invent Mar/Apr.
+    expect(projected.chain.map((point) => point.ym)).toEqual(['2024-01', '2024-02'])
+    expect(cpiIndexOnDay(projected.chain, '2024-03-15')).toBeNull()
+    expect(cpiIndexOnDay(projected.chain, '2024-04-15')).toBeNull()
   })
 })
 

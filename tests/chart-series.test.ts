@@ -184,6 +184,49 @@ describe('renderChart multi-line plumbing', () => {
     expect(container.innerHTML).not.toContain('class="series-area"')
   })
 
+  it('keeps the dash frontier day after downsampling a long series', () => {
+    const container = { innerHTML: '', querySelector: () => null, setAttribute: () => {} }
+    const theme = readChartThemeColors()
+    const frontier = '2024-06-15'
+    const series = []
+    for (let day = 1; day <= 1000; day += 1) {
+      const date = new Date(Date.UTC(2024, 0, day)).toISOString().slice(0, 10)
+      series.push({
+        date,
+        cumulativeTotal: day,
+        inflationRebased: day
+      })
+    }
+    expect(series.some((point) => point.date === frontier)).toBe(true)
+
+    renderChart(series, container, {
+      width: 640,
+      height: 280,
+      lines: [
+        {
+          key: 'inflationRebased',
+          label: 'Inflation-adjusted',
+          color: theme.seriesInflation,
+          dashAfterDate: frontier
+        }
+      ]
+    })
+
+    expect(container.innerHTML).toContain('data-series-segment="observed"')
+    expect(container.innerHTML).toContain('data-series-segment="projected"')
+    // Both segments must include the frontier vertex for a continuous join.
+    const observedPath = container.innerHTML.match(
+      /data-series-segment="observed"[^>]*\sd="([^"]+)"/
+    )?.[1]
+    const projectedPath = container.innerHTML.match(
+      /data-series-segment="projected"[^>]*\sd="([^"]+)"/
+    )?.[1]
+    expect(observedPath).toBeTruthy()
+    expect(projectedPath).toBeTruthy()
+    expect(observedPath?.length).toBeGreaterThan(10)
+    expect(projectedPath?.length).toBeGreaterThan(10)
+  })
+
   it('splits a series into solid observed and dashed projected segments at dashAfterDate', () => {
     const container = { innerHTML: '', querySelector: () => null, setAttribute: () => {} }
     const theme = readChartThemeColors()

@@ -194,7 +194,7 @@ Constraints
 - Valuation / rebase policies are pluggable (e.g. item value-at-day and constant-currency rebase); document v1 policies in docs/spec when a stack starts; do not hard-code permanent ADR formula law in this epic’s framing.
 - No `if (productCode === …)` in core generators (ADR 0015); prefer math in `src/finance_engine/` first (ADR 0017); chart stays adapter/visualization.
 - Consume published market data only: WebKincstár quotes (§6i / §6n), KSH inflation (§6e / `refs/inflation.json`), MNB BUBOR (§6o / `refs/bubor.json`). Browser never calls official hosts.
-- Past the last published observation, overlays may continue via **LOCF tip projection** (ADR 0052); the chart must dash that projected tail on the same named series (no invent before first observation / across historical mom gaps).
+- Past the newest published observation, overlays may continue via **LOCF tip projection** (ADR 0052); the chart must dash that projected tail on the same named series (no invent before first observation; historical mom gaps leave a coverage hole — tip LOCF does not fill them).
 - Builds on post-§4 interactive chart chrome (pan/zoom/tooltip/presets already delivered).
 - Distinct from §5c discount-rate / NPV analytics and from §5 liquidity projections — those items stay open.
 
@@ -231,7 +231,7 @@ Plan features (implement as separate stacks; nested bullets are checklist detail
   - [x] BUBOR series + eye toggle + color + tenor picker over all published tenors.
   - [x] Tip mom LOCF (inflation) + fixing LOCF (BUBOR) through the chart window; dashed projected segment after `lastObservationDate` on the same series (no separate projected series).
   - [x] Soft-fail when market refs missing (offline / unpublished tip): empty overlay paths and hide those eye toggles without breaking total/position curves.
-  - [x] Spec AC + tests for rebase + tip LOCF / frontiers + tenor switch (adapter covers mid-range BUBOR leading-gap skip, historical mom-gap chain break + tip projection, and tenor-dependent rebase).
+  - [x] Spec AC + tests for rebase + tip LOCF / frontiers + tenor switch (adapter covers mid-range BUBOR leading-gap skip, historical mom-gap coverage hole without tip-fill, and tenor-dependent rebase).
 
 Out of scope for §5g
 - Closing §5c NPV product / arbitrary discount-rate configuration UI.

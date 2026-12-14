@@ -740,6 +740,42 @@ function downsampleSeriesForChart(series, maxPoints = 900) {
   return sampled
 }
 
+/**
+ * Re-insert pinned ISO days from `sourceSeries` into a sampled series so solid/dashed
+ * joins at observation frontiers stay continuous after downsampling (ADR 0052).
+ */
+function pinDatesIntoSampledSeries(sampled, sourceSeries, datesToPin) {
+  const pins = Array.isArray(datesToPin)
+    ? datesToPin.map((date) => String(date || '')).filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
+    : []
+  if (!pins.length || !Array.isArray(sampled) || !Array.isArray(sourceSeries)) {
+    return sampled
+  }
+  const have = new Set(sampled.map((point) => String(point?.date || '')))
+  const byDate = new Map()
+  for (const point of sourceSeries) {
+    const date = String(point?.date || '')
+    if (date && !byDate.has(date)) {
+      byDate.set(date, point)
+    }
+  }
+  const extra = []
+  for (const date of pins) {
+    if (have.has(date)) {
+      continue
+    }
+    const point = byDate.get(date)
+    if (point) {
+      extra.push(point)
+      have.add(date)
+    }
+  }
+  if (!extra.length) {
+    return sampled
+  }
+  return [...sampled, ...extra].sort((a, b) => String(a.date).localeCompare(String(b.date)))
+}
+
 function readPointValue(point, valueKey = 'cumulativeTotal') {
   if (!point) {
     return null
@@ -1055,7 +1091,14 @@ function renderChart(series, container, options = {}) {
       : { xMin: 0, xMax: 1 }
   // Filter to the visible window first, then downsample so zoomed views stay dense.
   const visibleRaw = filterSeriesToViewport(series, viewport)
-  const sampledVisible = downsampleSeriesForChart(visibleRaw)
+  const frontierDates = lines
+    .map((line) => (line.dashAfterDate ? String(line.dashAfterDate) : ''))
+    .filter(Boolean)
+  const sampledVisible = pinDatesIntoSampledSeries(
+    downsampleSeriesForChart(visibleRaw),
+    visibleRaw,
+    frontierDates
+  )
   const fitY = options.fitY !== false
   const width = Math.max(280, Math.floor(options.width || 880))
   const height = Math.max(200, Math.floor(options.height || 300))

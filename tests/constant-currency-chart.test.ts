@@ -61,7 +61,7 @@ describe('constant-currency chart adapter', () => {
     expect(merged[3].date > dashAfterByKey.buborRebased).toBe(true)
   })
 
-  it('projects inflation past a historical mom gap via tip LOCF and sets dash frontier', () => {
+  it('leaves a historical mom gap as a coverage hole (no tip LOCF fill)', () => {
     const thinInflation = {
       ...inflationFixture,
       series: {
@@ -71,7 +71,7 @@ describe('constant-currency chart adapter', () => {
           rows: [
             ['2026-01', 0.2],
             ['2026-02', 0.1],
-            // gap March — contiguous chain ends at Feb; April published row is not joined
+            // gap March — contiguous chain ends at Feb; orphan April does not unlock tip-fill
             ['2026-04', 0.3]
           ]
         }
@@ -92,11 +92,43 @@ describe('constant-currency chart adapter', () => {
     expect(merged[0].inflationRebased).toBeUndefined()
     expect(merged[1].inflationRebased).toBeCloseTo(20, 8)
     expect(merged[2].inflationRebased).toEqual(expect.any(Number))
-    // Tip LOCF from Feb mom projects March/April (published April after the hole is unused).
+    // March hole → suffix truncate; no invent / no dash frontier for a truncated overlay.
+    expect(merged[3].inflationRebased).toBeUndefined()
+    expect(merged[4].inflationRebased).toBeUndefined()
+    expect(dashAfterByKey.inflationRebased).toBeUndefined()
+  })
+
+  it('tip-projects inflation past the newest published mom and sets dash frontier', () => {
+    const tipInflation = {
+      ...inflationFixture,
+      series: {
+        ...inflationFixture.series,
+        mom: {
+          cols: ['ym', 'pct'],
+          rows: [
+            ['2026-01', 0.2],
+            ['2026-02', 0.1]
+          ]
+        }
+      }
+    }
+    const { series: merged, dashAfterByKey } = mergeConstantCurrencyOverlays({
+      cumulativeSeries: [
+        { date: '2026-01-15', cumulativeTotal: 20, positionValue: 20 },
+        { date: '2026-02-15', cumulativeTotal: 30, positionValue: 30 },
+        { date: '2026-03-15', cumulativeTotal: 40, positionValue: 40 },
+        { date: '2026-04-15', cumulativeTotal: 50, positionValue: 50 }
+      ],
+      referenceDate: '2026-01-15',
+      inflationFile: tipInflation,
+      buborFile: null
+    })
+    expect(merged[0].inflationRebased).toBeCloseTo(20, 8)
+    expect(merged[1].inflationRebased).toEqual(expect.any(Number))
+    expect(merged[2].inflationRebased).toEqual(expect.any(Number))
     expect(merged[3].inflationRebased).toEqual(expect.any(Number))
-    expect(merged[4].inflationRebased).toEqual(expect.any(Number))
     expect(dashAfterByKey.inflationRebased).toBe('2026-02-28')
-    expect(merged[3].date > dashAfterByKey.inflationRebased).toBe(true)
+    expect(merged[2].date > dashAfterByKey.inflationRebased).toBe(true)
   })
 
   it('switches BUBOR tenor and changes the overlay when fixings differ', () => {

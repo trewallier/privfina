@@ -1,5 +1,5 @@
 /**
- * Visualization Workspace constant-currency overlay adapter (ADR 0052 / §5g Feature C).
+ * Visualization Workspace constant-currency overlay adapter (ADR 0052 / ADR 0055 / §5g Feature C).
  */
 
 import {

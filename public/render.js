@@ -742,7 +742,7 @@ function downsampleSeriesForChart(series, maxPoints = 900) {
 
 /**
  * Re-insert pinned ISO days from `sourceSeries` into a sampled series so solid/dashed
- * joins at observation frontiers stay continuous after downsampling (ADR 0052).
+ * joins at observation frontiers stay continuous after downsampling (ADR 0055).
  */
 function pinDatesIntoSampledSeries(sampled, sourceSeries, datesToPin) {
   const pins = Array.isArray(datesToPin)

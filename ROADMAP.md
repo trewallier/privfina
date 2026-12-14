@@ -194,7 +194,7 @@ Constraints
 - Valuation / rebase policies are pluggable (e.g. item value-at-day and constant-currency rebase); document v1 policies in docs/spec when a stack starts; do not hard-code permanent ADR formula law in this epic’s framing.
 - No `if (productCode === …)` in core generators (ADR 0015); prefer math in `src/finance_engine/` first (ADR 0017); chart stays adapter/visualization.
 - Consume published market data only: WebKincstár quotes (§6i / §6n), KSH inflation (§6e / `refs/inflation.json`), MNB BUBOR (§6o / `refs/bubor.json`). Browser never calls official hosts.
-- Past the newest published observation, overlays may continue via **LOCF tip projection** (ADR 0052); the chart must dash that projected tail on the same named series (no invent before first observation; historical mom gaps leave a coverage hole — tip LOCF does not fill them).
+- Past the newest published observation, overlays may continue via **LOCF tip projection** (ADR 0055; supersedes ADR 0052 truncation-past-tip); the chart must dash that projected tail on the same named series (no invent before first observation; historical mom gaps leave a coverage hole — tip LOCF does not fill them).
 - Builds on post-§4 interactive chart chrome (pan/zoom/tooltip/presets already delivered).
 - Distinct from §5c discount-rate / NPV analytics and from §5 liquidity projections — those items stay open.
 
@@ -223,8 +223,8 @@ Plan features (implement as separate stacks; nested bullets are checklist detail
   - [x] Chart: add position-value series + color + eye toggle.
   - [x] Tests with fixtures (marked govsec day, unmarked day → no capital regained, loan with/without fee metadata, savings fallback).
 
-- [x] **Feature C — Constant-currency overlays (inflation + BUBOR):** rebase the total-amount series to shared reference date **T**; LOCF tip projection past last published observation with dashed chart tail (ADR 0052).
-  - [x] Docs-first: rebase policy pluggable; v1 = constant-currency rebase of total-amount; tip LOCF + observation frontier (ADR 0052).
+- [x] **Feature C — Constant-currency overlays (inflation + BUBOR):** rebase the total-amount series to shared reference date **T** (ADR 0052); LOCF tip projection past last published observation with dashed chart tail (ADR 0055).
+  - [x] Docs-first: rebase policy pluggable (ADR 0052); tip LOCF + observation frontier + dashed projected tails (ADR 0055).
   - [x] Shared reference-date input in viz chrome (one control for inflation and BUBOR).
   - [x] SPA load `refs/inflation.json` (ADR 0037 published data; `loadInflation` soft-null).
   - [x] Inflation series + eye toggle + color.

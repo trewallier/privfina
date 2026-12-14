@@ -82,7 +82,7 @@ export function filterSeriesDefsWithPresentData(seriesDefs, points) {
  * @param {Record<string, boolean> | null | undefined} visibility
  * @param {Record<string, string> | null | undefined} themeColors
  * @param {Record<string, string> | null | undefined} dashAfterByKey
- *   Map of series data key → ISO day; points after that day render dashed (ADR 0052).
+ *   Map of series data key → ISO day; points after that day render dashed (ADR 0055).
  * @returns {Array<{ key: string, label: string, color?: string, dashAfterDate?: string }>}
  */
 export function filterVisibleLines(

@@ -1,5 +1,5 @@
 /**
- * Pluggable constant-currency rebase for chart overlays (ADR 0052 / ROADMAP §5g Feature C).
+ * Pluggable constant-currency rebase for chart overlays (ADR 0052 / ADR 0055 / ROADMAP §5g Feature C).
  */
 
 import { daysInMonthUtc, formatIsoDate, parseIsoDate } from '../date_utils'
@@ -155,7 +155,7 @@ export function buildMomChainIndex(
  * tip-project with the tip mom % through `throughYm` **only when** the contiguous
  * tip is also the newest published mom overall. Historical calendar gaps leave a
  * coverage hole (no invent inside the hole; orphan later published months after a
- * gap are not joined and do not unlock tip LOCF into the hole) — ADR 0052.
+ * gap are not joined and do not unlock tip LOCF into the hole) — ADR 0055.
  */
 export function buildMomChainIndexWithLocfProjection(
   momRows: ReadonlyArray<MomPctRow | [string, number]>,
@@ -355,7 +355,7 @@ export function createDefaultConstantCurrencyRebasePolicy(): ConstantCurrencyReb
  * Rebase cumulative total-amount points to referenceDate.
  * Requires I(T). Skips leading days where I(d) is missing; after the first emitted
  * point, the next missing I(d) ends the overlay (suffix truncation when even LOCF
- * cannot form I(d) — ADR 0052).
+ * cannot form I(d) — ADR 0052 / ADR 0055).
  */
 export function buildRebasedSeries(options: {
   cumulativeSeries: ReadonlyArray<CumulativeTotalPoint>

@@ -341,12 +341,12 @@ function createCommercialInvestmentComposerHost({
       (entry) => entry.id === id && entry.instrumentType === 'investment'
     )
     if (!bundle || !commercialInvestmentForm) {
-      return
+      return false
     }
 
     const productCode = resolveCommercialInvestmentProductCode(bundle)
     if (!productCode) {
-      return
+      return false
     }
 
     const config = bundle.config || {}
@@ -373,6 +373,7 @@ function createCommercialInvestmentComposerHost({
     commercialInvestmentCancelButton.hidden = false
     syncCommercialInvestmentPreview()
     openComposerBox?.('commercial-investment')
+    return true
   }
 
   function handleSubmit(event) {
@@ -479,6 +480,7 @@ function createCommercialInvestmentComposerHost({
     startEdit,
     getEditingId: () => editingCommercialInvestmentId,
     isEditing: (id) => editingCommercialInvestmentId === id,
+    getForm: () => commercialInvestmentForm,
     applyProductUi: applyCommercialInvestmentProductUi,
     syncPreview: () => syncCommercialInvestmentPreview()
   }

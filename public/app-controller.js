@@ -1,41 +1,23 @@
+/**
+ * SPA controller shell — DOM lookup, host construction, shared storage/cache,
+ * and initController export. Composer UI lives in controller/*-composer-host.js
+ * and list-workspace.js (ADR 0056 / ROADMAP §6t).
+ */
 import {
   ONE_TIME_STORAGE_KEY,
   RECURRING_STORAGE_KEY,
   INSTRUMENT_BUNDLES_STORAGE_KEY,
   LIST_STATUS_STORAGE_KEY,
-  STORAGE_SCHEMA_VERSION_KEY,
   loadList,
   saveList,
-  loadObject,
-  saveObject
+  loadObject
 } from './storage.js'
 import {
   normalizeOneTimeFlows,
   ensureFlowIds,
-  buildExportDocument,
-  parseImportDocument,
   checkStorageSchemaVersion
 } from './import-export.js'
-import {
-  createFolder,
-  deleteFolder,
-  emptyListStatus,
-  findItemLocation,
-  moveItem,
-  moveRootEntry,
-  normalizeListStatus,
-  reconcileListStatus,
-  removeItemFromStatus,
-  renameFolder,
-  seedListStatusOrder,
-  setFolderCollapsed
-} from './list-status.js'
-import { createIncludeSession } from './list-include.js'
-import {
-  duplicateConfiguredItem as duplicateConfiguredItemState,
-  duplicateFolder as duplicateFolderState
-} from './list-duplicate.js'
-import { buildConfiguredRows } from './render.js'
+import { emptyListStatus, normalizeListStatus } from './list-status.js'
 import {
   normalizeInstrumentBundles,
   generateSalaryInstrumentBundle,
@@ -47,98 +29,28 @@ import {
   createHomeSavingsInstrumentBundle,
   resolveHomeSavingsSchedule
 } from './instruments.js'
-import {
-  normalizeRecurringDefinitions,
-  parseIsoDate,
-  parseRecurringSchedule
-} from './recurrence.js'
-import {
-  upsertFlowById,
-  removeFlowById,
-  buildEffectiveFlows,
-  calculateCumulativeSeries,
-  suggestRange,
-  extendRange
-} from './flows.js'
+import { normalizeRecurringDefinitions } from './recurrence.js'
+import { upsertFlowById, extendRange } from './flows.js'
 import { sharedEvalResultCache } from './eval-cache.js'
-import { renderConfiguredLists } from './render.js'
-import { THEME_CHANGE_EVENT } from './theme.js'
-import { resolveRangePreset } from './controller/chart-viewport.js'
-import { createVizChartHost } from './controller/viz-chart-host.js'
-import {
-  enrichCumulativeSeriesWithPositionValue,
-  mergePositionValueSeries
-} from './controller/position-value-chart.js'
-import {
-  createConstantCurrencyChrome,
-  enrichCumulativeSeriesWithConstantCurrency
-} from './controller/constant-currency-chart.js'
-import { createMarketDataLoader } from './controller/market-data-loader.js'
 import { createComposerManager } from './controller/composer.js'
 import {
   createResponsiveShell,
   createToastController
 } from './controller/responsive-shell.js'
-import {
-  createLoanPreviewSync,
-  createInvestmentPreviewSync,
-  bindLoanPreviewEvents
-} from './controller/previews.js'
-import {
-  FIXED_RATE_LOAN_PRODUCT_SPEC,
-  applyFixedRateLoanSpecToForm,
-  mapFormDataToFixedRateLoanSpecInputs
-} from './controller/fixed-rate-loan-form.js'
-import {
-  calculateFixedRateLoanFromSpecInputs,
-  mapFixedRateLoanSpecInputsToLegacyLoanBundleInput
-} from './controller/fixed-rate-loan-calculation-adapter.js'
-import {
-  FIXED_RATE_MORTGAGE_PRODUCT_SPEC,
-  mapFormDataToFixedRateMortgageSpecInputs
-} from './controller/fixed-rate-mortgage-form.js'
-import { mapFixedRateMortgageSpecInputsToLegacyLoanBundleInput } from './controller/fixed-rate-mortgage-calculation-adapter.js'
-import {
-  buildCommercialLoanProductOptions,
-  findCommercialLoanProduct,
-  findCommercialLoanProductById
-} from './controller/commercial-loan-product-metadata.js'
-import {
-  applyCommercialLoanProductSelection,
-  mapFormDataToCommercialLoanSpecInputs
-} from './controller/commercial-loan-form.js'
-import {
-  calculateCommercialLoanFromSpecInputs,
-  mapCommercialLoanSpecInputsToLegacyLoanBundleInput
-} from './controller/commercial-loan-calculation-adapter.js'
 import { createHomeSavingsComposerHost } from './controller/home-savings-composer-host.js'
 import { createCommercialInvestmentComposerHost } from './controller/commercial-investment-composer-host.js'
-import { buildGenericBondSubtypeUiConfig } from './controller/generic-bond-presentation.js'
-import {
-  applyFieldChrome,
-  setFormStatus,
-  clearFieldValidity,
-  applyInvestmentFieldValidity
-} from './controller/field-chrome.js'
-import {
-  formatMoneyAmount,
-  parseMoneyAmount,
-  bindMoneyAmountInputs
-} from './controller/money-format.js'
+import { createCommercialLoanComposerHost } from './controller/commercial-loan-composer-host.js'
+import { createSimplifiedInvestmentComposerHost } from './controller/simplified-investment-composer-host.js'
+import { createSimpleFlowComposers } from './controller/simple-flow-composers.js'
+import { createListWorkspace } from './controller/list-workspace.js'
+import { formatMoneyAmount, bindMoneyAmountInputs } from './controller/money-format.js'
+import { applyFixedRateLoanSpecToForm } from './controller/fixed-rate-loan-form.js'
 
-const INVESTMENT_FAMILY_TITLE = 'Simplified Investment'
 function saveCashFlowList(key, value) {
   saveList(key, value)
   // Definition/bundle mutations invalidate all cached expand/evaluate results.
   sharedEvalResultCache.invalidateAll()
 }
-
-const GENERIC_BOND_SUBTYPE_OPTIONS = [
-  { value: 'regular-bond', label: 'Regular bond' },
-  { value: 'discount-bond', label: 'Discount bond' },
-  { value: 'inflation-linked-bond', label: 'Inflation-linked bond' },
-  { value: 'custom-bond', label: 'Custom bond' }
-]
 
 function createFlowId(prefix) {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -149,27 +61,6 @@ function createFlowId(prefix) {
 }
 
 function initController() {
-  const oneTimeForm = document.getElementById('cash-flow-form')
-  const recurringForm = document.getElementById('recurring-form')
-  const salaryForm = document.getElementById('salary-form')
-  const subscriptionForm = document.getElementById('subscription-form')
-  const loanForm = document.getElementById('loan-form')
-  const commercialLoanForm = document.getElementById('commercial-loan-form')
-  const investmentForm = document.getElementById('investment-form')
-  const oneTimeSubmitButton = document.getElementById('one-time-submit')
-  const recurringSubmitButton = document.getElementById('recurring-submit')
-  const salarySubmitButton = document.getElementById('salary-submit')
-  const subscriptionSubmitButton = document.getElementById('subscription-submit')
-  const loanSubmitButton = document.getElementById('loan-submit')
-  const commercialLoanSubmitButton = document.getElementById('commercial-loan-submit')
-  const investmentSubmitButton = document.getElementById('investment-submit')
-  const oneTimeCancelButton = document.getElementById('one-time-cancel-edit')
-  const recurringCancelButton = document.getElementById('recurring-cancel-edit')
-  const salaryCancelButton = document.getElementById('salary-cancel-edit')
-  const subscriptionCancelButton = document.getElementById('subscription-cancel-edit')
-  const loanCancelButton = document.getElementById('loan-cancel-edit')
-  const commercialLoanCancelButton = document.getElementById('commercial-loan-cancel-edit')
-  const investmentCancelButton = document.getElementById('investment-cancel-edit')
   const schemaWarning = document.getElementById('schema-warning')
   const storageStatus = document.getElementById('storage-status')
   const exportButton = document.getElementById('export-json-button')
@@ -213,158 +104,8 @@ function initController() {
   const investmentBox = document.getElementById('investment-box')
   const commercialInvestmentBox = document.getElementById('commercial-investment-box')
   const homeSavingsBox = document.getElementById('home-savings-box')
-  const loanVariantInput = document.getElementById('loan-variant')
-  const commercialLoanProductInput = document.getElementById('commercial-loan-product')
-  const commercialLoanEligibilityHint = document.getElementById('commercial-loan-eligibility-hint')
-  const commercialLoanDiscountHint = document.getElementById('commercial-loan-discount-hint')
-  const commercialLoanPostSubsidyInfo = document.getElementById('commercial-loan-post-subsidy-info')
-  const commercialLoanCommercialNote = document.getElementById('commercial-loan-commercial-note')
-  const commercialLoanPrincipalInput = document.getElementById('commercial-loan-principal')
-  const commercialLoanAnnualRateInput = document.getElementById('commercial-loan-annual-rate')
-  const commercialLoanTermMonthsInput = document.getElementById('commercial-loan-term-months')
-  const commercialLoanGracePeriodMonthsInput = document.getElementById(
-    'commercial-loan-grace-period-months'
-  )
-  const commercialLoanMonthlyPreviewInput = document.getElementById('commercial-loan-monthly-preview')
-  const commercialLoanTotalRepaymentPreviewInput = document.getElementById(
-    'commercial-loan-total-repayment-preview'
-  )
-  const commercialLoanTotalInterestPreviewInput = document.getElementById(
-    'commercial-loan-total-interest-preview'
-  )
-  const commercialLoanFeesPreviewInput = document.getElementById('commercial-loan-fees-preview')
-  const commercialLoanThmPreviewInput = document.getElementById('commercial-loan-thm-preview')
-  const investmentGenericCoreRow = document.getElementById('investment-generic-core-row')
-  const investmentGenericSecondaryRow = document.getElementById('investment-generic-secondary-row')
-  const investmentPreviewRow = document.getElementById('investment-preview-row')
-  const investmentFormStatus = document.getElementById('investment-form-status')
-  const investmentPrincipalWrap = document.getElementById('investment-principal-wrap')
-  const investmentPurchasePriceWrap = document.getElementById('investment-purchase-price-wrap')
-  const investmentAnnualRateWrap = document.getElementById('investment-annual-rate-wrap')
-  const salaryScheduleModeInput = document.getElementById('salary-schedule-mode')
-  const salaryCronWrap = document.getElementById('salary-cron-wrap')
-  const salaryCustomWrap = document.getElementById('salary-custom-wrap')
-  const loanPrincipalInput = document.getElementById('loan-principal')
-  const loanAnnualRateInput = document.getElementById('loan-annual-rate')
-  const loanTermValueInput = document.getElementById('loan-term-value')
-  const loanTermUnitInput = document.getElementById('loan-term-unit')
-  const loanGracePeriodMonthsInput = document.getElementById('loan-grace-period-months')
-  const loanCapitalizeInterestAtGraceEndInput = document.getElementById(
-    'loan-capitalize-interest-at-grace-end'
-  )
-  const loanMonthlyPreviewInput = document.getElementById('loan-monthly-preview')
-  const loanTotalRepaymentPreviewInput = document.getElementById('loan-total-repayment-preview')
-  const loanTotalInterestPreviewInput = document.getElementById('loan-total-interest-preview')
-  const investmentSubtypeInput = document.getElementById('investment-subtype')
-  const investmentIssueDateInput = document.getElementById('investment-issue-date')
-  const investmentTransactionDateInput = document.getElementById('investment-transaction-date')
-  const investmentDueDateInput = document.getElementById('investment-due-date')
-  const investmentPrincipalInput = document.getElementById('investment-principal')
-  const investmentPurchasePriceInput = document.getElementById('investment-purchase-price')
-  const investmentAnnualRateInput = document.getElementById('investment-annual-rate')
-  const investmentSpreadRateInput = document.getElementById('investment-spread-rate')
-  const investmentYearlyInflationInput = document.getElementById('investment-yearly-inflation')
-  const investmentSaleDateInput = document.getElementById('investment-sale-date')
-  const investmentSaleValueInput = document.getElementById('investment-sale-value')
-  const investmentCouponPeriodInput = document.getElementById('investment-coupon-period')
-  const investmentPurchasePreviewInput = document.getElementById('investment-purchase-preview')
-  const investmentMaturityPreviewInput = document.getElementById('investment-maturity-preview')
-  const investmentGainPreviewInput = document.getElementById('investment-gain-preview')
-  const investmentDiscountYieldPreviewInput = document.getElementById('investment-discount-yield-preview')
-  const investmentDiscountCurrentValuePreviewInput = document.getElementById('investment-discount-current-value-preview')
-  const investmentInflationSchedulePreviewInput = document.getElementById('investment-inflation-schedule-preview')
-  const investmentIssueDateWrap = document.getElementById('investment-issue-date-wrap')
-  const investmentTransactionDateWrap = document.getElementById('investment-transaction-date-wrap')
-  const investmentDueDateWrap = document.getElementById('investment-due-date-wrap')
-  const investmentSpreadRateWrap = document.getElementById('investment-spread-rate-wrap')
-  const investmentYearlyInflationWrap = document.getElementById('investment-yearly-inflation-wrap')
-  const investmentCouponPeriodWrap = document.getElementById('investment-coupon-period-wrap')
-  const investmentSaleDateWrap = document.getElementById('investment-sale-date-wrap')
-  const investmentSaleValueWrap = document.getElementById('investment-sale-value-wrap')
-  const investmentDiscountYieldWrap = document.getElementById('investment-discount-yield-wrap')
-  const investmentDiscountCurrentValueWrap = document.getElementById('investment-discount-current-value-wrap')
-  const investmentInflationScheduleWrap = document.getElementById('investment-inflation-schedule-wrap')
-  const investmentInfoPopup = document.getElementById('investment-info-popup')
-  const investmentInfoPopupTitle = document.getElementById('investment-info-popup-title')
-  const investmentInfoPopupText = document.getElementById('investment-info-popup-text')
-  const investmentInfoPopupClose = document.getElementById('investment-info-popup-close')
 
-  const investmentSubtypeUiConfig = {
-    ...buildGenericBondSubtypeUiConfig()
-  }
-
-  function setInvestmentFormStatus(message, level = 'info') {
-    setFormStatus(investmentFormStatus, message, level)
-  }
-
-  function clearInvestmentFormErrors() {
-    clearFieldValidity(investmentForm)
-    setInvestmentFormStatus('', 'info')
-  }
-
-  function reportInvestmentFormError(message) {
-    const text = String(message || 'Failed to save investment instrument.')
-    applyInvestmentFieldValidity(investmentForm, text)
-    setInvestmentFormStatus(text, 'error')
-  }
-
-  function applyGenericFieldChrome(subtype) {
-    const ui = investmentSubtypeUiConfig[subtype] || investmentSubtypeUiConfig['regular-bond']
-    const fields = ui.fields || {}
-    const roleFor = (name) => {
-      if (['maturityPreview', 'purchasePreview', 'gainPreview', 'discountYieldPreview', 'discountCurrentValuePreview', 'inflationSchedulePreview'].includes(name)) {
-        return 'output'
-      }
-      if (name === 'annualRate' && ui.annualRateReadOnly) {
-        return 'derived'
-      }
-      return 'input'
-    }
-    Object.entries(fields).forEach(([name, fieldMeta]) => {
-      if (!fieldMeta?.inputId) return
-      const input = investmentForm.querySelector(`#${fieldMeta.inputId}`)
-      const label = input ? input.closest('label') : null
-      if (!label) return
-      const required = Boolean(ui.required?.[name] ?? fieldMeta.required)
-      applyFieldChrome(
-        label,
-        {
-          label: fieldMeta.label,
-          description: fieldMeta.description || '',
-          required,
-          role: roleFor(name),
-          helpId: `${fieldMeta.inputId}-help`,
-          labelClassName: 'field-label'
-        },
-        input
-      )
-    })
-  }
-
-  if (
-    !oneTimeForm ||
-    !recurringForm ||
-    !salaryForm ||
-    !subscriptionForm ||
-    !loanForm ||
-    !investmentForm ||
-    !oneTimeSubmitButton ||
-    !recurringSubmitButton ||
-    !salarySubmitButton ||
-    !subscriptionSubmitButton ||
-    !loanSubmitButton ||
-    !investmentSubmitButton ||
-    !oneTimeCancelButton ||
-    !recurringCancelButton ||
-    !salaryCancelButton ||
-    !subscriptionCancelButton ||
-    !loanCancelButton ||
-    !investmentCancelButton ||
-    !rows ||
-    !chart ||
-    !startInput ||
-    !endInput
-  ) {
+  if (!rows || !chart || !startInput || !endInput) {
     return
   }
 
@@ -384,7 +125,6 @@ function initController() {
     if (!storageStatus) {
       return
     }
-
     storageStatus.textContent = message
     storageStatus.dataset.level = level || 'info'
   }
@@ -393,113 +133,11 @@ function initController() {
   const rawRecurringFlows = loadList(RECURRING_STORAGE_KEY)
   let recurringFlows = ensureFlowIds(normalizeRecurringDefinitions(rawRecurringFlows), 'recurring')
   const rawInstrumentBundles = loadList(INSTRUMENT_BUNDLES_STORAGE_KEY)
-  let instrumentBundles = ensureFlowIds(normalizeInstrumentBundles(rawInstrumentBundles), 'instrument')
+  let instrumentBundles = ensureFlowIds(
+    normalizeInstrumentBundles(rawInstrumentBundles),
+    'instrument'
+  )
   let listStatus = normalizeListStatus(loadObject(LIST_STATUS_STORAGE_KEY) || emptyListStatus())
-  let editingOneTimeId = null
-  let editingRecurringId = null
-  let editingSalaryId = null
-  let editingSubscriptionId = null
-  let editingLoanId = null
-  let editingCommercialLoanId = null
-  let editingInvestmentId = null
-  let activeInfoTrigger = null
-  function knownConfiguredIds() {
-    return [
-      ...oneTimeFlows.map((flow) => flow.id),
-      ...recurringFlows.map((flow) => flow.id),
-      ...instrumentBundles.map((bundle) => bundle.id)
-    ]
-  }
-
-  function persistListStatus(nextStatus) {
-    listStatus = reconcileListStatus(nextStatus, knownConfiguredIds())
-    saveObject(LIST_STATUS_STORAGE_KEY, listStatus)
-  }
-
-  function dateOrderedConfiguredIds() {
-    const rows = buildConfiguredRows(oneTimeFlows, recurringFlows, instrumentBundles, () => true, {
-      sortByDate: true
-    })
-    return rows.map((row) => row.id)
-  }
-
-  function syncListStatus() {
-    const seeded = seedListStatusOrder(listStatus, dateOrderedConfiguredIds())
-    persistListStatus(seeded)
-  }
-
-  syncListStatus()
-
-  if (commercialLoanProductInput) {
-    buildCommercialLoanProductOptions().forEach((option) => {
-      const element = document.createElement('option')
-      element.value = option.value
-      element.textContent = option.label
-      commercialLoanProductInput.appendChild(element)
-    })
-    if (!commercialLoanProductInput.value && commercialLoanProductInput.options.length > 0) {
-      commercialLoanProductInput.value = commercialLoanProductInput.options[0].value
-    }
-  }
-
-  const includeSession = createIncludeSession({
-    findFolderIdForItem: (itemId) => findItemLocation(listStatus, itemId)?.folderId || null
-  })
-  const {
-    isFlowIncluded,
-    setFlowIncluded,
-    isFolderIncluded,
-    setFolderIncluded,
-    isItemEffectivelyIncluded: isEffectivelyIncluded,
-    forgetFlow,
-    clear: clearIncludeSession
-  } = includeSession
-
-  function applyDuplicateResult(result) {
-    if (!result) {
-      return
-    }
-    oneTimeFlows = result.oneTimeFlows
-    recurringFlows = result.recurringFlows
-    instrumentBundles = result.instrumentBundles
-    if (result.changed.oneTime) {
-      saveCashFlowList(ONE_TIME_STORAGE_KEY, oneTimeFlows)
-    }
-    if (result.changed.recurring) {
-      saveCashFlowList(RECURRING_STORAGE_KEY, recurringFlows)
-    }
-    if (result.changed.instruments) {
-      saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
-    }
-    persistListStatus(result.listStatus)
-    rerender()
-  }
-
-  function duplicateConfiguredItem(id) {
-    applyDuplicateResult(
-      duplicateConfiguredItemState({
-        id,
-        oneTimeFlows,
-        recurringFlows,
-        instrumentBundles,
-        listStatus,
-        createId: createFlowId
-      })
-    )
-  }
-
-  function duplicateFolder(folderId) {
-    applyDuplicateResult(
-      duplicateFolderState({
-        folderId,
-        oneTimeFlows,
-        recurringFlows,
-        instrumentBundles,
-        listStatus,
-        createId: createFlowId
-      })
-    )
-  }
 
   const toast = createToastController(appToast)
   const COMPOSE_TITLES = {
@@ -518,12 +156,10 @@ function initController() {
     if (!composeTitle) {
       return
     }
-
     if (pickingType) {
       composeTitle.textContent = 'Choose what to add'
       return
     }
-
     composeTitle.textContent = COMPOSE_TITLES[type] || 'Add cash flow'
   }
 
@@ -576,6 +212,7 @@ function initController() {
     }
   })
   const { collapseComposerBoxes, openComposerBox } = composerManager
+  composerManager.bindEvents()
 
   function confirmDelete(label) {
     return window.confirm(`Delete this ${label}? This cannot be undone.`)
@@ -586,1762 +223,243 @@ function initController() {
     setStorageStatus(message, 'success')
   }
 
-  applyFixedRateLoanSpecToForm({ loanForm, loanBox })
-  function setInvestmentFamilyTitle() {
-    if (!investmentBox) return
-    const summaryTitle = investmentBox.querySelector('.summary-title')
-    if (summaryTitle) {
-      summaryTitle.textContent = INVESTMENT_FAMILY_TITLE
-    }
+  applyFixedRateLoanSpecToForm({
+    loanForm: document.getElementById('loan-form'),
+    loanBox
+  })
+
+  bindMoneyAmountInputs(document)
+
+  /** Filled after list workspace is constructed. */
+  let listWorkspace = null
+  const rerender = () => listWorkspace?.rerender()
+
+  function upsertInstrumentBundle(bundle) {
+    instrumentBundles = upsertFlowById(instrumentBundles, bundle)
+    saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
   }
 
-  function rebuildInvestmentSubtypeOptions() {
-    if (!investmentSubtypeInput) return
-
-    const previousValue = investmentSubtypeInput.value || 'regular-bond'
-    const options = [...GENERIC_BOND_SUBTYPE_OPTIONS]
-
-    investmentSubtypeInput.innerHTML = ''
-    options.forEach((entry) => {
-      const option = document.createElement('option')
-      option.value = entry.value
-      option.textContent = entry.label
-      investmentSubtypeInput.appendChild(option)
-    })
-
-    const availableValues = new Set(options.map((entry) => entry.value))
-    investmentSubtypeInput.value = availableValues.has(previousValue)
-      ? previousValue
-      : 'regular-bond'
+  function extendDateRange(firstDate, lastDate) {
+    const updatedRange = extendRange(startInput.value, endInput.value, firstDate, lastDate)
+    startInput.value = updatedRange.startDate
+    endInput.value = updatedRange.endDate
   }
 
-  setInvestmentFamilyTitle()
-  rebuildInvestmentSubtypeOptions()
+  const commercialLoanHost = createCommercialLoanComposerHost({
+    formatMoneyAmount,
+    getInstrumentBundles: () => instrumentBundles,
+    upsertInstrumentBundle,
+    openComposerBox,
+    collapseComposerBoxes,
+    notifySaved,
+    rerender,
+    extendDateRange,
+    reportError: (message) => setStorageStatus(message, 'error'),
+    generateLoanInstrumentBundle,
+    createLoanRepaymentPreview
+  })
 
-  function resetOneTimeForm() {
-    editingOneTimeId = null
-    oneTimeForm.reset()
-    oneTimeForm.querySelector('#direction').value = 'inflow'
-    oneTimeSubmitButton.textContent = 'Add Cash Flow'
-    oneTimeCancelButton.hidden = true
-  }
+  /** Late-bound cross-host callbacks (avoid temporal dead zone). */
+  let commercialInvestmentHost = null
+  let simplifiedInvestmentHost = null
 
-  function resetRecurringForm() {
-    editingRecurringId = null
-    recurringForm.reset()
-    recurringForm.querySelector('#recurring-direction').value = 'inflow'
-    recurringSubmitButton.textContent = 'Add Recurring Cash Flow'
-    recurringCancelButton.hidden = true
-  }
-
-  function applySalaryModeVisibility(mode) {
-    const isCron = mode === 'cron-like'
-    if (salaryCronWrap) {
-      salaryCronWrap.hidden = !isCron
-    }
-    if (salaryCustomWrap) {
-      salaryCustomWrap.hidden = isCron
-    }
-  }
-
-  function setElementVisible(element, visible) {
-    if (element) {
-      element.hidden = !visible
-    }
-  }
-
-  function setElementText(element, value) {
-    if (element) {
-      element.textContent = value
-    }
-  }
-
-  function closeInvestmentInfoPopup() {
-    if (!investmentInfoPopup) {
-      return
-    }
-
-    investmentInfoPopup.hidden = true
-    activeInfoTrigger = null
-  }
-
-  function getActiveInvestmentSubtype() {
-    return investmentSubtypeInput ? investmentSubtypeInput.value : 'regular-bond'
-  }
-
-  function getHelpTextById(helpId) {
-    if (!helpId) {
-      return ''
-    }
-
-    const helpNode = document.getElementById(helpId)
-    const helpParagraph = helpNode ? helpNode.querySelector('p') : null
-    return helpParagraph ? helpParagraph.textContent.trim() : ''
-  }
-
-  function buildHelpText(helpId) {
-    return getHelpTextById(helpId)
-  }
-
-  function getHelpTitle(button) {
-    const aria = String(button.getAttribute('aria-label') || '').trim()
-    if (aria) {
-      return aria.replace(/\s+help$/i, '')
-    }
-
-    return 'Field info'
-  }
-
-  function positionInvestmentInfoPopup(triggerButton) {
-    if (!investmentInfoPopup || !triggerButton) {
-      return
-    }
-
-    const rect = triggerButton.getBoundingClientRect()
-    const popupRect = investmentInfoPopup.getBoundingClientRect()
-    const viewportWidth = window.innerWidth
-    const viewportHeight = window.innerHeight
-    const margin = 10
-
-    let left = rect.left + rect.width / 2 - popupRect.width / 2
-    left = Math.max(margin, Math.min(left, viewportWidth - popupRect.width - margin))
-
-    let top = rect.bottom + 8
-    if (top + popupRect.height > viewportHeight - margin) {
-      top = rect.top - popupRect.height - 8
-    }
-    top = Math.max(margin, top)
-
-    investmentInfoPopup.style.left = `${left}px`
-    investmentInfoPopup.style.top = `${top}px`
-  }
-
-  function toggleInvestmentInfoPopup(button) {
-    if (!investmentInfoPopup || !investmentInfoPopupTitle || !investmentInfoPopupText || !button) {
-      return
-    }
-
-    if (activeInfoTrigger === button && !investmentInfoPopup.hidden) {
-      closeInvestmentInfoPopup()
-      return
-    }
-
-    const helpId = button.getAttribute('data-help-button')
-    const helpText = buildHelpText(helpId)
-    investmentInfoPopupTitle.textContent = getHelpTitle(button)
-    investmentInfoPopupText.textContent = helpText || 'No additional details available.'
-    investmentInfoPopup.hidden = false
-    activeInfoTrigger = button
-    positionInvestmentInfoPopup(button)
-  }
-
-  function applyInvestmentSubtypeUi(subtype) {
-    setInvestmentFamilyTitle()
-    clearInvestmentFormErrors()
-
-    const ui =
-      investmentSubtypeUiConfig[subtype] || investmentSubtypeUiConfig['regular-bond']
-
-    setElementVisible(investmentGenericCoreRow, true)
-    setElementVisible(investmentGenericSecondaryRow, true)
-    setElementVisible(investmentPreviewRow, true)
-
-    const genericInputs = [
-      investmentIssueDateInput,
-      investmentTransactionDateInput,
-      investmentDueDateInput,
-      investmentPrincipalInput,
-      investmentPurchasePriceInput,
-      investmentAnnualRateInput,
-      investmentSpreadRateInput,
-      investmentYearlyInflationInput,
-      investmentCouponPeriodInput,
-      investmentSaleDateInput,
-      investmentSaleValueInput
-    ]
-    genericInputs.forEach((input) => {
-      if (input) input.disabled = false
-    })
-
-    const showInflationControls =
-      subtype === 'inflation-linked-bond' || subtype === 'custom-bond'
-
-    setElementVisible(investmentIssueDateWrap, ui.visible.issueDate)
-    setElementVisible(investmentTransactionDateWrap, ui.visible.transactionDate)
-    setElementVisible(investmentDueDateWrap, ui.visible.dueDate)
-    setElementVisible(investmentPrincipalWrap, ui.visible.principal !== false)
-    setElementVisible(investmentPurchasePriceWrap, ui.visible.purchasePrice !== false)
-    setElementVisible(investmentAnnualRateWrap, ui.visible.annualRate !== false)
-    setElementVisible(investmentSpreadRateWrap, showInflationControls && ui.visible.spreadRate)
-    setElementVisible(investmentYearlyInflationWrap, showInflationControls && ui.visible.yearlyInflation)
-    setElementVisible(investmentCouponPeriodWrap, ui.visible.couponPeriod)
-    setElementVisible(investmentSaleDateWrap, ui.visible.saleDate)
-    setElementVisible(investmentSaleValueWrap, ui.visible.saleValue)
-    setElementVisible(investmentDiscountYieldWrap, ui.visible.discountYieldPreview)
-    setElementVisible(
-      investmentDiscountCurrentValueWrap,
-      ui.visible.discountCurrentValuePreview
-    )
-    setElementVisible(investmentInflationScheduleWrap, ui.visible.inflationSchedulePreview)
-
-    if (investmentAnnualRateInput) {
-      investmentAnnualRateInput.readOnly = Boolean(ui.annualRateReadOnly)
-      if (ui.annualRateReadOnly) {
-        investmentAnnualRateInput.value = ''
-      }
-    }
-
-    applyGenericFieldChrome(subtype)
-  }
-
-  function resetSalaryForm() {
-    editingSalaryId = null
-    salaryForm.reset()
-    if (salaryScheduleModeInput) {
-      salaryScheduleModeInput.value = 'custom-monthly-working-day'
-      applySalaryModeVisibility('custom-monthly-working-day')
-    }
-    salarySubmitButton.textContent = 'Add Salary Instrument'
-    salaryCancelButton.hidden = true
-  }
-
-  function resetSubscriptionForm() {
-    editingSubscriptionId = null
-    subscriptionForm.reset()
-    subscriptionSubmitButton.textContent = 'Add Subscription Instrument'
-    subscriptionCancelButton.hidden = true
-  }
-
-  function resetLoanForm() {
-    editingLoanId = null
-    loanForm.reset()
-    if (loanVariantInput) {
-      loanVariantInput.value = 'fixed-rate-standard'
-    }
-    loanSubmitButton.textContent = 'Add Loan Instrument'
-    loanCancelButton.hidden = true
-    syncLoanPreview()
-  }
-
-  function readCommercialLoanPackagingFromForm() {
-    if (!commercialLoanForm) {
-      return { activeDiscountNames: [], includeOptionalFeeNames: [] }
-    }
-    const activeDiscountNames = [
-      ...commercialLoanForm.querySelectorAll('input[name="activeDiscountNames"]:checked')
-    ].map((input) => input.value)
-    const includeOptionalFeeNames = [
-      ...commercialLoanForm.querySelectorAll('input[name="includeOptionalFeeNames"]:checked')
-    ].map((input) => input.value)
-    return { activeDiscountNames, includeOptionalFeeNames }
-  }
-
-  function syncCommercialLoanProductUi({
-    forceDefaults = false,
-    activeDiscountNames,
-    includeOptionalFeeNames
-  } = {}) {
-    if (!commercialLoanForm || !commercialLoanProductInput) {
-      return
-    }
-
-    applyCommercialLoanProductSelection({
-      form: commercialLoanForm,
-      productCode: commercialLoanProductInput.value,
-      eligibilityElement: commercialLoanEligibilityHint,
-      discountElement: commercialLoanDiscountHint,
-      postSubsidyElement: commercialLoanPostSubsidyInfo,
-      commercialNoteElement: commercialLoanCommercialNote,
-      forceDefaults,
-      activeDiscountNames,
-      includeOptionalFeeNames
-    })
-  }
-
-  function resetCommercialLoanForm() {
-    editingCommercialLoanId = null
-    if (commercialLoanForm) {
-      commercialLoanForm.reset()
-    }
-    if (commercialLoanProductInput && commercialLoanProductInput.options.length > 0) {
-      commercialLoanProductInput.value = commercialLoanProductInput.options[0].value
-    }
-    if (commercialLoanSubmitButton) {
-      commercialLoanSubmitButton.textContent = 'Add Commercial Loan'
-    }
-    if (commercialLoanCancelButton) {
-      commercialLoanCancelButton.hidden = true
-    }
-    syncCommercialLoanProductUi({ forceDefaults: true })
-    syncCommercialLoanPreview()
-  }
-
-  function resetInvestmentForm() {
-    editingInvestmentId = null
-    investmentForm.reset()
-    clearInvestmentFormErrors()
-    if (investmentSubtypeInput) {
-      investmentSubtypeInput.value = 'regular-bond'
-      applyInvestmentSubtypeUi('regular-bond')
-    }
-    closeInvestmentInfoPopup()
-    investmentSubmitButton.textContent = 'Add Investment Instrument'
-    investmentCancelButton.hidden = true
-    syncInvestmentPreview()
-  }
+  simplifiedInvestmentHost = createSimplifiedInvestmentComposerHost({
+    formatMoneyAmount,
+    getInstrumentBundles: () => instrumentBundles,
+    upsertInstrumentBundle,
+    openComposerBox,
+    collapseComposerBoxes,
+    notifySaved,
+    rerender,
+    extendDateRange,
+    createInvestmentMaturityPreview,
+    generateInvestmentInstrumentBundle,
+    tryStartCommercialEdit: (id) => commercialInvestmentHost?.startEdit(id)
+  })
 
   const homeSavingsHost = createHomeSavingsComposerHost({
     resolveHomeSavingsSchedule,
     createHomeSavingsInstrumentBundle,
     formatMoneyAmount,
     getInstrumentBundles: () => instrumentBundles,
-    upsertInstrumentBundle: (bundle) => {
-      instrumentBundles = upsertFlowById(instrumentBundles, bundle)
-      saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
-    },
+    upsertInstrumentBundle,
     openComposerBox,
     collapseComposerBoxes,
     notifySaved,
-    rerender: () => rerender(),
-    extendDateRange: (firstDate, lastDate) => {
-      const updatedRange = extendRange(startInput.value, endInput.value, firstDate, lastDate)
-      startInput.value = updatedRange.startDate
-      endInput.value = updatedRange.endDate
-    },
+    rerender,
+    extendDateRange,
     reportError: (message) => setStorageStatus(message, 'error')
   })
 
-  const commercialInvestmentHost = createCommercialInvestmentComposerHost({
+  commercialInvestmentHost = createCommercialInvestmentComposerHost({
     formatMoneyAmount,
     getInstrumentBundles: () => instrumentBundles,
-    upsertInstrumentBundle: (bundle) => {
-      instrumentBundles = upsertFlowById(instrumentBundles, bundle)
-      saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
-    },
+    upsertInstrumentBundle,
     openComposerBox,
     collapseComposerBoxes,
     notifySaved,
-    rerender: () => rerender(),
-    extendDateRange: (firstDate, lastDate) => {
-      const updatedRange = extendRange(startInput.value, endInput.value, firstDate, lastDate)
-      startInput.value = updatedRange.startDate
-      endInput.value = updatedRange.endDate
-    },
+    rerender,
+    extendDateRange,
     reportError: (message) => setStorageStatus(message, 'error'),
     createInvestmentMaturityPreview,
     generateInvestmentInstrumentBundle,
-    closeInfoPopup: () => closeInvestmentInfoPopup()
+    closeInfoPopup: () => simplifiedInvestmentHost?.closeInfoPopup()
   })
 
-  const syncLoanPreview = createLoanPreviewSync({
-    principalInput: loanPrincipalInput,
-    annualRateInput: loanAnnualRateInput,
-    termValueInput: loanTermValueInput,
-    termUnitInput: loanTermUnitInput,
-    gracePeriodMonthsInput: loanGracePeriodMonthsInput,
-    capitalizeInterestAtGraceEndInput: loanCapitalizeInterestAtGraceEndInput,
-    monthlyPreviewInput: loanMonthlyPreviewInput,
-    totalRepaymentPreviewInput: loanTotalRepaymentPreviewInput,
-    totalInterestPreviewInput: loanTotalInterestPreviewInput,
-    createLoanRepaymentPreview,
-    calculateFixedRateLoanFromSpecInputs
-  })
-
-  const syncCommercialLoanPreview = createLoanPreviewSync({
-    principalInput: commercialLoanPrincipalInput,
-    annualRateInput: commercialLoanAnnualRateInput,
-    termValueInput: commercialLoanTermMonthsInput,
-    termUnitInput: { value: 'months' },
-    gracePeriodMonthsInput: commercialLoanGracePeriodMonthsInput,
-    capitalizeInterestAtGraceEndInput: { checked: false },
-    productCodeInput: commercialLoanProductInput,
-    monthlyPreviewInput: commercialLoanMonthlyPreviewInput,
-    totalRepaymentPreviewInput: commercialLoanTotalRepaymentPreviewInput,
-    totalInterestPreviewInput: commercialLoanTotalInterestPreviewInput,
-    feesPreviewInput: commercialLoanFeesPreviewInput,
-    thmPreviewInput: commercialLoanThmPreviewInput,
-    readCommercialPackaging: readCommercialLoanPackagingFromForm,
-    createLoanRepaymentPreview,
-    calculateFixedRateLoanFromSpecInputs: calculateCommercialLoanFromSpecInputs
-  })
-
-  const investmentPreviewController = createInvestmentPreviewSync({
-    form: investmentForm,
-    subtypeInput: investmentSubtypeInput,
-    issueDateInput: investmentIssueDateInput,
-    transactionDateInput: investmentTransactionDateInput,
-    dueDateInput: investmentDueDateInput,
-    principalInput: investmentPrincipalInput,
-    purchasePriceInput: investmentPurchasePriceInput,
-    annualRateInput: investmentAnnualRateInput,
-    spreadRateInput: investmentSpreadRateInput,
-    yearlyInflationInput: investmentYearlyInflationInput,
-    saleDateInput: investmentSaleDateInput,
-    saleValueInput: investmentSaleValueInput,
-    couponPeriodInput: investmentCouponPeriodInput,
-    purchasePreviewInput: investmentPurchasePreviewInput,
-    maturityPreviewInput: investmentMaturityPreviewInput,
-    gainPreviewInput: investmentGainPreviewInput,
-    discountYieldPreviewInput: investmentDiscountYieldPreviewInput,
-    discountCurrentValuePreviewInput: investmentDiscountCurrentValuePreviewInput,
-    inflationSchedulePreviewInput: investmentInflationSchedulePreviewInput,
-    createInvestmentMaturityPreview,
-    onPreviewError: (message) => {
-      applyInvestmentFieldValidity(investmentForm, message)
-      setInvestmentFormStatus(message, 'warning')
+  const simpleFlows = createSimpleFlowComposers({
+    formatMoneyAmount,
+    createFlowId,
+    getOneTimeFlows: () => oneTimeFlows,
+    setOneTimeFlows: (next) => {
+      oneTimeFlows = next
     },
-    onPreviewSuccess: () => {
-      clearFieldValidity(investmentForm)
-      if (investmentFormStatus?.dataset.level === 'warning') {
-        setInvestmentFormStatus('', 'info')
-      }
-    }
+    getRecurringFlows: () => recurringFlows,
+    setRecurringFlows: (next) => {
+      recurringFlows = next
+    },
+    getInstrumentBundles: () => instrumentBundles,
+    upsertInstrumentBundle,
+    openComposerBox,
+    collapseComposerBoxes,
+    notifySaved,
+    rerender,
+    extendDateRange,
+    reportError: (message) => setStorageStatus(message, 'error'),
+    saveOneTimeFlows: (flows) => saveCashFlowList(ONE_TIME_STORAGE_KEY, flows),
+    saveRecurringFlows: (flows) => saveCashFlowList(RECURRING_STORAGE_KEY, flows),
+    generateSalaryInstrumentBundle,
+    generateSubscriptionInstrumentBundle,
+    generateLoanInstrumentBundle,
+    createLoanRepaymentPreview,
+    tryStartCommercialLoanEdit: (id) => commercialLoanHost.startEdit(id)
   })
-  const { syncInvestmentPreview } = investmentPreviewController
 
-  function startCommercialLoanEdit(id) {
-    const bundle = instrumentBundles.find((entry) => entry.id === id && entry.instrumentType === 'loan')
-    if (!bundle || !commercialLoanForm) {
-      return
-    }
-
-    const config = bundle.config || {}
-    const product =
-      findCommercialLoanProductById(bundle.productId) ||
-      findCommercialLoanProduct(config.commercialProductCode)
-    if (!product) {
-      return
-    }
-
-    editingCommercialLoanId = id
-    commercialLoanProductInput.value = product.productCode
-    commercialLoanForm.querySelector('#commercial-loan-label').value =
-      bundle.label || product.displayName
-    commercialLoanForm.querySelector('#commercial-loan-start-date').value = config.startDate || ''
-    commercialLoanForm.querySelector('#commercial-loan-principal').value =
-      config.principal !== undefined ? formatMoneyAmount(config.principal) : ''
-    commercialLoanForm.querySelector('#commercial-loan-annual-rate').value =
-      config.baseAnnualInterestRatePct !== undefined
-        ? String(config.baseAnnualInterestRatePct)
-        : config.annualRate !== undefined
-          ? String(Number(config.annualRate) * 100)
-          : ''
-    commercialLoanForm.querySelector('#commercial-loan-term-months').value =
-      config.termValue !== undefined
-        ? String(config.termValue)
-        : config.termMonths !== undefined
-          ? String(config.termMonths)
-          : String(product.defaultTermMonths)
-    commercialLoanForm.querySelector('#commercial-loan-grace-period-months').value =
-      config.gracePeriodMonths !== undefined
-        ? String(config.gracePeriodMonths)
-        : String(product.defaultGracePeriodMonths)
-    commercialLoanForm.querySelector('#commercial-loan-repayment-day').value =
-      config.repaymentDayOfMonth !== undefined ? String(config.repaymentDayOfMonth) : '1'
-    commercialLoanForm.querySelector('#commercial-loan-category').value = config.category || 'loan'
-    commercialLoanForm.querySelector('#commercial-loan-description').value = config.description || ''
-    commercialLoanForm.querySelector('#commercial-loan-include-disbursement').checked =
-      config.includeDisbursement !== false
-
-    syncCommercialLoanProductUi({
-      forceDefaults: false,
-      activeDiscountNames: Array.isArray(config.activeDiscountNames)
-        ? config.activeDiscountNames
-        : undefined,
-      includeOptionalFeeNames: Array.isArray(config.includeOptionalFeeNames)
-        ? config.includeOptionalFeeNames
-        : undefined
-    })
-    const purposeSelect = commercialLoanForm.querySelector('#commercial-loan-purpose')
-    if (purposeSelect && config.loanPurpose) {
-      purposeSelect.value = config.loanPurpose
-    }
-
-    commercialLoanSubmitButton.textContent = 'Save Commercial Loan'
-    commercialLoanCancelButton.hidden = false
-    syncCommercialLoanPreview()
-    openComposerBox('commercial-loan')
+  const required = simpleFlows.getRequiredElements?.() || {}
+  const investmentRequired = simplifiedInvestmentHost.getRequiredElements?.() || {}
+  if (
+    !required.oneTimeForm ||
+    !required.recurringForm ||
+    !required.salaryForm ||
+    !required.subscriptionForm ||
+    !required.loanForm ||
+    !investmentRequired.form ||
+    !required.oneTimeSubmitButton ||
+    !required.recurringSubmitButton ||
+    !required.salarySubmitButton ||
+    !required.subscriptionSubmitButton ||
+    !required.loanSubmitButton ||
+    !investmentRequired.submitButton ||
+    !required.oneTimeCancelButton ||
+    !required.recurringCancelButton ||
+    !required.salaryCancelButton ||
+    !required.subscriptionCancelButton ||
+    !required.loanCancelButton ||
+    !investmentRequired.cancelButton ||
+    !rows ||
+    !chart ||
+    !startInput ||
+    !endInput
+  ) {
+    return
   }
 
-  function startLoanEdit(id) {
-    const bundle = instrumentBundles.find((entry) => entry.id === id && entry.instrumentType === 'loan')
-    if (!bundle) {
-      return
-    }
-
-    if (findCommercialLoanProductById(bundle.productId)) {
-      startCommercialLoanEdit(id)
-      return
-    }
-
-    const config = bundle.config || {}
-    const isMortgage = bundle.productId === FIXED_RATE_MORTGAGE_PRODUCT_SPEC.id
-    editingLoanId = id
-    if (loanVariantInput) {
-      loanVariantInput.value = isMortgage ? 'fixed-rate-mortgage' : 'fixed-rate-standard'
-    }
-    loanForm.querySelector('#loan-label').value =
-      bundle.label ||
-      (isMortgage
-        ? FIXED_RATE_MORTGAGE_PRODUCT_SPEC.ui.formTitle
-        : FIXED_RATE_LOAN_PRODUCT_SPEC.ui.formTitle)
-    loanForm.querySelector('#loan-start-date').value = config.startDate || ''
-    loanForm.querySelector('#loan-principal').value =
-      config.principal !== undefined ? formatMoneyAmount(config.principal) : ''
-    loanForm.querySelector('#loan-annual-rate').value =
-      config.annualRate !== undefined ? String(Number(config.annualRate) * 100) : ''
-    loanForm.querySelector('#loan-term-value').value =
-      config.termValue !== undefined
-        ? String(config.termValue)
-        : config.termMonths !== undefined && config.termMonths % 12 === 0
-          ? String(config.termMonths / 12)
-          : config.termMonths !== undefined
-            ? String(config.termMonths)
-            : ''
-    loanForm.querySelector('#loan-term-unit').value = config.termUnit || (config.termMonths && config.termMonths % 12 === 0 ? 'years' : 'months')
-    loanForm.querySelector('#loan-repayment-day').value = config.repaymentDayOfMonth !== undefined ? String(config.repaymentDayOfMonth) : '1'
-    loanForm.querySelector('#loan-category').value = config.category || 'loan'
-    loanForm.querySelector('#loan-description').value = config.description || ''
-    loanForm.querySelector('#loan-include-disbursement').checked = config.includeDisbursement !== false
-    loanForm.querySelector('#loan-grace-period-months').value =
-      config.gracePeriodMonths !== undefined ? String(config.gracePeriodMonths) : '0'
-    loanForm.querySelector('#loan-capitalize-interest-at-grace-end').checked =
-      Boolean(config.capitalizeInterestAtGraceEnd)
-
-    loanSubmitButton.textContent = 'Save Loan Instrument'
-    loanCancelButton.hidden = false
-    syncLoanPreview()
-    openComposerBox('loan')
-  }
-
-  function startInvestmentEdit(id) {
-    const bundle = instrumentBundles.find(
-      (entry) => entry.id === id && entry.instrumentType === 'investment'
-    )
-    if (!bundle) {
-      return
-    }
-
-    commercialInvestmentHost.startEdit(id)
-    if (commercialInvestmentHost.isEditing(id)) {
-      return
-    }
-
-    const config = bundle.config || {}
-    const subtypeFromConfig = config.subtype || 'regular-bond'
-    editingInvestmentId = id
-    investmentForm.querySelector('#investment-label').value = bundle.label || 'Investment'
-    investmentForm.querySelector('#investment-subtype').value = subtypeFromConfig
-    investmentForm.querySelector('#investment-category').value = config.category || 'investment'
-    investmentForm.querySelector('#investment-description').value = config.description || ''
-
-    investmentForm.querySelector('#investment-issue-date').value = config.issueDate || ''
-    investmentForm.querySelector('#investment-transaction-date').value =
-      config.transactionDate || config.purchaseDate || ''
-    investmentForm.querySelector('#investment-due-date').value =
-      config.dueDate || config.maturityDate || ''
-    investmentForm.querySelector('#investment-principal').value =
-      config.principal !== undefined ? formatMoneyAmount(config.principal) : ''
-    investmentForm.querySelector('#investment-purchase-price').value =
-      config.purchasePrice !== undefined ? formatMoneyAmount(config.purchasePrice) : ''
-    investmentForm.querySelector('#investment-annual-rate').value =
-      config.annualRate !== undefined ? String(config.annualRate) : ''
-    investmentForm.querySelector('#investment-spread-rate').value =
-      config.spreadRate !== undefined ? String(config.spreadRate) : ''
-    investmentForm.querySelector('#investment-yearly-inflation').value =
-      config.yearlyInflationRaw ||
-      (Array.isArray(config.yearlyInflation)
-        ? config.yearlyInflation.map((entry) => `${entry.year}:${entry.rate}`).join(', ')
-        : '')
-    investmentForm.querySelector('#investment-coupon-period').value = config.couponPeriod || ''
-    investmentForm.querySelector('#investment-sale-date').value = config.saleDate || ''
-    investmentForm.querySelector('#investment-sale-value').value =
-      config.saleValue !== undefined ? formatMoneyAmount(config.saleValue) : ''
-
-    investmentSubmitButton.textContent = 'Save Investment Instrument'
-    investmentCancelButton.hidden = false
-    applyInvestmentSubtypeUi(subtypeFromConfig)
-    syncInvestmentPreview()
-    openComposerBox('investment')
-  }
-
-  function resetRangeIfEmpty() {
-    if (oneTimeFlows.length || recurringFlows.length || instrumentBundles.length) {
-      return
-    }
-
-    const fallbackDate = new Date().toISOString().slice(0, 10)
-    startInput.value = fallbackDate
-    endInput.value = fallbackDate
-  }
-
-  function startOneTimeEdit(id) {
-    const target = oneTimeFlows.find((flow) => flow.id === id)
-    if (!target) {
-      return
-    }
-
-    editingOneTimeId = id
-    oneTimeForm.querySelector('#date').value = target.date
-    oneTimeForm.querySelector('#amount').value = formatMoneyAmount(target.amount)
-    oneTimeForm.querySelector('#direction').value = target.direction
-    oneTimeForm.querySelector('#category').value = target.category || 'general'
-    oneTimeSubmitButton.textContent = 'Save Cash Flow'
-    oneTimeCancelButton.hidden = false
-    openComposerBox('one-time')
-  }
-
-  function startRecurringEdit(id) {
-    const target = recurringFlows.find((flow) => flow.id === id)
-    if (!target) {
-      return
-    }
-
-    editingRecurringId = id
-    recurringForm.querySelector('#period').value = target.period
-    recurringForm.querySelector('#start-date').value = target.startDate
-    recurringForm.querySelector('#end-date').value = target.endDate || ''
-    recurringForm.querySelector('#occurrences').value =
-      target.occurrences !== undefined ? String(target.occurrences) : ''
-    recurringForm.querySelector('#recurring-amount').value = formatMoneyAmount(target.amount)
-    recurringForm.querySelector('#recurring-direction').value = target.direction
-    recurringForm.querySelector('#recurring-category').value = target.category || 'general'
-    recurringSubmitButton.textContent = 'Save Recurring Cash Flow'
-    recurringCancelButton.hidden = false
-    openComposerBox('recurring')
-  }
-
-  function startSalaryEdit(id) {
-    const bundle = instrumentBundles.find(
-      (entry) => entry.id === id && entry.instrumentType === 'salary'
-    )
-    if (!bundle) {
-      return
-    }
-
-    const config = bundle.config || {}
-    editingSalaryId = id
-    salaryForm.querySelector('#salary-label').value = bundle.label || 'Salary'
-    salaryForm.querySelector('#salary-start-date').value = config.startDate || ''
-    salaryForm.querySelector('#salary-end-date').value = config.endDate || ''
-    salaryForm.querySelector('#salary-occurrences').value =
-      config.occurrences !== undefined ? String(config.occurrences) : ''
-    salaryForm.querySelector('#salary-amount').value =
-      config.amount !== undefined ? formatMoneyAmount(config.amount) : ''
-    salaryForm.querySelector('#salary-category').value = config.category || 'salary'
-    salaryForm.querySelector('#salary-description').value = config.description || ''
-    salaryForm.querySelector('#salary-schedule-mode').value =
-      config.scheduleMode || 'custom-monthly-working-day'
-    salaryForm.querySelector('#salary-cron-period').value = config.cronPeriod || ''
-    salaryForm.querySelector('#salary-target-day').value =
-      config.targetDayOfMonth !== undefined ? String(config.targetDayOfMonth) : '10'
-    salaryForm.querySelector('#salary-business-day-convention').value =
-      config.businessDayConvention || 'preceding'
-    salaryForm.querySelector('#salary-holidays').value = Array.isArray(config.holidays)
-      ? config.holidays.join(', ')
-      : ''
-
-    applySalaryModeVisibility(config.scheduleMode || 'custom-monthly-working-day')
-    salarySubmitButton.textContent = 'Save Salary Instrument'
-    salaryCancelButton.hidden = false
-    openComposerBox('salary')
-  }
-
-  function startSubscriptionEdit(id) {
-    const bundle = instrumentBundles.find(
-      (entry) => entry.id === id && entry.instrumentType === 'subscription'
-    )
-    if (!bundle) {
-      return
-    }
-
-    const config = bundle.config || {}
-    editingSubscriptionId = id
-    subscriptionForm.querySelector('#subscription-label').value = bundle.label || 'Subscription'
-    subscriptionForm.querySelector('#subscription-period').value = config.period || ''
-    subscriptionForm.querySelector('#subscription-start-date').value = config.startDate || ''
-    subscriptionForm.querySelector('#subscription-end-date').value = config.endDate || ''
-    subscriptionForm.querySelector('#subscription-occurrences').value =
-      config.occurrences !== undefined ? String(config.occurrences) : ''
-    subscriptionForm.querySelector('#subscription-amount').value =
-      config.amount !== undefined ? formatMoneyAmount(config.amount) : ''
-    subscriptionForm.querySelector('#subscription-category').value = config.category || 'subscription'
-    subscriptionForm.querySelector('#subscription-description').value = config.description || ''
-
-    subscriptionSubmitButton.textContent = 'Save Subscription Instrument'
-    subscriptionCancelButton.hidden = false
-    openComposerBox('subscription')
-  }
-
-  if (JSON.stringify(oneTimeFlows) !== JSON.stringify(loadList(ONE_TIME_STORAGE_KEY))) {
-    saveCashFlowList(ONE_TIME_STORAGE_KEY, oneTimeFlows)
-  }
-
-  if (JSON.stringify(recurringFlows) !== JSON.stringify(rawRecurringFlows)) {
-    saveCashFlowList(RECURRING_STORAGE_KEY, recurringFlows)
-  }
-
-  if (JSON.stringify(instrumentBundles) !== JSON.stringify(rawInstrumentBundles)) {
-    saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
-  }
-
-  composerManager.bindEvents()
+  listWorkspace = createListWorkspace({
+    rows,
+    cards,
+    chart,
+    chartToolbar,
+    chartViewStatus,
+    chartSeriesLegend,
+    rangePresetGroup,
+    startInput,
+    endInput,
+    newFolderButton,
+    exportButton,
+    importButton,
+    importInput,
+    createFlowId,
+    saveCashFlowList,
+    setStorageStatus,
+    confirmDelete,
+    getOneTimeFlows: () => oneTimeFlows,
+    setOneTimeFlows: (next) => {
+      oneTimeFlows = next
+    },
+    getRecurringFlows: () => recurringFlows,
+    setRecurringFlows: (next) => {
+      recurringFlows = next
+    },
+    getInstrumentBundles: () => instrumentBundles,
+    setInstrumentBundles: (next) => {
+      instrumentBundles = next
+    },
+    getListStatus: () => listStatus,
+    setListStatus: (next) => {
+      listStatus = next
+    },
+    startOneTimeEdit: (id) => simpleFlows.startOneTimeEdit(id),
+    startRecurringEdit: (id) => simpleFlows.startRecurringEdit(id),
+    startSalaryEdit: (id) => simpleFlows.startSalaryEdit(id),
+    startSubscriptionEdit: (id) => simpleFlows.startSubscriptionEdit(id),
+    startLoanEdit: (id) => simpleFlows.startLoanEdit(id),
+    startInvestmentEdit: (id) => simplifiedInvestmentHost.startEdit(id),
+    startHomeSavingsEdit: (id) => homeSavingsHost.startEdit(id),
+    resetOneTimeForm: () => simpleFlows.resetOneTimeForm(),
+    resetRecurringForm: () => simpleFlows.resetRecurringForm(),
+    resetSalaryForm: () => simpleFlows.resetSalaryForm(),
+    resetSubscriptionForm: () => simpleFlows.resetSubscriptionForm(),
+    resetLoanForm: () => simpleFlows.resetLoanForm(),
+    resetCommercialLoanForm: () => commercialLoanHost.resetForm(),
+    resetInvestmentForm: () => simplifiedInvestmentHost.resetForm(),
+    resetCommercialInvestmentForm: () => commercialInvestmentHost.resetForm(),
+    resetHomeSavingsForm: () => homeSavingsHost.resetForm(),
+    isEditingOneTime: (id) => simpleFlows.isEditingOneTime(id),
+    isEditingRecurring: (id) => simpleFlows.isEditingRecurring(id),
+    isEditingSalary: (id) => simpleFlows.isEditingSalary(id),
+    isEditingSubscription: (id) => simpleFlows.isEditingSubscription(id),
+    isEditingLoan: (id) => simpleFlows.isEditingLoan(id),
+    isEditingCommercialLoan: (id) => commercialLoanHost.isEditing(id),
+    isEditingInvestment: (id) => simplifiedInvestmentHost.isEditing(id),
+    isEditingCommercialInvestment: (id) => commercialInvestmentHost.isEditing(id),
+    isEditingHomeSavings: (id) => homeSavingsHost.isEditing(id)
+  })
 
   if (addTypePicker) {
     addTypePicker.addEventListener('click', (event) => {
       const button = event.target.closest('[data-add-type]')
-      if (!button || !addTypePicker.contains(button)) {
+      if (!button) {
         return
       }
-
       const type = button.getAttribute('data-add-type')
       if (!type) {
         return
       }
-
       openComposerBox(type)
     })
   }
 
   if (composeBackButton) {
     composeBackButton.addEventListener('click', () => {
-      const state = shell.getState()
-      if (state.view === 'compose' && !state.pickingType && state.composeType) {
-        resetOneTimeForm()
-        resetRecurringForm()
-        resetSalaryForm()
-        resetSubscriptionForm()
-        resetLoanForm()
-        resetCommercialLoanForm()
-        resetInvestmentForm()
-        commercialInvestmentHost.resetForm()
-        homeSavingsHost.resetForm()
-        collapseComposerBoxes({ notify: false })
-        shell.enterTypePicker()
-        updateComposeTitle(null, true)
-        return
-      }
-
-      resetOneTimeForm()
-      resetRecurringForm()
-      resetSalaryForm()
-      resetSubscriptionForm()
-      resetLoanForm()
-      resetCommercialLoanForm()
-      resetInvestmentForm()
-      commercialInvestmentHost.resetForm()
-      homeSavingsHost.resetForm()
-      collapseComposerBoxes({ notify: false })
-      shell.exitCompose()
-    })
-  }
-
-  if (salaryScheduleModeInput) {
-    salaryScheduleModeInput.addEventListener('change', () => {
-      applySalaryModeVisibility(salaryScheduleModeInput.value)
-    })
-  }
-
-  ;[
-    loanForm,
-    investmentForm,
-    commercialLoanForm,
-    document.getElementById('commercial-investment-form'),
-    document.getElementById('home-savings-form')
-  ]
-    .filter(Boolean)
-    .forEach((form) => {
-      form.querySelectorAll('[data-help-button]').forEach((button) => {
-        button.addEventListener('click', () => {
-          toggleInvestmentInfoPopup(button)
-        })
-      })
-      form.querySelectorAll('[data-help-close]').forEach((button) => {
-        button.addEventListener('click', () => {
-          const helpId = button.getAttribute('data-help-close')
-          const helpNode = helpId ? document.getElementById(helpId) : null
-          if (helpNode) {
-            helpNode.hidden = true
-          }
-          closeInvestmentInfoPopup()
-        })
-      })
-    })
-
-  bindMoneyAmountInputs(document)
-
-  investmentInfoPopupClose?.addEventListener('click', closeInvestmentInfoPopup)
-  window.addEventListener('resize', () => {
-    if (activeInfoTrigger && !investmentInfoPopup?.hidden) {
-      positionInvestmentInfoPopup(activeInfoTrigger)
-    }
-  })
-  window.addEventListener('scroll', () => {
-    if (activeInfoTrigger && !investmentInfoPopup?.hidden) {
-      positionInvestmentInfoPopup(activeInfoTrigger)
-    }
-  }, true)
-  document.addEventListener('click', (event) => {
-    if (!investmentInfoPopup || investmentInfoPopup.hidden) {
-      return
-    }
-
-    const target = event.target
-    if (!(target instanceof Node)) {
-      return
-    }
-
-    const clickedInfoButton =
-      target instanceof Element && target.closest('[data-help-button]')
-    if (investmentInfoPopup.contains(target) || clickedInfoButton) {
-      return
-    }
-
-    closeInvestmentInfoPopup()
-  })
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      closeInvestmentInfoPopup()
-    }
-  })
-
-  if (investmentSubtypeInput) {
-    investmentSubtypeInput.addEventListener('change', () => {
-      applyInvestmentSubtypeUi(investmentSubtypeInput.value)
-      syncInvestmentPreview()
-    })
-  }
-  bindLoanPreviewEvents({
-    principalInput: loanPrincipalInput,
-    annualRateInput: loanAnnualRateInput,
-    termValueInput: loanTermValueInput,
-    termUnitInput: loanTermUnitInput,
-    gracePeriodMonthsInput: loanGracePeriodMonthsInput,
-    capitalizeInterestAtGraceEndInput: loanCapitalizeInterestAtGraceEndInput,
-    syncLoanPreview
-  })
-  bindLoanPreviewEvents({
-    principalInput: commercialLoanPrincipalInput,
-    annualRateInput: commercialLoanAnnualRateInput,
-    termValueInput: commercialLoanTermMonthsInput,
-    termUnitInput: null,
-    gracePeriodMonthsInput: commercialLoanGracePeriodMonthsInput,
-    capitalizeInterestAtGraceEndInput: null,
-    syncLoanPreview: syncCommercialLoanPreview
-  })
-  if (commercialLoanProductInput) {
-    commercialLoanProductInput.addEventListener('change', () => {
-      syncCommercialLoanProductUi({ forceDefaults: true })
-      syncCommercialLoanPreview()
-    })
-  }
-  if (commercialLoanForm) {
-    commercialLoanForm.addEventListener('change', (event) => {
-      const target = event.target
-      if (
-        target &&
-        (target.name === 'activeDiscountNames' || target.name === 'includeOptionalFeeNames')
-      ) {
-        syncCommercialLoanPreview()
+      collapseComposerBoxes()
+      if (shell.isNarrow()) {
+        shell.exitCompose()
       }
     })
   }
-  investmentPreviewController.bindEvents()
-  homeSavingsHost.initialize()
+
+  commercialLoanHost.initialize()
   commercialInvestmentHost.initialize()
-
-  applySalaryModeVisibility(
-    salaryScheduleModeInput ? salaryScheduleModeInput.value : 'custom-monthly-working-day'
-  )
-  applyInvestmentSubtypeUi(investmentSubtypeInput ? investmentSubtypeInput.value : 'regular-bond')
-  syncCommercialLoanProductUi({ forceDefaults: true })
-  syncLoanPreview()
-  syncCommercialLoanPreview()
-  syncInvestmentPreview()
-
-  const defaultRange = suggestRange([
-    ...oneTimeFlows.map((entry) => ({ date: entry.date })),
-    ...recurringFlows.map((entry) => ({ date: entry.startDate })),
-    ...instrumentBundles.flatMap((bundle) =>
-      (bundle.generatedFlows || []).map((flow) => ({
-        date: flow.date
-      }))
-    )
-  ])
-  startInput.value = defaultRange.startDate
-  endInput.value = defaultRange.endDate
-
-  const clearRangePresetPressed = () => {
-    if (!rangePresetGroup) {
-      return
-    }
-    rangePresetGroup.querySelectorAll('[data-range-preset]').forEach((node) => {
-      node.setAttribute('aria-pressed', 'false')
-    })
-  }
-
-  const vizChart = createVizChartHost({
-    chart,
-    toolbar: chartToolbar,
-    statusNode: chartViewStatus,
-    legend: chartSeriesLegend
+  homeSavingsHost.initialize()
+  simpleFlows.initialize()
+  // Shared floating info popup: bind chips on loan + commercial forms too.
+  simplifiedInvestmentHost.initialize({
+    helpForms: [
+      simpleFlows.getLoanForm?.(),
+      commercialLoanHost.getForm?.(),
+      commercialInvestmentHost.getForm?.()
+    ].filter(Boolean)
   })
-  const vizMarketDataLoader = createMarketDataLoader()
-  let vizSeriesRefreshToken = 0
-  const constantCurrencyChrome = createConstantCurrencyChrome({
-    getDefaultReferenceDate: () => startInput?.value || '',
-    onChange: () => {
-      rerender()
-    }
-  })
-
-  function handleListDrop(payload, target) {
-    if (!payload || !target) {
-      return
-    }
-
-    if (payload.kind === 'folder') {
-      if (target.type === 'folder') {
-        const folderRootIndex = listStatus.rootOrder.findIndex(
-          (entry) => entry.kind === 'folder' && entry.id === target.folderId
-        )
-        if (folderRootIndex < 0) {
-          return
-        }
-        persistListStatus(
-          moveRootEntry(listStatus, { kind: 'folder', id: payload.id }, folderRootIndex)
-        )
-        rerender()
-        return
-      }
-
-      persistListStatus(
-        moveRootEntry(listStatus, { kind: 'folder', id: payload.id }, target.index)
-      )
-      rerender()
-      return
-    }
-
-    if (payload.kind !== 'item') {
-      return
-    }
-
-    if (target.type === 'folder') {
-      persistListStatus(
-        moveItem(listStatus, payload.id, {
-          type: 'folder',
-          folderId: target.folderId,
-          index: target.index
-        })
-      )
-      rerender()
-      return
-    }
-
-    persistListStatus(
-      moveItem(listStatus, payload.id, {
-        type: 'root',
-        index: target.index
-      })
-    )
-    rerender()
-  }
-
-  function rerender() {
-    syncListStatus()
-
-    renderConfiguredLists({
-      oneTimeFlows,
-      recurringFlows,
-      instrumentBundles,
-      listStatus,
-      tableBody: rows,
-      cardsContainer: cards,
-      isFlowIncluded,
-      isFolderIncluded,
-      onToggleInclude: (id, included) => {
-        setFlowIncluded(id, included)
-        rerender()
-      },
-      onToggleFolderInclude: (folderId, included) => {
-        setFolderIncluded(folderId, included)
-        rerender()
-      },
-      onDuplicateItem: (id) => {
-        duplicateConfiguredItem(id)
-      },
-      onDuplicateFolder: (folderId) => {
-        duplicateFolder(folderId)
-      },
-      onEditOneTime: (id) => {
-        startOneTimeEdit(id)
-      },
-      onDeleteOneTime: (id) => {
-        if (!confirmDelete('one-time cash flow')) {
-          return
-        }
-
-        oneTimeFlows = removeFlowById(oneTimeFlows, id)
-        forgetFlow(id)
-        persistListStatus(removeItemFromStatus(listStatus, id))
-        saveCashFlowList(ONE_TIME_STORAGE_KEY, oneTimeFlows)
-
-        if (editingOneTimeId === id) {
-          resetOneTimeForm()
-        }
-
-        resetRangeIfEmpty()
-        rerender()
-      },
-      onEditRecurring: (id) => {
-        startRecurringEdit(id)
-      },
-      onDeleteRecurring: (id) => {
-        if (!confirmDelete('recurring cash flow')) {
-          return
-        }
-
-        recurringFlows = removeFlowById(recurringFlows, id)
-        forgetFlow(id)
-        persistListStatus(removeItemFromStatus(listStatus, id))
-        saveCashFlowList(RECURRING_STORAGE_KEY, recurringFlows)
-
-        if (editingRecurringId === id) {
-          resetRecurringForm()
-        }
-
-        resetRangeIfEmpty()
-        rerender()
-      },
-      onEditInstrument: (id) => {
-        const target = instrumentBundles.find((bundle) => bundle.id === id)
-        if (!target) {
-          return
-        }
-
-        if (target.instrumentType === 'salary') {
-          startSalaryEdit(id)
-        } else if (target.instrumentType === 'subscription') {
-          startSubscriptionEdit(id)
-        } else if (target.instrumentType === 'loan') {
-          startLoanEdit(id)
-        } else if (target.instrumentType === 'investment') {
-          startInvestmentEdit(id)
-        } else if (target.instrumentType === 'home-savings') {
-          homeSavingsHost.startEdit(id)
-        }
-      },
-      onDeleteInstrument: (id) => {
-        if (!confirmDelete('instrument')) {
-          return
-        }
-
-        instrumentBundles = removeFlowById(instrumentBundles, id)
-        forgetFlow(id)
-        persistListStatus(removeItemFromStatus(listStatus, id))
-        saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
-
-        if (editingSalaryId === id) {
-          resetSalaryForm()
-        }
-
-        if (editingSubscriptionId === id) {
-          resetSubscriptionForm()
-        }
-
-        if (editingLoanId === id) {
-          resetLoanForm()
-        }
-
-        if (editingCommercialLoanId === id) {
-          resetCommercialLoanForm()
-        }
-
-        if (editingInvestmentId === id) {
-          resetInvestmentForm()
-        }
-
-        if (commercialInvestmentHost.isEditing(id)) {
-          commercialInvestmentHost.resetForm()
-        }
-
-        if (homeSavingsHost.isEditing(id)) {
-          homeSavingsHost.resetForm()
-        }
-
-        resetRangeIfEmpty()
-        rerender()
-      },
-      onToggleFolder: (folderId, collapsed) => {
-        persistListStatus(setFolderCollapsed(listStatus, folderId, collapsed))
-        rerender()
-      },
-      onRenameFolder: (folderId, name) => {
-        persistListStatus(renameFolder(listStatus, folderId, name))
-        rerender()
-      },
-      onDeleteFolder: (folderId) => {
-        persistListStatus(deleteFolder(listStatus, folderId))
-        rerender()
-      },
-      onListDrop: handleListDrop
-    })
-
-    const startDate = startInput.value
-    const endDate = endInput.value
-    if (!startDate || !endDate || startDate > endDate) {
-      // Invalid picker range: clear series; setSeries resets when picker dates change.
-      vizSeriesRefreshToken += 1
-      vizChart.clearInvalidRange({ startDate, endDate })
-      return
-    }
-
-    const refreshToken = ++vizSeriesRefreshToken
-    try {
-      const includedOneTime = oneTimeFlows.filter((flow) => isEffectivelyIncluded(flow.id))
-      const includedRecurring = recurringFlows.filter((flow) => isEffectivelyIncluded(flow.id))
-      const includedBundles = instrumentBundles.filter((bundle) => isEffectivelyIncluded(bundle.id))
-      const effectiveFlows = buildEffectiveFlows(
-        includedOneTime,
-        includedRecurring,
-        startDate,
-        endDate,
-        includedBundles
-      )
-      const series = calculateCumulativeSeries(effectiveFlows)
-      // Paint total + CF-only position immediately — never block chart on market I/O.
-      const immediate = mergePositionValueSeries({
-        cumulativeSeries: series,
-        oneTimeFlows: includedOneTime,
-        recurringFlows: includedRecurring,
-        instrumentBundles: includedBundles,
-        rangeEnd: endDate,
-        quoteFilesByBundleId: new Map()
-      })
-      const referenceDate = constantCurrencyChrome.ensureReferenceDate(
-        series[0]?.date || startDate
-      )
-      // Preserve zoom/pan across include/exclude and CRUD; setSeries resets only
-      // when picker dates or series endpoints change.
-      vizChart.setSeries(immediate, { startDate, endDate })
-
-      const needsQuoteEnrichment = includedBundles.some((bundle) => {
-        if (bundle?.instrumentType !== 'investment') {
-          return false
-        }
-        const config = bundle.config || {}
-        return Boolean(
-          String(config.marketSeriesId || '').trim() && String(config.marketFamily || '').trim()
-        )
-      })
-
-      void (async () => {
-        let withPosition = immediate
-        if (needsQuoteEnrichment) {
-          try {
-            withPosition = await enrichCumulativeSeriesWithPositionValue({
-              cumulativeSeries: series,
-              oneTimeFlows: includedOneTime,
-              recurringFlows: includedRecurring,
-              instrumentBundles: includedBundles,
-              rangeEnd: endDate,
-              marketDataLoader: vizMarketDataLoader
-            })
-          } catch {
-            withPosition = immediate
-          }
-        }
-        if (refreshToken !== vizSeriesRefreshToken) {
-          return
-        }
-
-        try {
-          const enriched = await enrichCumulativeSeriesWithConstantCurrency({
-            cumulativeSeries: withPosition,
-            referenceDate,
-            buborTenor: constantCurrencyChrome.getBuborTenor(),
-            marketDataLoader: vizMarketDataLoader
-          })
-          if (refreshToken !== vizSeriesRefreshToken) {
-            return
-          }
-          constantCurrencyChrome.populateTenors(enriched.buborFile)
-          vizChart.setSeries(enriched.series, {
-            startDate,
-            endDate,
-            dashAfterByKey: enriched.dashAfterByKey || {}
-          })
-        } catch {
-          if (refreshToken !== vizSeriesRefreshToken) {
-            return
-          }
-          // Soft-fail overlays: keep total/position paint.
-          if (withPosition !== immediate) {
-            vizChart.setSeries(withPosition, { startDate, endDate, dashAfterByKey: {} })
-          }
-        }
-      })()
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      vizChart.showError(message)
-    }
-  }
-
-  oneTimeForm.addEventListener('submit', (event) => {
-    event.preventDefault()
-
-    const formData = new FormData(oneTimeForm)
-    const amount = parseMoneyAmount(formData.get('amount'))
-    const date = String(formData.get('date') || '')
-    const direction = String(formData.get('direction') || 'inflow')
-    const category = String(formData.get('category') || '').trim() || 'general'
-
-    if (!date || !Number.isFinite(amount) || amount < 0) {
-      return
-    }
-
-    const oneTimeFlow = {
-      id: editingOneTimeId || createFlowId('one'),
-      date,
-      amount,
-      direction,
-      category
-    }
-
-    oneTimeFlows = upsertFlowById(oneTimeFlows, oneTimeFlow)
-    saveCashFlowList(ONE_TIME_STORAGE_KEY, oneTimeFlows)
-
-    const updatedRange = extendRange(startInput.value, endInput.value, date, date)
-    startInput.value = updatedRange.startDate
-    endInput.value = updatedRange.endDate
-
-    resetOneTimeForm()
-    collapseComposerBoxes()
-    notifySaved('One-time cash flow saved.')
-    rerender()
-  })
-
-  recurringForm.addEventListener('submit', (event) => {
-    event.preventDefault()
-
-    const formData = new FormData(recurringForm)
-    const period = String(formData.get('period') || '').trim()
-    const startDate = String(formData.get('startDate') || '')
-    const endDate = String(formData.get('endDate') || '').trim()
-    const occurrencesRaw = String(formData.get('occurrences') || '').trim()
-    const amount = parseMoneyAmount(formData.get('amount'))
-    const direction = String(formData.get('direction') || 'inflow')
-    const category = String(formData.get('category') || '').trim() || 'general'
-
-    const hasEndDate = endDate.length > 0
-    const hasOccurrences = occurrencesRaw.length > 0
-    if (!hasEndDate && !hasOccurrences) {
-      return
-    }
-
-    const occurrences = hasOccurrences ? Number(occurrencesRaw) : undefined
-    if (hasOccurrences && (!Number.isInteger(occurrences) || occurrences <= 0)) {
-      return
-    }
-
-    if (!startDate || !period || !Number.isFinite(amount) || amount < 0) {
-      return
-    }
-
-    try {
-      parseRecurringSchedule(period)
-      const parsedStart = parseIsoDate(startDate)
-      if (hasEndDate) {
-        const parsedEnd = parseIsoDate(endDate)
-        if (parsedEnd.getTime() < parsedStart.getTime()) {
-          return
-        }
-      }
-    } catch {
-      return
-    }
-
-    const recurringFlow = {
-      id: editingRecurringId || createFlowId('recurring'),
-      period,
-      startDate,
-      endDate: hasEndDate ? endDate : undefined,
-      occurrences,
-      amount,
-      direction,
-      category
-    }
-
-    recurringFlows = upsertFlowById(recurringFlows, recurringFlow)
-    saveCashFlowList(RECURRING_STORAGE_KEY, recurringFlows)
-
-    const updatedRange = extendRange(startInput.value, endInput.value, startDate, endDate || startDate)
-    startInput.value = updatedRange.startDate
-    endInput.value = updatedRange.endDate
-
-    resetRecurringForm()
-    collapseComposerBoxes()
-    notifySaved('Recurring cash flow saved.')
-    rerender()
-  })
-
-  salaryForm.addEventListener('submit', (event) => {
-    event.preventDefault()
-
-    try {
-      const formData = new FormData(salaryForm)
-      const bundle = generateSalaryInstrumentBundle({
-        id: editingSalaryId || undefined,
-        label: String(formData.get('label') || '').trim() || 'Salary',
-        startDate: String(formData.get('startDate') || '').trim(),
-        endDate: String(formData.get('endDate') || '').trim() || undefined,
-        occurrences: String(formData.get('occurrences') || '').trim(),
-        amount: parseMoneyAmount(formData.get('amount')),
-        category: String(formData.get('category') || '').trim() || 'salary',
-        description: String(formData.get('description') || '').trim() || undefined,
-        scheduleMode: String(formData.get('scheduleMode') || 'custom-monthly-working-day'),
-        cronPeriod: String(formData.get('cronPeriod') || '').trim(),
-        targetDayOfMonth: Number(formData.get('targetDayOfMonth') || 10),
-        businessDayConvention: String(formData.get('businessDayConvention') || 'preceding'),
-        holidaysRaw: String(formData.get('holidays') || '').trim(),
-        createdAt: editingSalaryId
-          ? instrumentBundles.find((entry) => entry.id === editingSalaryId)?.createdAt
-          : undefined
-      })
-
-      if (!bundle || !bundle.generatedFlows.length) {
-        return
-      }
-
-      instrumentBundles = upsertFlowById(instrumentBundles, bundle)
-      saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
-
-      const firstDate = bundle.generatedFlows[0].date
-      const lastDate = bundle.generatedFlows[bundle.generatedFlows.length - 1].date
-      const updatedRange = extendRange(startInput.value, endInput.value, firstDate, lastDate)
-      startInput.value = updatedRange.startDate
-      endInput.value = updatedRange.endDate
-
-      resetSalaryForm()
-      collapseComposerBoxes()
-      notifySaved('Salary instrument saved.')
-      rerender()
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to save salary instrument.'
-      setStorageStatus(message, 'error')
-    }
-  })
-
-  subscriptionForm.addEventListener('submit', (event) => {
-    event.preventDefault()
-
-    try {
-      const formData = new FormData(subscriptionForm)
-      const bundle = generateSubscriptionInstrumentBundle({
-        id: editingSubscriptionId || undefined,
-        label: String(formData.get('label') || '').trim() || 'Subscription',
-        period: String(formData.get('period') || '').trim(),
-        startDate: String(formData.get('startDate') || '').trim(),
-        endDate: String(formData.get('endDate') || '').trim() || undefined,
-        occurrences: String(formData.get('occurrences') || '').trim(),
-        amount: parseMoneyAmount(formData.get('amount')),
-        category: String(formData.get('category') || '').trim() || 'subscription',
-        description: String(formData.get('description') || '').trim() || undefined,
-        createdAt: editingSubscriptionId
-          ? instrumentBundles.find((entry) => entry.id === editingSubscriptionId)?.createdAt
-          : undefined
-      })
-
-      if (!bundle || !bundle.generatedFlows.length) {
-        return
-      }
-
-      instrumentBundles = upsertFlowById(instrumentBundles, bundle)
-      saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
-
-      const firstDate = bundle.generatedFlows[0].date
-      const lastDate = bundle.generatedFlows[bundle.generatedFlows.length - 1].date
-      const updatedRange = extendRange(startInput.value, endInput.value, firstDate, lastDate)
-      startInput.value = updatedRange.startDate
-      endInput.value = updatedRange.endDate
-
-      resetSubscriptionForm()
-      collapseComposerBoxes()
-      notifySaved('Subscription instrument saved.')
-      rerender()
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Failed to save subscription instrument.'
-      setStorageStatus(message, 'error')
-    }
-  })
-
-  oneTimeCancelButton.addEventListener('click', () => {
-    resetOneTimeForm()
-    collapseComposerBoxes()
-  })
-
-  recurringCancelButton.addEventListener('click', () => {
-    resetRecurringForm()
-    collapseComposerBoxes()
-  })
-
-  salaryCancelButton.addEventListener('click', () => {
-    resetSalaryForm()
-    collapseComposerBoxes()
-  })
-
-  subscriptionCancelButton.addEventListener('click', () => {
-    resetSubscriptionForm()
-    collapseComposerBoxes()
-  })
-
-  loanCancelButton.addEventListener('click', () => {
-    resetLoanForm()
-    collapseComposerBoxes()
-  })
-
-  if (commercialLoanCancelButton) {
-    commercialLoanCancelButton.addEventListener('click', () => {
-      resetCommercialLoanForm()
-      collapseComposerBoxes()
-    })
-  }
-
-  investmentCancelButton.addEventListener('click', () => {
-    resetInvestmentForm()
-    collapseComposerBoxes()
-  })
-
-  loanForm.addEventListener('submit', (event) => {
-    event.preventDefault()
-
-    try {
-      const formData = new FormData(loanForm)
-      const variant = String(formData.get('loanVariant') || 'fixed-rate-standard')
-      const submittedTermUnit =
-        String(formData.get('termUnit') || 'months').trim().toLowerCase() === 'years'
-          ? 'years'
-          : 'months'
-      const submittedTermValue = Number(formData.get('termValue'))
-      const extrasBase = {
-        id: editingLoanId || undefined,
-        repaymentDayOfMonth: Number(formData.get('repaymentDayOfMonth')),
-        includeDisbursement: formData.get('includeDisbursement') === 'on',
-        category: String(formData.get('category') || '').trim() || 'loan',
-        description: String(formData.get('description') || '').trim() || undefined,
-        createdAt: editingLoanId
-          ? instrumentBundles.find((entry) => entry.id === editingLoanId)?.createdAt
-          : undefined
-      }
-
-      let bundle
-      if (variant === 'fixed-rate-mortgage') {
-        const mortgageInputs = mapFormDataToFixedRateMortgageSpecInputs(formData)
-        const termMonths =
-          submittedTermUnit === 'years' ? submittedTermValue * 12 : submittedTermValue
-        const gracePeriodMonths = Number(formData.get('gracePeriodMonths') || 0)
-        const capitalizeInterestAtGraceEnd =
-          gracePeriodMonths > 0 && formData.get('capitalizeInterestAtGraceEnd') === 'on'
-        bundle = generateLoanInstrumentBundle(
-          mapFixedRateMortgageSpecInputsToLegacyLoanBundleInput(
-            {
-              ...mortgageInputs,
-              termMonths,
-              gracePeriodMonths,
-              capitalizeInterestAtGraceEnd
-            },
-            {
-              ...extrasBase,
-              label:
-                String(formData.get('label') || '').trim() ||
-                FIXED_RATE_MORTGAGE_PRODUCT_SPEC.ui.formTitle
-            }
-          )
-        )
-      } else {
-        const specInputs = mapFormDataToFixedRateLoanSpecInputs(formData)
-        bundle = generateLoanInstrumentBundle(
-          mapFixedRateLoanSpecInputsToLegacyLoanBundleInput(specInputs, {
-            ...extrasBase,
-            label:
-              String(formData.get('label') || '').trim() || FIXED_RATE_LOAN_PRODUCT_SPEC.ui.formTitle,
-            gracePeriodMonths: specInputs.gracePeriodMonths,
-            capitalizeInterestAtGraceEnd: specInputs.capitalizeInterestAtGraceEnd,
-            termValue: submittedTermValue,
-            termUnit: submittedTermUnit
-          })
-        )
-      }
-
-      if (!bundle || !bundle.generatedFlows.length) {
-        return
-      }
-
-      instrumentBundles = upsertFlowById(instrumentBundles, bundle)
-      saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
-
-      const firstDate = bundle.generatedFlows[0].date
-      const lastDate = bundle.generatedFlows[bundle.generatedFlows.length - 1].date
-      const updatedRange = extendRange(startInput.value, endInput.value, firstDate, lastDate)
-      startInput.value = updatedRange.startDate
-      endInput.value = updatedRange.endDate
-
-      resetLoanForm()
-      collapseComposerBoxes()
-      notifySaved('Loan instrument saved.')
-      rerender()
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to save loan instrument.'
-      setStorageStatus(message, 'error')
-    }
-  })
-
-  if (commercialLoanForm) {
-    commercialLoanForm.addEventListener('submit', (event) => {
-      event.preventDefault()
-
-      try {
-        const formData = new FormData(commercialLoanForm)
-        const productCode = String(formData.get('productCode') || '').trim()
-        const product = findCommercialLoanProduct(productCode)
-        if (!product) {
-          throw new Error('Select a commercial mortgage product.')
-        }
-
-        const specInputs = mapFormDataToCommercialLoanSpecInputs(formData, product)
-        const bundle = generateLoanInstrumentBundle(
-          mapCommercialLoanSpecInputsToLegacyLoanBundleInput(specInputs, {
-            id: editingCommercialLoanId || undefined,
-            label: String(formData.get('label') || '').trim() || product.displayName,
-            repaymentDayOfMonth: Number(formData.get('repaymentDayOfMonth')),
-            includeDisbursement: formData.get('includeDisbursement') === 'on',
-            category: String(formData.get('category') || '').trim() || 'loan',
-            description: String(formData.get('description') || '').trim() || undefined,
-            createdAt: editingCommercialLoanId
-              ? instrumentBundles.find((entry) => entry.id === editingCommercialLoanId)?.createdAt
-              : undefined
-          })
-        )
-
-        if (!bundle || !bundle.generatedFlows.length) {
-          return
-        }
-
-        instrumentBundles = upsertFlowById(instrumentBundles, bundle)
-        saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
-
-        const firstDate = bundle.generatedFlows[0].date
-        const lastDate = bundle.generatedFlows[bundle.generatedFlows.length - 1].date
-        const updatedRange = extendRange(startInput.value, endInput.value, firstDate, lastDate)
-        startInput.value = updatedRange.startDate
-        endInput.value = updatedRange.endDate
-
-        resetCommercialLoanForm()
-        collapseComposerBoxes()
-        notifySaved('Commercial loan saved.')
-        rerender()
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : 'Failed to save commercial loan instrument.'
-        setStorageStatus(message, 'error')
-      }
-    })
-  }
-
-  function persistInvestmentBundle(bundle) {
-    if (!bundle || !bundle.generatedFlows || !bundle.generatedFlows.length) {
-      throw new Error('Investment inputs did not produce any cash flows. Check required dates and amounts.')
-    }
-
-    instrumentBundles = upsertFlowById(instrumentBundles, bundle)
-    saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
-
-    const firstDate = bundle.generatedFlows[0].date
-    const lastDate = bundle.generatedFlows[bundle.generatedFlows.length - 1].date
-    const updatedRange = extendRange(startInput.value, endInput.value, firstDate, lastDate)
-    startInput.value = updatedRange.startDate
-    endInput.value = updatedRange.endDate
-
-    clearInvestmentFormErrors()
-    resetInvestmentForm()
-    notifySaved('Investment instrument saved.')
-    collapseComposerBoxes()
-    rerender()
-  }
-
-  investmentForm.addEventListener('submit', (event) => {
-    event.preventDefault()
-    clearInvestmentFormErrors()
-
-    try {
-      const formData = new FormData(investmentForm)
-      const subtype = String(formData.get('subtype') || 'regular-bond')
-      const meta = {
-        id: editingInvestmentId || undefined,
-        label: String(formData.get('label') || '').trim(),
-        category: String(formData.get('category') || '').trim() || 'investment',
-        description: String(formData.get('description') || '').trim() || undefined,
-        createdAt: editingInvestmentId
-          ? instrumentBundles.find((entry) => entry.id === editingInvestmentId)?.createdAt
-          : undefined
-      }
-
-      const rawTransactionDate = String(formData.get('transactionDate') || '').trim()
-      const rawDueDate = String(formData.get('dueDate') || '').trim()
-
-      const bundle = generateInvestmentInstrumentBundle({
-        id: meta.id,
-        label: meta.label || 'Investment',
-        subtype,
-        purchaseDate: rawTransactionDate,
-        maturityDate: rawDueDate,
-        issueDate: String(formData.get('issueDate') || '').trim(),
-        transactionDate: rawTransactionDate,
-        dueDate: rawDueDate,
-        principal: parseMoneyAmount(formData.get('principal')),
-        purchasePrice: parseMoneyAmount(formData.get('purchasePrice')),
-        annualRate: Number(formData.get('annualRate')),
-        spreadRate: Number(formData.get('spreadRate')),
-        yearlyInflationRaw: String(formData.get('yearlyInflationRaw') || '').trim(),
-        saleDate: String(formData.get('saleDate') || '').trim(),
-        saleValue: parseMoneyAmount(formData.get('saleValue')),
-        couponPeriod: String(formData.get('couponPeriod') || '').trim(),
-        category: meta.category,
-        description: meta.description,
-        createdAt: meta.createdAt
-      })
-
-      persistInvestmentBundle(bundle)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to save investment instrument.'
-      reportInvestmentFormError(message)
-    }
-  })
-
-  startInput.addEventListener('change', () => {
-    clearRangePresetPressed()
-    rerender()
-  })
-  endInput.addEventListener('change', () => {
-    clearRangePresetPressed()
-    rerender()
-  })
-
-  if (rangePresetGroup) {
-    rangePresetGroup.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-range-preset]')
-      if (!button) {
-        return
-      }
-      const preset = button.getAttribute('data-range-preset')
-      const flowDates = [
-        ...oneTimeFlows.map((entry) => entry.date),
-        ...recurringFlows.map((entry) => entry.startDate),
-        ...instrumentBundles.flatMap((bundle) =>
-          (bundle.generatedFlows || []).map((flow) => flow.date)
-        )
-      ].filter(Boolean)
-      const sortedDates = flowDates.slice().sort()
-      const maxStart = sortedDates[0] || startInput.value
-      const maxEnd = sortedDates[sortedDates.length - 1] || endInput.value
-      const next = resolveRangePreset(preset, {
-        endDate: endInput.value || maxEnd || new Date().toISOString().slice(0, 10),
-        maxStart,
-        maxEnd
-      })
-      startInput.value = next.startDate
-      endInput.value = next.endDate
-      rangePresetGroup.querySelectorAll('[data-range-preset]').forEach((node) => {
-        node.setAttribute('aria-pressed', node === button ? 'true' : 'false')
-      })
-      rerender()
-    })
-  }
-
-  if (newFolderButton) {
-    newFolderButton.addEventListener('click', () => {
-      const name = window.prompt('Folder name', 'Folder')
-      if (name === null) {
-        return
-      }
-      persistListStatus(createFolder(listStatus, name))
-      rerender()
-    })
-  }
-
-  if (exportButton) {
-    exportButton.addEventListener('click', () => {
-      syncListStatus()
-      const exportDoc = buildExportDocument(oneTimeFlows, recurringFlows, instrumentBundles, listStatus)
-      const blob = new Blob([JSON.stringify(exportDoc, null, 2)], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const stamp = exportDoc.exportedAt.slice(0, 10)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = `privfina-export-v${exportDoc.schemaVersion}-${stamp}.json`
-      anchor.click()
-      // Defer revoke so Chromium can start the download from the blob URL (Playwright smoke).
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-      setStorageStatus(`Exported JSON backup with schema v${exportDoc.schemaVersion}.`, 'success')
-    })
-  }
-
-  if (importButton && importInput) {
-    importButton.addEventListener('click', async () => {
-      const file = importInput.files && importInput.files[0]
-      if (!file) {
-        setStorageStatus('Select a JSON file to import.', 'warning')
-        return
-      }
-
-      try {
-        const raw = await file.text()
-        const parsed = JSON.parse(raw)
-        const imported = parseImportDocument(parsed)
-
-        oneTimeFlows = imported.oneTimeFlows
-        recurringFlows = imported.recurringFlows
-        instrumentBundles = imported.instrumentBundles
-        clearIncludeSession()
-        listStatus = normalizeListStatus(imported.listStatus || emptyListStatus())
-        persistListStatus(listStatus)
-        saveCashFlowList(ONE_TIME_STORAGE_KEY, oneTimeFlows)
-        saveCashFlowList(RECURRING_STORAGE_KEY, recurringFlows)
-        saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
-        localStorage.setItem(STORAGE_SCHEMA_VERSION_KEY, String(imported.schemaVersion))
-
-        const importedRange = suggestRange([
-          ...oneTimeFlows.map((entry) => ({ date: entry.date })),
-          ...recurringFlows.map((entry) => ({ date: entry.startDate })),
-          ...instrumentBundles.flatMap((bundle) =>
-            (bundle.generatedFlows || []).map((flow) => ({
-              date: flow.date
-            }))
-          )
-        ])
-        startInput.value = importedRange.startDate
-        endInput.value = importedRange.endDate
-
-        const extra = imported.warnings.length > 0 ? ` ${imported.warnings.join(' ')}` : ''
-        setStorageStatus(
-          `Imported ${oneTimeFlows.length} one-time, ${recurringFlows.length} recurring, and ${instrumentBundles.length} instrument bundles (schema v${imported.schemaVersion}).${extra}`,
-          imported.warnings.length > 0 ? 'warning' : 'success'
-        )
-        rerender()
-      } catch (error) {
-        const message = error instanceof Error ? error.message : 'Failed to import JSON data.'
-        setStorageStatus(message, 'error')
-      }
-    })
-  }
-
-  document.addEventListener(THEME_CHANGE_EVENT, () => {
-    // CSS tokens restyle the shell; refresh legend swatches + named-series line colors.
-    vizChart.refreshTheme()
-  })
-
-  rerender()
+  listWorkspace.initialize()
 }
 
 export { initController }

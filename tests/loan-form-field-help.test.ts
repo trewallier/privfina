@@ -105,6 +105,16 @@ const LOAN_FIELD_HELP_EXPECTATIONS: Array<{ inputId: string; helpId: string; tex
 describe('loan form field info popups', () => {
   const indexHtml = readRepoFile('public/index.html')
   const loanFormHtml = extractLoanFormHtml(indexHtml)
+  const simplifiedInvestmentHost = readRepoFile(
+    'public/controller/simplified-investment-composer-host.js'
+  )
+  const simpleFlowComposers = readRepoFile('public/controller/simple-flow-composers.js')
+  const commercialLoanHost = readRepoFile(
+    'public/controller/commercial-loan-composer-host.js'
+  )
+  const commercialInvestmentHost = readRepoFile(
+    'public/controller/commercial-investment-composer-host.js'
+  )
   const appController = readRepoFile('public/app-controller.js')
 
   it('provides an info chip and hidden help copy for every loan form field', () => {
@@ -126,13 +136,21 @@ describe('loan form field info popups', () => {
   })
 
   it('wires loan form info chips through the shared floating info popup handler', () => {
-    expect(appController).toContain('document.getElementById(helpId)')
-    expect(appController).toContain('loanForm')
-    expect(appController).toContain('investmentForm')
-    expect(appController).toContain('commercialLoanForm')
-    expect(appController).toContain("document.getElementById('commercial-investment-form')")
-    expect(appController).toContain("form.querySelectorAll('[data-help-button]')")
-    expect(appController).toContain('toggleInvestmentInfoPopup(button)')
+    expect(simpleFlowComposers).toContain("document.getElementById('loan-form')")
+    expect(simplifiedInvestmentHost).toContain("document.getElementById('investment-form')")
+    expect(commercialLoanHost).toContain("document.getElementById('commercial-loan-form')")
+    expect(commercialInvestmentHost).toContain(
+      "document.getElementById('commercial-investment-form')"
+    )
+    expect(simplifiedInvestmentHost).toContain('document.getElementById(helpId)')
+    expect(simplifiedInvestmentHost).toContain(
+      "helpForm.querySelectorAll('[data-help-button]')"
+    )
+    expect(simplifiedInvestmentHost).toContain('toggleInvestmentInfoPopup(button)')
+    expect(appController).toContain('simpleFlows.getLoanForm')
+    expect(appController).toContain('commercialLoanHost.getForm')
+    expect(appController).toContain('commercialInvestmentHost.getForm')
+    expect(appController).toContain('helpForms')
   })
 
   it('aligns product-spec field descriptions with loan info popup copy for mapped inputs', () => {

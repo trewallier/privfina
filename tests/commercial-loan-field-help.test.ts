@@ -22,6 +22,15 @@ function extractCommercialLoanFormHtml(indexHtml: string): string {
 describe('commercial loan schema field info hints', () => {
   const indexHtml = readRepoFile('public/index.html')
   const formHtml = extractCommercialLoanFormHtml(indexHtml)
+  const simplifiedInvestmentHost = readRepoFile(
+    'public/controller/simplified-investment-composer-host.js'
+  )
+  const commercialLoanHost = readRepoFile(
+    'public/controller/commercial-loan-composer-host.js'
+  )
+  const commercialInvestmentHost = readRepoFile(
+    'public/controller/commercial-investment-composer-host.js'
+  )
   const appController = readRepoFile('public/app-controller.js')
 
   it('exposes info chips and help blocks for commercial inputs and outputs', () => {
@@ -46,10 +55,20 @@ describe('commercial loan schema field info hints', () => {
   })
 
   it('wires commercial loan info chips through the shared floating info popup handler', () => {
-    expect(appController).toContain('commercialLoanForm')
-    expect(appController).toContain("document.getElementById('commercial-investment-form')")
-    expect(appController).toContain("form.querySelectorAll('[data-help-button]')")
-    expect(appController).toContain('toggleInvestmentInfoPopup(button)')
+    expect(commercialLoanHost).toContain("document.getElementById('commercial-loan-form')")
+    expect(commercialInvestmentHost).toContain(
+      "document.getElementById('commercial-investment-form')"
+    )
+    expect(appController).toContain('commercialLoanHost')
+    expect(appController).toContain('commercialLoanHost.getForm')
+    expect(appController).toContain('commercialInvestmentHost.getForm')
+    expect(appController).toContain('simplifiedInvestmentHost.initialize')
+    expect(appController).toContain('helpForms')
+    expect(simplifiedInvestmentHost).toContain(
+      "helpForm.querySelectorAll('[data-help-button]')"
+    )
+    expect(simplifiedInvestmentHost).toContain('toggleInvestmentInfoPopup(button)')
+    expect(simplifiedInvestmentHost).toContain('document.getElementById(helpId)')
   })
 
   it('aligns otp-1x1 product.yaml descriptions with commercial field help', () => {

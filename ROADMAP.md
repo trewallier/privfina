@@ -487,6 +487,10 @@ Late add-on after §6i close; does not reopen the §6i ingest/calendar slices.
 Data-driven picker filter; no ingest/schema change. English term: **printed formed** (Államkincstár EN); see [`docs/dev-playbooks/english-product-naming.md`](docs/dev-playbooks/english-product-naming.md).
 - [x] Commercial Market series picker: **Hide printed formed series** under Treasury product when the loaded family includes any printed formed names (`Nyyyy/nn`, `Kyyyy/nn`); default checked → dematerialized (account-form) options only; uncheck to include printed formed; edit restore of a printed formed `marketSeriesId` unchecks the filter (session-only).
 
+##### §6i follow-on — commercial offering timeline (UI-only)
+Display-only issue→maturity Gantt at the top of the commercial investment form; no ingest/schema change; no bar→series selection coupling (ADR 0040 host boundary).
+- [x] Composer-top offering timeline: horizontal bars for published series (`issue`→`mat`, short `name`), grouped and colored by market family; default shows all `MARKET_FAMILIES`; **Selected product only** toggle limits to the current treasury `productCode`; fixed 1-year viewport with horizontal pan; bars cull by intersection; host height fits visible rows; respects Hide printed formed; soft-fail when market JSON missing; Visualization Workspace unchanged.
+
 #### 6j) Additional government securities on commercial composer (subsequent)
 Goal: add catalog product specs and commercial investment hosts for families already (or newly) published on the market-data branch, reusing ADR 0038 v2 series/coupon shapes.
 

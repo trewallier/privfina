@@ -21,6 +21,7 @@ Related: 0007, 0032, 0040, 0054, ROADMAP §6t, [`docs/dev-playbooks/ci-and-suppl
 - Enforce via [`scripts/check-file-budgets.mjs`](../../scripts/check-file-budgets.mjs) (`npm run check:file-budgets`) on the CI **`validate`** job:
   - Always publish a health score and offender table (stdout + `$GITHUB_STEP_SUMMARY`).
   - **Hard-after-grace:** fail only on regressions — non-allowlisted files over `maxLines`, allowlisted files over their **pinned ceiling**, stale allowlist paths, or allowlisted files that have fallen ≤ `maxLines` (must remove the entry).
+  - Allowlist pins must be **finite numbers ≥ `maxLines`**; invalid pins fail the check (no silent `NaN` health score).
 - Extension rule: new product UI registers on an existing composer host / family registry (ADR 0040); new market-data sources land as stage modules under `tools/market-data/`, not by growing `app-controller.js` or `ingest.ts` past budget.
 - Keep Vite `root: public/` and calculation ownership in `@finance_engine` (ADR 0032 / 0017). This ADR does not authorize a framework rewrite.
 

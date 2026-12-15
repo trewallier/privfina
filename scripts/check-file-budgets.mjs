@@ -7,14 +7,19 @@
  * maxLines, allowlisted files over their pinned ceiling, stale allowlist
  * entries, or allowlisted files that have fallen under maxLines (must remove).
  */
-import { readFileSync, appendFileSync, globSync } from 'node:fs'
+import { readFileSync, appendFileSync, globSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const configPath = path.join(repoRoot, 'tools', 'file-budgets.json')
+const defaultConfigPath = path.join(repoRoot, 'tools', 'file-budgets.json')
 
-function loadConfig() {
+function resolveConfigPath() {
+  const override = process.env.FILE_BUDGETS_CONFIG
+  return override ? path.resolve(override) : defaultConfigPath
+}
+
+function loadConfig(configPath = resolveConfigPath()) {
   const raw = JSON.parse(readFileSync(configPath, 'utf8'))
   const maxLines = Number(raw.maxLines)
   if (!Number.isFinite(maxLines) || maxLines < 1) {
@@ -24,7 +29,10 @@ function loadConfig() {
     maxLines,
     include: Array.isArray(raw.include) ? raw.include : [],
     exclude: Array.isArray(raw.exclude) ? raw.exclude : [],
-    allowlist: raw.allowlist && typeof raw.allowlist === 'object' ? raw.allowlist : {}
+    allowlist: normalizeAllowlist(
+      raw.allowlist && typeof raw.allowlist === 'object' ? raw.allowlist : {},
+      maxLines
+    )
   }
 }
 
@@ -32,16 +40,41 @@ function toPosix(p) {
   return p.split(path.sep).join('/')
 }
 
+/** Pins must be finite numbers ≥ maxLines (otherwise health score / caps become NaN). */
+function normalizeAllowlist(rawAllowlist, maxLines) {
+  const out = {}
+  for (const [rawPath, rawPin] of Object.entries(rawAllowlist)) {
+    const rel = toPosix(rawPath)
+    const pin = Number(rawPin)
+    if (!Number.isFinite(pin)) {
+      throw new Error(
+        `Invalid allowlist pin for ${rel}: ${JSON.stringify(rawPin)} (must be a finite number ≥ maxLines ${maxLines})`
+      )
+    }
+    if (pin < maxLines) {
+      throw new Error(
+        `Invalid allowlist pin for ${rel}: ${pin} (must be ≥ maxLines ${maxLines})`
+      )
+    }
+    out[rel] = pin
+  }
+  return out
+}
+
 function collectFiles(include, exclude) {
   const found = new Set()
   for (const pattern of include) {
     const matches = globSync(pattern, {
       cwd: repoRoot,
-      nodir: true,
       exclude
     })
     for (const m of matches) {
-      found.add(toPosix(m))
+      const rel = toPosix(m)
+      const abs = path.join(repoRoot, rel)
+      if (!statSync(abs).isFile()) {
+        throw new Error(`file-budgets include matched non-file: ${rel}`)
+      }
+      found.add(rel)
     }
   }
   return [...found].sort()
@@ -60,9 +93,7 @@ function countLines(relPath) {
 function main() {
   const config = loadConfig()
   const files = collectFiles(config.include, config.exclude)
-  const allowlist = Object.fromEntries(
-    Object.entries(config.allowlist).map(([k, v]) => [toPosix(k), Number(v)])
-  )
+  const allowlist = config.allowlist
 
   const failures = []
   const rows = []

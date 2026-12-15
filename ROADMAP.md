@@ -273,7 +273,7 @@ Constraints
 
 Slices
 - [x] ADR 0056 + file-budget config/checker + `validate` step + playbook / AGENTS / ROADMAP framing (allowlist today’s over-budget files).
-- [ ] Split `public/render.js` → `render-list.js` + `render-chart.js` (+ thin barrel); lower/remove allowlist.
+- [x] Split `public/render.js` → `render-list.js` + `render-chart.js` (+ thin barrel); lower/remove allowlist.
 - [ ] Split `public/controller/market-data-autofill.js` by concern (dates / sale-window / coupons / patch).
 - [ ] Extract `commercial-investment-market-panel.js` from commercial investment composer host.
 - [ ] Extract remaining hosts from `app-controller.js` (commercial loan, simplified investment, simple-flow composers, optional list-workspace) until under budget.

@@ -217,8 +217,13 @@ function createCommercialInvestmentComposerHost({
       DEFAULT_COMMERCIAL_INVESTMENT_PRODUCT
     const entry = getCommercialInvestmentFamily(code)
 
-    void marketPanel.refreshFamily(code, { restoreMarketSeriesId })
-    offeringTimeline.refresh()
+    void marketPanel.refreshFamily(code, { restoreMarketSeriesId }).then(() => {
+      const state = marketPanel.getState()
+      if (state?.family) {
+        offeringTimeline.setSeriesForFamily(state.family, state.series || [])
+      }
+      offeringTimeline.refresh()
+    })
 
     const families = listCommercialInvestmentFamilies()
     families.forEach((family) => {

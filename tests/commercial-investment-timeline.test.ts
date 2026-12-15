@@ -11,8 +11,11 @@ import {
   clampViewportStart,
   computeTimeDomain,
   computeTimelineContentHeight,
+  contrastingLabelFill,
   countFamilyGaps,
   filterVisibleBars,
+  formatAxisDate,
+  hasAnyDatedSeries,
   isoToUtcMs,
   layoutTimelineRows,
   utcMsToIso
@@ -155,6 +158,33 @@ describe('computeTimeDomain / clampViewportStart', () => {
   })
 })
 
+describe('formatAxisDate / contrastingLabelFill / hasAnyDatedSeries', () => {
+  it('includes year when requested', () => {
+    expect(formatAxisDate('2026-12-15')).toBe('12-15')
+    expect(formatAxisDate('2026-12-15', { includeYear: true })).toBe('2026-12-15')
+  })
+
+  it('picks dark label fill on light family colors', () => {
+    expect(contrastingLabelFill('#fbbf24')).toBe('#0f1724')
+    expect(contrastingLabelFill('#2563eb')).toBe('#ffffff')
+  })
+
+  it('detects dated catalog series independent of selected-only mode', () => {
+    const seriesByFamily = {
+      dkj: [{ id: 'D261223', name: 'D261223', issue: '2026-06-01', mat: '2026-12-23' }],
+      pmap: []
+    }
+    expect(hasAnyDatedSeries(seriesByFamily)).toBe(true)
+    expect(
+      buildTimelineBars(seriesByFamily, {
+        mode: 'selected',
+        selectedFamily: 'pmap',
+        hidePrintedFormed: false
+      })
+    ).toHaveLength(0)
+  })
+})
+
 describe('layoutTimelineRows / height', () => {
   it('groups by family order and inserts family gaps', () => {
     const bars = [
@@ -210,6 +240,10 @@ describe('commercial investment timeline UI contract', () => {
     expect(indexHtml).toContain('id="commercial-investment-timeline"')
     expect(indexHtml).toContain('id="commercial-investment-timeline-selected-only"')
     expect(indexHtml).toContain('--ci-family-dkj')
+    expect(indexHtml).toContain('role="group"')
+    expect(indexHtml).not.toMatch(
+      /id="commercial-investment-timeline"[\s\S]{0,200}role="img"/
+    )
     expect(indexHtml.indexOf('commercial-investment-timeline-wrap')).toBeLessThan(
       indexHtml.indexOf('id="commercial-investment-product"')
     )
@@ -217,9 +251,11 @@ describe('commercial investment timeline UI contract', () => {
     expect(hostSource).toContain("from './commercial-investment-timeline.js'")
     expect(hostSource).toContain('createCommercialInvestmentTimelineController')
     expect(hostSource).toContain('prefetchAllFamilies')
+    expect(hostSource).toContain('setSeriesForFamily')
     expect(hostSource).toContain('offeringTimeline.refresh()')
 
     expect(timelineSource).toContain('VISIBLE_WINDOW_DAYS = 365')
+    expect(timelineSource).toContain('hasAnyDatedSeries')
     expect(hostSource).toContain('marketPanel.getLoader()')
   })
 })

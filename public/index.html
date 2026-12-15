@@ -1294,11 +1294,21 @@
       }
 
       #commercial-investment-timeline .ci-timeline-bar-label {
-        fill: var(--on-accent);
         font-size: 11px;
         font-weight: 600;
         font-family: inherit;
         pointer-events: none;
+      }
+
+      #commercial-investment-timeline .ci-timeline-empty {
+        fill: var(--chart-muted);
+        font-size: 12px;
+        font-family: inherit;
+      }
+
+      #commercial-investment-timeline:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
       }
 
       #discount-quote-chart-wrap {
@@ -2819,8 +2829,9 @@
                     </div>
                     <div
                       id="commercial-investment-timeline"
-                      role="img"
-                      aria-label="Commercial investment offering timeline"
+                      role="group"
+                      tabindex="0"
+                      aria-label="Commercial investment offering timeline. Drag, scroll horizontally, or use arrow keys to pan the one-year window."
                     ></div>
                   </div>
                   <div class="investment-subtype-hero">

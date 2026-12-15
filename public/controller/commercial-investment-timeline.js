@@ -260,11 +260,58 @@ function readFamilyColor(family) {
   return token || styles.getPropertyValue('--chart-series').trim() || '#2563eb'
 }
 
-function formatAxisDate(iso) {
+/**
+ * Readable label fill for a solid bar color (light text on dark fills, dark on light).
+ * @param {string} color
+ * @returns {string}
+ */
+export function contrastingLabelFill(color) {
+  const text = String(color || '').trim()
+  const hexMatch = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
+  if (!hexMatch) {
+    return '#ffffff'
+  }
+  let hex = hexMatch[1]
+  if (hex.length === 3) {
+    hex = hex
+      .split('')
+      .map((ch) => ch + ch)
+      .join('')
+  }
+  const r = Number.parseInt(hex.slice(0, 2), 16) / 255
+  const g = Number.parseInt(hex.slice(2, 4), 16) / 255
+  const b = Number.parseInt(hex.slice(4, 6), 16) / 255
+  const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+  const luminance = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b)
+  return luminance > 0.45 ? '#0f1724' : '#ffffff'
+}
+
+/**
+ * Axis tick label. Include year on the first tick and whenever the year changes.
+ * @param {string} iso
+ * @param {{ includeYear?: boolean }} [options]
+ */
+export function formatAxisDate(iso, { includeYear = false } = {}) {
   const text = String(iso || '').trim()
   if (!ISO_DATE_RE.test(text)) return text
-  const [, month, day] = text.split('-')
-  return `${month}-${day}`
+  const [year, month, day] = text.split('-')
+  return includeYear ? `${year}-${month}-${day}` : `${month}-${day}`
+}
+
+/**
+ * True when the cache has at least one dated series (ignores mode/printed-formed filters).
+ * Used so soft-hide does not trap the Selected product only toggle.
+ * @param {Map<string, ReadonlyArray<object>>|Record<string, ReadonlyArray<object>>|null|undefined} seriesByFamily
+ * @param {ReadonlyArray<string>} [familyOrder]
+ */
+export function hasAnyDatedSeries(seriesByFamily, familyOrder = MARKET_FAMILIES) {
+  return (
+    buildTimelineBars(seriesByFamily, {
+      hidePrintedFormed: false,
+      mode: 'all',
+      familyOrder
+    }).length > 0
+  )
 }
 
 /**
@@ -321,25 +368,46 @@ export function createCommercialInvestmentTimelineController({
       familyOrder
     })
 
+  const paintEmptyPlot = (message) => {
+    if (!host) return
+    const width = Math.max(280, measuredWidth || measure())
+    const height = TIMELINE_PAD_Y * 2 + TIMELINE_AXIS_HEIGHT + 24
+    host.style.height = `${height}px`
+    host.innerHTML = `<svg class="ci-timeline-svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true">
+  <rect class="ci-timeline-bg" x="0" y="0" width="${width}" height="${height}"></rect>
+  <text class="ci-timeline-empty" x="${width / 2}" y="${height / 2}" text-anchor="middle" dominant-baseline="middle">${escapeXml(message)}</text>
+</svg>`
+  }
+
   const paint = () => {
     if (!host) {
       return
     }
 
-    const bars = currentBars()
-    const domain = computeTimeDomain(bars)
-    if (!domain || bars.length === 0) {
+    const catalogHasBars = hasAnyDatedSeries(seriesByFamily, familyOrder)
+    if (!catalogHasBars) {
       host.innerHTML = ''
       host.style.height = ''
       setVisible(false)
       return
     }
 
+    // Keep toolbar visible when emptiness is filter/mode-induced (Selected product only trap).
     setVisible(true)
+    const bars = currentBars()
+    const domain = computeTimeDomain(bars)
+    if (!domain || bars.length === 0) {
+      paintEmptyPlot('No offerings in this view')
+      return
+    }
+
     viewportStartMs = clampViewportStart(viewportStartMs, domain)
-    const windowEndMs = viewportStartMs + VISIBLE_WINDOW_MS
     const visible = filterVisibleBars(bars, viewportStartMs)
     const rows = layoutTimelineRows(visible, familyOrder)
+    if (rows.length === 0) {
+      paintEmptyPlot('No offerings in the visible year')
+      return
+    }
     const familyGaps = countFamilyGaps(rows)
     const contentHeight = computeTimelineContentHeight(rows.length, familyGaps)
     const width = Math.max(280, measuredWidth || measure())
@@ -369,11 +437,14 @@ export function createCommercialInvestmentTimelineController({
         const x1 = Math.min(plotRight, xForMs(bar.endMs))
         const w = Math.max(2, x1 - x0)
         const color = readFamilyColor(bar.family)
+        const labelFill = contrastingLabelFill(color)
+        const title = `${bar.name} · ${bar.issue} → ${bar.mat}`
         const label =
           w >= 36
-            ? `<text class="ci-timeline-bar-label" x="${x0 + 4}" y="${y + TIMELINE_ROW_HEIGHT / 2}" dominant-baseline="middle">${escapeXml(bar.name)}</text>`
+            ? `<text class="ci-timeline-bar-label" x="${x0 + 4}" y="${y + TIMELINE_ROW_HEIGHT / 2}" dominant-baseline="middle" fill="${labelFill}">${escapeXml(bar.name)}</text>`
             : ''
         return `<g class="ci-timeline-bar" data-family="${escapeXml(bar.family)}" data-series-id="${escapeXml(bar.id)}">
+  <title>${escapeXml(title)}</title>
   <rect x="${x0.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="${TIMELINE_ROW_HEIGHT}" rx="3" ry="3" fill="${color}"></rect>
   ${label}
 </g>`
@@ -389,18 +460,22 @@ export function createCommercialInvestmentTimelineController({
 
     const tickCount = 5
     const ticks = []
+    let previousYear = null
     for (let i = 0; i < tickCount; i += 1) {
       const t = viewportStartMs + (VISIBLE_WINDOW_MS * i) / (tickCount - 1)
       const x = xForMs(t)
       const iso = utcMsToIso(t)
+      const year = iso.slice(0, 4)
+      const includeYear = i === 0 || year !== previousYear
+      previousYear = year
       ticks.push(
         `<line class="ci-timeline-grid" x1="${x.toFixed(1)}" y1="${TIMELINE_PAD_Y}" x2="${x.toFixed(1)}" y2="${axisY - 6}"></line>`,
-        `<text class="ci-timeline-axis-label" x="${x.toFixed(1)}" y="${axisY + 12}" text-anchor="middle">${escapeXml(formatAxisDate(iso))}</text>`
+        `<text class="ci-timeline-axis-label" x="${x.toFixed(1)}" y="${axisY + 12}" text-anchor="middle">${escapeXml(formatAxisDate(iso, { includeYear }))}</text>`
       )
     }
 
     host.style.height = `${contentHeight}px`
-    host.innerHTML = `<svg class="ci-timeline-svg" width="${width}" height="${contentHeight}" viewBox="0 0 ${width} ${contentHeight}" role="img" aria-label="Commercial investment offering timeline">
+    host.innerHTML = `<svg class="ci-timeline-svg" width="${width}" height="${contentHeight}" viewBox="0 0 ${width} ${contentHeight}" aria-hidden="true">
   <rect class="ci-timeline-bg" x="0" y="0" width="${width}" height="${contentHeight}"></rect>
   ${ticks.join('\n  ')}
   ${gutter}
@@ -516,6 +591,15 @@ export function createCommercialInvestmentTimelineController({
     }
   }
 
+  const panByFraction = (fraction) => {
+    const domain = computeTimeDomain(currentBars())
+    viewportStartMs = clampViewportStart(
+      viewportStartMs + fraction * VISIBLE_WINDOW_MS,
+      domain
+    )
+    paint()
+  }
+
   const onWheel = (event) => {
     if (!host) return
     const absX = Math.abs(event.deltaX)
@@ -532,21 +616,51 @@ export function createCommercialInvestmentTimelineController({
     event.preventDefault()
     const width = Math.max(280, measuredWidth || measure())
     const plotWidth = Math.max(40, width - TIMELINE_PAD_X * 2 - TIMELINE_GUTTER_WIDTH)
-    const domain = computeTimeDomain(currentBars())
-    viewportStartMs = clampViewportStart(
-      viewportStartMs + (deltaPx / plotWidth) * VISIBLE_WINDOW_MS,
-      domain
-    )
-    paint()
+    panByFraction(deltaPx / plotWidth)
+  }
+
+  const onKeyDown = (event) => {
+    if (!host) return
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      panByFraction(-0.15)
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      panByFraction(0.15)
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      const domain = computeTimeDomain(currentBars())
+      if (domain) {
+        viewportStartMs = domain.minMs
+        paint()
+      }
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      const domain = computeTimeDomain(currentBars())
+      if (domain) {
+        viewportStartMs = clampViewportStart(domain.maxMs - VISIBLE_WINDOW_MS, domain)
+        paint()
+      }
+    }
   }
 
   const bindPointer = () => {
     if (!host || pointerBound) return
+    if (!host.hasAttribute('tabindex')) {
+      host.setAttribute('tabindex', '0')
+    }
+    if (!host.getAttribute('role')) {
+      host.setAttribute('role', 'group')
+    }
+    if (!host.getAttribute('aria-label')) {
+      host.setAttribute('aria-label', 'Commercial investment offering timeline')
+    }
     host.addEventListener('pointerdown', onPointerDown)
     host.addEventListener('pointermove', onPointerMove)
     host.addEventListener('pointerup', endDrag)
     host.addEventListener('pointercancel', endDrag)
     host.addEventListener('wheel', onWheel, { passive: false })
+    host.addEventListener('keydown', onKeyDown)
     pointerBound = true
   }
 
@@ -557,6 +671,7 @@ export function createCommercialInvestmentTimelineController({
     host.removeEventListener('pointerup', endDrag)
     host.removeEventListener('pointercancel', endDrag)
     host.removeEventListener('wheel', onWheel)
+    host.removeEventListener('keydown', onKeyDown)
     pointerBound = false
   }
 

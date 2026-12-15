@@ -598,6 +598,11 @@ function createSimplifiedInvestmentComposerHost({
     toggleInfoPopup: toggleInvestmentInfoPopup,
     bindHelpButtonsOnForms,
     getForm: () => form,
+    getRequiredElements: () => ({
+      form,
+      submitButton,
+      cancelButton
+    }),
     syncPreview: syncInvestmentPreview
   }
 }

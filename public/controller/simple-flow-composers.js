@@ -24,6 +24,7 @@ import {
 } from './money-format.js'
 import { parseIsoDate, parseRecurringSchedule } from '../recurrence.js'
 import { upsertFlowById } from '../flows.js'
+import { findCommercialLoanProductById } from './commercial-loan-product-metadata.js'
 
 function createSimpleFlowComposers({
   formatMoneyAmount = formatMoneyAmountDefault,
@@ -317,9 +318,21 @@ function createSimpleFlowComposers({
   }
 
   function startLoanEdit(id) {
-    if (tryStartCommercialLoanEdit?.(id)) {
+    const bundle = (getInstrumentBundles?.() || []).find(
+      (entry) => entry.id === id && entry.instrumentType === 'loan'
+    )
+    if (!bundle) {
+      return false
+    }
+
+    // Preserve master dispatch: commercial only when productId matches a commercial
+    // product. Do not fall through to simplified on commercial edit failure, and do
+    // not open commercial solely via config.commercialProductCode.
+    if (findCommercialLoanProductById(bundle.productId)) {
+      tryStartCommercialLoanEdit?.(id)
       return true
     }
+
     return startSimplifiedLoanEdit(id)
   }
 

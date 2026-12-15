@@ -108,6 +108,13 @@ describe('loan form field info popups', () => {
   const simplifiedInvestmentHost = readRepoFile(
     'public/controller/simplified-investment-composer-host.js'
   )
+  const simpleFlowComposers = readRepoFile('public/controller/simple-flow-composers.js')
+  const commercialLoanHost = readRepoFile(
+    'public/controller/commercial-loan-composer-host.js'
+  )
+  const commercialInvestmentHost = readRepoFile(
+    'public/controller/commercial-investment-composer-host.js'
+  )
   const appController = readRepoFile('public/app-controller.js')
 
   it('provides an info chip and hidden help copy for every loan form field', () => {
@@ -129,6 +136,12 @@ describe('loan form field info popups', () => {
   })
 
   it('wires loan form info chips through the shared floating info popup handler', () => {
+    expect(simpleFlowComposers).toContain("document.getElementById('loan-form')")
+    expect(simplifiedInvestmentHost).toContain("document.getElementById('investment-form')")
+    expect(commercialLoanHost).toContain("document.getElementById('commercial-loan-form')")
+    expect(commercialInvestmentHost).toContain(
+      "document.getElementById('commercial-investment-form')"
+    )
     expect(simplifiedInvestmentHost).toContain('document.getElementById(helpId)')
     expect(simplifiedInvestmentHost).toContain(
       "helpForm.querySelectorAll('[data-help-button]')"

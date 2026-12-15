@@ -335,23 +335,30 @@ function initController() {
   })
 
   const required = simpleFlows.getRequiredElements?.() || {}
+  const investmentRequired = simplifiedInvestmentHost.getRequiredElements?.() || {}
   if (
     !required.oneTimeForm ||
     !required.recurringForm ||
     !required.salaryForm ||
     !required.subscriptionForm ||
     !required.loanForm ||
-    !simplifiedInvestmentHost.getForm?.() ||
+    !investmentRequired.form ||
     !required.oneTimeSubmitButton ||
     !required.recurringSubmitButton ||
     !required.salarySubmitButton ||
     !required.subscriptionSubmitButton ||
     !required.loanSubmitButton ||
+    !investmentRequired.submitButton ||
     !required.oneTimeCancelButton ||
     !required.recurringCancelButton ||
     !required.salaryCancelButton ||
     !required.subscriptionCancelButton ||
-    !required.loanCancelButton
+    !required.loanCancelButton ||
+    !investmentRequired.cancelButton ||
+    !rows ||
+    !chart ||
+    !startInput ||
+    !endInput
   ) {
     return
   }

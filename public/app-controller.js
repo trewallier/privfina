@@ -212,6 +212,7 @@ function initController() {
     }
   })
   const { collapseComposerBoxes, openComposerBox } = composerManager
+  composerManager.bindEvents()
 
   function confirmDelete(label) {
     return window.confirm(`Delete this ${label}? This cannot be undone.`)

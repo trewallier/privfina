@@ -262,6 +262,27 @@ Out of scope for §5g
   - [x] Cache Playwright Chromium under `~/.cache/ms-playwright` + CI build-once / preview-only webServer (workers stay 1)
 - [ ] Maintainer: require the `e2e` status check on the default branch after the first green run (ADR 0043 / CI playbook; same pattern as CodeQL `Analyze`)
 
+#### 6t) Module size budgets + SPA/tools modularity (ADR 0056)
+Goal: keep `public/**/*.js` and `tools/market-data/**/*.ts` extendable under a configurable ~1000-line soft ceiling; CI reports a health score and **hard-fails regressions** via an allowlist (hard-after-grace) while debt is split out.
+
+Constraints
+- Soft ceiling source of truth: [`tools/file-budgets.json`](tools/file-budgets.json) (`maxLines`).
+- Checker: [`scripts/check-file-budgets.mjs`](scripts/check-file-budgets.mjs) / `npm run check:file-budgets` on CI `validate`.
+- Do not re-grow `app-controller.js` / `ingest.ts` — extend via composer hosts, family registry (ADR 0040), or ingest stage modules.
+- Vite `root: public/` and `@finance_engine` calc ownership unchanged (ADR 0032 / 0017). Not a React rewrite; not full ESLint.
+
+Slices
+- [x] ADR 0056 + file-budget config/checker + `validate` step + playbook / AGENTS / ROADMAP framing (allowlist today’s over-budget files).
+- [ ] Split `public/render.js` → `render-list.js` + `render-chart.js` (+ thin barrel); lower/remove allowlist.
+- [ ] Split `public/controller/market-data-autofill.js` by concern (dates / sale-window / coupons / patch).
+- [ ] Extract `commercial-investment-market-panel.js` from commercial investment composer host.
+- [ ] Extract remaining hosts from `app-controller.js` (commercial loan, simplified investment, simple-flow composers, optional list-workspace) until under budget.
+- [ ] Extract `tools/market-data/ingest.ts` stage modules; keep `ingestMarketData` orchestrator + CLI contract; clear allowlist.
+
+Out of scope for §6t
+- Test-file / `src/finance_engine/` / `public/index.html` budgets (may follow later).
+- ESLint complexity rules.
+
 #### 6a) Vite bundler — single browser calculation surface (ADR 0017 → 0032)
 Goal: ship one calculation surface so the GitHub Pages SPA imports TypeScript from `src/finance_engine/` via Vite and dual-surface formula copies under `public/` can be deleted (`instruments.js`, `loan-fees.js`, `thm.js`, `eval-cache.js`, BMAP helper mirrors). Static Pages hosting unchanged (ADR 0003). WASM remains §8.
 

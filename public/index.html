@@ -109,6 +109,14 @@
         --chart-zero: #a8b4c4;
         --chart-zero-warn: #c0392b;
         --chart-point-stroke: #ffffff;
+        /* Commercial investment offering timeline family swatches (UI-only). */
+        --ci-family-dkj: #2563eb;
+        --ci-family-pmap: #0f766e;
+        --ci-family-bmap: #a16207;
+        --ci-family-fixmap: #7c3aed;
+        --ci-family-mapp: #c2410c;
+        --ci-family-baba: #be185d;
+        --ci-family-ktv: #334155;
         /* Keep in sync with INFO_CHIP_SIZE_PX in public/controller/field-chrome.js */
         --info-chip-size: 18px;
         /* Shared form control height (padding 8px + ~1.25em line + border). */
@@ -188,6 +196,13 @@
         --chart-zero: #64748b;
         --chart-zero-warn: #f87171;
         --chart-point-stroke: #1e2a3d;
+        --ci-family-dkj: #60a5fa;
+        --ci-family-pmap: #2dd4bf;
+        --ci-family-bmap: #fbbf24;
+        --ci-family-fixmap: #c4b5fd;
+        --ci-family-mapp: #fb923c;
+        --ci-family-baba: #f472b6;
+        --ci-family-ktv: #94a3b8;
       }
 
       * {
@@ -1203,6 +1218,87 @@
 
       .chart-surface .chart-tooltip[hidden] {
         display: none;
+      }
+
+      #commercial-investment-timeline-wrap {
+        margin: 0 0 14px;
+      }
+
+      #commercial-investment-timeline-wrap .ci-timeline-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        margin: 0 0 8px;
+      }
+
+      #commercial-investment-timeline-wrap .ci-timeline-heading {
+        margin: 0;
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: var(--text);
+      }
+
+      #commercial-investment-timeline-wrap .ci-timeline-selected-only {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0;
+        font-size: 0.82rem;
+        color: var(--muted);
+        cursor: pointer;
+      }
+
+      #commercial-investment-timeline {
+        width: 100%;
+        min-height: 72px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface-soft);
+        overflow: hidden;
+        cursor: grab;
+        touch-action: pan-y;
+        user-select: none;
+      }
+
+      #commercial-investment-timeline:active {
+        cursor: grabbing;
+      }
+
+      #commercial-investment-timeline .ci-timeline-svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      #commercial-investment-timeline .ci-timeline-bg {
+        fill: transparent;
+      }
+
+      #commercial-investment-timeline .ci-timeline-grid {
+        stroke: var(--chart-grid);
+        stroke-width: 1;
+      }
+
+      #commercial-investment-timeline .ci-timeline-axis-label,
+      #commercial-investment-timeline .ci-timeline-family-label {
+        fill: var(--chart-muted);
+        font-size: 10px;
+        font-family: inherit;
+      }
+
+      #commercial-investment-timeline .ci-timeline-family-label {
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+
+      #commercial-investment-timeline .ci-timeline-bar-label {
+        fill: var(--on-accent);
+        font-size: 11px;
+        font-weight: 600;
+        font-family: inherit;
+        pointer-events: none;
       }
 
       #discount-quote-chart-wrap {
@@ -2713,6 +2809,20 @@
               </summary>
               <div class="flow-form-wrap">
                 <form id="commercial-investment-form">
+                  <div id="commercial-investment-timeline-wrap" hidden>
+                    <div class="ci-timeline-toolbar">
+                      <p class="ci-timeline-heading">Offering timeline</p>
+                      <label class="ci-timeline-selected-only" for="commercial-investment-timeline-selected-only">
+                        <input id="commercial-investment-timeline-selected-only" type="checkbox" />
+                        <span>Selected product only</span>
+                      </label>
+                    </div>
+                    <div
+                      id="commercial-investment-timeline"
+                      role="img"
+                      aria-label="Commercial investment offering timeline"
+                    ></div>
+                  </div>
                   <div class="investment-subtype-hero">
                     <label>
                       <span class="label-title"><span class="field-label">Treasury product</span> <button type="button" class="info-chip" data-help-button="commercial-investment-product-help" aria-label="Treasury product help">i</button></span>

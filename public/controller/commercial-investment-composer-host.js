@@ -29,6 +29,7 @@ import {
   setActiveCouponScheduleEditor
 } from './commercial-investment-coupon-schedule-editor.js'
 import { createCommercialInvestmentMarketPanel } from './commercial-investment-market-panel.js'
+import { createCommercialInvestmentTimelineController } from './commercial-investment-timeline.js'
 
 const COMMERCIAL_INVESTMENT_FAMILY_TITLE = 'Commercial Investment'
 const COMMERCIAL_INVESTMENT_PRODUCT_OPTIONS = buildCommercialInvestmentProductOptions()
@@ -132,6 +133,13 @@ function createCommercialInvestmentComposerHost({
     syncPreview: () => syncCommercialInvestmentPreview()
   })
 
+  const offeringTimeline = createCommercialInvestmentTimelineController({
+    loader: marketPanel.getLoader(),
+    getSelectedFamily: () =>
+      commercialInvestmentProductInput?.value || DEFAULT_COMMERCIAL_INVESTMENT_PRODUCT,
+    getHidePrintedFormed: () => Boolean(commercialInvestmentHidePrintedFormedInput?.checked)
+  })
+
   function setElementVisible(element, visible) {
     if (element) {
       element.hidden = !visible
@@ -210,6 +218,7 @@ function createCommercialInvestmentComposerHost({
     const entry = getCommercialInvestmentFamily(code)
 
     void marketPanel.refreshFamily(code, { restoreMarketSeriesId })
+    offeringTimeline.refresh()
 
     const families = listCommercialInvestmentFamilies()
     families.forEach((family) => {
@@ -435,6 +444,7 @@ function createCommercialInvestmentComposerHost({
     if (commercialInvestmentHidePrintedFormedInput) {
       commercialInvestmentHidePrintedFormedInput.addEventListener('change', () => {
         marketPanel.handlePrintedFormedFilterChange()
+        offeringTimeline.refresh()
       })
     }
     if (commercialInvestmentSeriesInput) {
@@ -472,6 +482,7 @@ function createCommercialInvestmentComposerHost({
     bindEvents()
     applyCommercialInvestmentProductUi()
     syncCommercialInvestmentPreview()
+    void offeringTimeline.prefetchAllFamilies()
   }
 
   return {

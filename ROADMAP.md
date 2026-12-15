@@ -277,7 +277,7 @@ Slices
 - [x] Split `public/controller/market-data-autofill.js` by concern (dates / sale-window / coupons / patch).
 - [x] Extract `commercial-investment-market-panel.js` from commercial investment composer host.
 - [x] Extract remaining hosts from `app-controller.js` (commercial loan, simplified investment, simple-flow composers, optional list-workspace) until under budget.
-- [ ] Extract `tools/market-data/ingest.ts` stage modules; keep `ingestMarketData` orchestrator + CLI contract; clear allowlist.
+- [x] Extract `tools/market-data/ingest.ts` stage modules; keep `ingestMarketData` orchestrator + CLI contract; clear allowlist.
 
 Out of scope for §6t
 - Test-file / `src/finance_engine/` / `public/index.html` budgets (may follow later).

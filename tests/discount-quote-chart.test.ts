@@ -206,15 +206,20 @@ describe('discount quote chart controller visibility', () => {
 
 describe('commercial host wiring', () => {
   it('wires the discount quote chart controller without productCode branches', () => {
+    const commercialMarketPanel = readFileSync(
+      join(here, '../public/controller/commercial-investment-market-panel.js'),
+      'utf8'
+    )
     const commercialHost = readFileSync(
       join(here, '../public/controller/commercial-investment-composer-host.js'),
       'utf8'
     )
     const indexHtml = readFileSync(join(here, '../public/index.html'), 'utf8')
-    expect(commercialHost).toContain('createDiscountQuoteChartController')
-    expect(commercialHost).toContain('syncDiscountQuoteChart')
-    expect(commercialHost).toContain("composerProfile === 'discount'")
-    expect(commercialHost).not.toMatch(/productCode\s*===\s*['"]dkj['"]/)
+    expect(commercialMarketPanel).toContain('createDiscountQuoteChartController')
+    expect(commercialMarketPanel).toContain('syncDiscountQuoteChart')
+    expect(commercialMarketPanel).toContain("composerProfile === 'discount'")
+    expect(commercialMarketPanel).not.toMatch(/productCode\s*===\s*['"]dkj['"]/)
+    expect(commercialHost).toContain('createCommercialInvestmentMarketPanel')
     expect(indexHtml).toContain('id="discount-quote-chart"')
     expect(indexHtml).toContain('id="discount-quote-chart-wrap"')
     expect(indexHtml).toContain('class="chart-surface"')

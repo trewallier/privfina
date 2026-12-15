@@ -4,7 +4,6 @@
   "exclude": ["**/node_modules/**", "**/dist/**", "**/dist-web/**"],
   "allowlist": {
     "public/app-controller.js": 2346,
-    "public/controller/commercial-investment-composer-host.js": 1271,
     "tools/market-data/ingest.ts": 1634
   }
 }

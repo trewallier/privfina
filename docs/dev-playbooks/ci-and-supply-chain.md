@@ -24,7 +24,7 @@ Implements [ADR 0007](../adr/0007-security-basics-public-repo-workflows-guardrai
 
 1. Do not commit secrets, credentials, private keys, or `.env` files (`.gitignore` already ignores `.env`).
 2. Prefer `npm ci` locally when validating lockfile changes; keep [`package-lock.json`](../../package-lock.json) committed.
-3. PRs must keep **`validate`** green (`npm run verify:gh-stack-skill`, `npm test`, `npm run build:lib`, `npm run build`) and **`e2e`** green (`npm run test:e2e`; ADR 0043). Vendored skill pin: [`gh-stack-skill.md`](gh-stack-skill.md).
+3. PRs must keep **`validate`** green (`npm run verify:gh-stack-skill`, `npm run check:file-budgets`, `npm test`, `npm run build:lib`, `npm run build`) and **`e2e`** green (`npm run test:e2e`; ADR 0043). Vendored skill pin: [`gh-stack-skill.md`](gh-stack-skill.md). File budgets (ADR 0056): soft ceiling in [`tools/file-budgets.json`](../../tools/file-budgets.json); CI fails only on **regressions** (new over-budget files or allowlisted debt growth) — not a full ESLint gate.
 4. Do not add custom secrets to workflows; the SPA needs none for Pages.
 5. When editing workflows: keep the invariants above; CODEOWNERS will request maintainer review ([`.github/CODEOWNERS`](../../.github/CODEOWNERS)).
 6. EBKM diagnosis / probe suites under [`tests/exploratory/`](../../tests/exploratory/) are **not** part of `npm test` / CI. Run them only when working that diagnosis: `npm run test:exploratory`.
@@ -73,11 +73,12 @@ Implements [ADR 0007](../adr/0007-security-basics-public-repo-workflows-guardrai
 
 ```bash
 npm ci
-npm test                 # product / regression suite (excludes tests/exploratory)
+npm run check:file-budgets  # ADR 0056 module size health / hard-after-grace allowlist
+npm test                    # product / regression suite (excludes tests/exploratory)
 npm run build:lib
 npm run build
-npm run test:e2e         # Playwright Chromium UI smoke (ADR 0043)
-npm run test:exploratory # optional EBKM diagnosis probes only
+npm run test:e2e            # Playwright Chromium UI smoke (ADR 0043)
+npm run test:exploratory    # optional EBKM diagnosis probes only
 ```
 
 Node **≥ 22** (`engines` in [`package.json`](../../package.json)).
@@ -106,7 +107,7 @@ Follow GitHub’s least-privilege guidance: keep the default `GITHUB_TOKEN` read
 
 ## Explicit non-goals (for now)
 
-- ESLint/Prettier as a CI gate (add only after a repo lint config exists)
+- ESLint/Prettier as a CI gate (add only after a repo lint config exists). **File-budget** size health (ADR 0056 / `npm run check:file-budgets`) is separate and already gated on `validate`.
 - Hard-failing `npm audit` in CI (Dependabot + CodeQL cover the policy without advisory churn gates)
 - Running `scripts/*` research probes or `tests/exploratory/*` in CI
 - Self-hosted runners

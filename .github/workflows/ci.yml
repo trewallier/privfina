@@ -41,6 +41,9 @@ jobs:
       - name: Verify vendored gh-stack skill tree pin
         run: npm run verify:gh-stack-skill
 
+      - name: Check file budgets (ADR 0056)
+        run: npm run check:file-budgets
+
       - name: Run tests
         run: npm test
 

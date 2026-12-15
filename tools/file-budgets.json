@@ -1,9 +1,15 @@
 {
   "maxLines": 1000,
-  "include": ["public/**/*.js", "tools/market-data/**/*.ts"],
-  "exclude": ["**/node_modules/**", "**/dist/**", "**/dist-web/**"],
+  "include": [
+    "public/**/*.js",
+    "tools/market-data/**/*.ts"
+  ],
+  "exclude": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/dist-web/**"
+  ],
   "allowlist": {
-    "public/app-controller.js": 2346,
     "tools/market-data/ingest.ts": 1634
   }
 }

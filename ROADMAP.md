@@ -276,7 +276,7 @@ Slices
 - [x] Split `public/render.js` → `render-list.js` + `render-chart.js` (+ thin barrel); lower/remove allowlist.
 - [x] Split `public/controller/market-data-autofill.js` by concern (dates / sale-window / coupons / patch).
 - [x] Extract `commercial-investment-market-panel.js` from commercial investment composer host.
-- [ ] Extract remaining hosts from `app-controller.js` (commercial loan, simplified investment, simple-flow composers, optional list-workspace) until under budget.
+- [x] Extract remaining hosts from `app-controller.js` (commercial loan, simplified investment, simple-flow composers, optional list-workspace) until under budget.
 - [ ] Extract `tools/market-data/ingest.ts` stage modules; keep `ingestMarketData` orchestrator + CLI contract; clear allowlist.
 
 Out of scope for §6t

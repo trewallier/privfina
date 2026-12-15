@@ -23,6 +23,7 @@ import {
   parseMoneyAmount
 } from './money-format.js'
 import { parseIsoDate, parseRecurringSchedule } from '../recurrence.js'
+import { upsertFlowById } from '../flows.js'
 
 function createSimpleFlowComposers({
   formatMoneyAmount = formatMoneyAmountDefault,
@@ -360,8 +361,9 @@ function createSimpleFlowComposers({
         category
       }
 
-      setOneTimeFlows?.(oneTimeFlow)
-      saveOneTimeFlows?.()
+      const nextOneTime = upsertFlowById(getOneTimeFlows?.() || [], oneTimeFlow)
+      setOneTimeFlows?.(nextOneTime)
+      saveOneTimeFlows?.(nextOneTime)
       extendDateRange?.(date, date)
 
       resetOneTimeForm()
@@ -421,8 +423,9 @@ function createSimpleFlowComposers({
         category
       }
 
-      setRecurringFlows?.(recurringFlow)
-      saveRecurringFlows?.()
+      const nextRecurring = upsertFlowById(getRecurringFlows?.() || [], recurringFlow)
+      setRecurringFlows?.(nextRecurring)
+      saveRecurringFlows?.(nextRecurring)
       extendDateRange?.(startDate, endDate || startDate)
 
       resetRecurringForm()

@@ -44,10 +44,12 @@ export function createVizChartHost({
   let visibility = defaultSeriesVisibility(seriesDefs)
   /** Active legend/line defs after soft-fail data filtering (overlays without points hidden). */
   let activeSeriesDefs = seriesDefs
+  /** @type {Record<string, string>} */
+  let dashAfterByKey = {}
   let unbindLegend = () => {}
 
   const resolveLines = () =>
-    filterVisibleLines(activeSeriesDefs, visibility, readChartThemeColors())
+    filterVisibleLines(activeSeriesDefs, visibility, readChartThemeColors(), dashAfterByKey)
 
   const paintLegend = () => {
     renderChartSeriesLegend(legend, {
@@ -116,9 +118,19 @@ export function createVizChartHost({
     /**
      * Replace the loaded cumulative series and visible named lines.
      * @param {object[]} series
-     * @param {{ startDate?: string, endDate?: string, resetViewport?: boolean }} [meta]
+     * @param {{
+     *   startDate?: string,
+     *   endDate?: string,
+     *   resetViewport?: boolean,
+     *   dashAfterByKey?: Record<string, string>
+     * }} [meta]
      */
-    setSeries(series, { startDate = '', endDate = '', resetViewport = false } = {}) {
+    setSeries(
+      series,
+      { startDate = '', endDate = '', resetViewport = false, dashAfterByKey: nextDash = null } = {}
+    ) {
+      dashAfterByKey =
+        nextDash && typeof nextDash === 'object' && !Array.isArray(nextDash) ? { ...nextDash } : {}
       activeSeriesDefs = filterSeriesDefsWithPresentData(seriesDefs, series)
       paintLegend()
       const lines = resolveLines()

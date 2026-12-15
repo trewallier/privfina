@@ -48,9 +48,10 @@ Recent decisions
 - `0049-akk-getcashflow-ingest-and-official-coupon-rates.md` — Actions-only ÁKK `getCashflow` ≤20/run queue; publish `cashflows/<id>.json` + official rate bands into coupons; BUBOR remains gap-fill only (ROADMAP §6r). Partially extended by ADR 0050 (cashflow may persist offering calendars).
 - `0050-official-coupon-calendars-pdf-table-or-getcashflow.md` — published `paymentDates` only from PDF tables or getCashflow; wording expansion forbidden; cutover scrub + `paymentDatesSource` (ROADMAP §6s).
 - `0051-pluggable-chart-item-valuation.md` — pluggable chart position-value policy; v1 CF ± loan remaining/fee ± WK bid mark; engine-first; injected quotes (ROADMAP §5g Feature B).
-- `0052-pluggable-constant-currency-rebase.md` — pluggable chart inflation/BUBOR rebase of total-amount to shared T; mom-chain CPI + LOCF ACT/360 BUBOR; truncate on missing data (ROADMAP §5g Feature C).
+- `0052-pluggable-constant-currency-rebase.md` — pluggable chart inflation/BUBOR rebase of total-amount to shared T; mom-chain CPI + LOCF ACT/360 BUBOR; truncate on missing data (ROADMAP §5g Feature C). Truncation-past-tip rule partially superseded by ADR 0055.
 - `0053-mapp-pdf-eves-kamat-coupon-ladder.md` — MÁPP ISSUE Kamatteljesítés **Éves kamat** → `families/mapp/coupons/` closed period bands; PDF ladder > retailInterest kamatok (ROADMAP accurate coupon-table rates).
 - `0054-workflow-dependency-lockfiles.md` — adopt `.github/workflows/actions.lock` + `actions-lock` verify job; tag refs in YAML, commits in the lockfile (supersedes ADR 0007 Action pinning mechanism in part).
+- `0055-constant-currency-tip-locf-dashed-projection.md` — tip mom LOCF past newest published observation + dashed projected chart tails on the same named series; historical mom gaps stay holes (supersedes ADR 0052 truncation-past-tip; ROADMAP §5g Feature C).
 - Bundle lineage persistence (ADR 0012 / 0013 consequences) is implemented in code; see `InstrumentBundle` in `src/finance_engine/models.ts`.
 - Evaluation-result caching lives in `src/finance_engine/eval_cache.ts` (browser dual-surface `public/eval-cache.js` retired under ROADMAP §6a / ADR 0032).
 

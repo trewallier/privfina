@@ -740,6 +740,42 @@ function downsampleSeriesForChart(series, maxPoints = 900) {
   return sampled
 }
 
+/**
+ * Re-insert pinned ISO days from `sourceSeries` into a sampled series so solid/dashed
+ * joins at observation frontiers stay continuous after downsampling (ADR 0055).
+ */
+function pinDatesIntoSampledSeries(sampled, sourceSeries, datesToPin) {
+  const pins = Array.isArray(datesToPin)
+    ? datesToPin.map((date) => String(date || '')).filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
+    : []
+  if (!pins.length || !Array.isArray(sampled) || !Array.isArray(sourceSeries)) {
+    return sampled
+  }
+  const have = new Set(sampled.map((point) => String(point?.date || '')))
+  const byDate = new Map()
+  for (const point of sourceSeries) {
+    const date = String(point?.date || '')
+    if (date && !byDate.has(date)) {
+      byDate.set(date, point)
+    }
+  }
+  const extra = []
+  for (const date of pins) {
+    if (have.has(date)) {
+      continue
+    }
+    const point = byDate.get(date)
+    if (point) {
+      extra.push(point)
+      have.add(date)
+    }
+  }
+  if (!extra.length) {
+    return sampled
+  }
+  return [...sampled, ...extra].sort((a, b) => String(a.date).localeCompare(String(b.date)))
+}
+
 function readPointValue(point, valueKey = 'cumulativeTotal') {
   if (!point) {
     return null
@@ -978,7 +1014,8 @@ function resolveChartLines(options, theme) {
     return options.lines.map((line, index) => ({
       key: line.key,
       label: line.label || line.key,
-      color: line.color || palette[index] || theme.series
+      color: line.color || palette[index] || theme.series,
+      ...(line.dashAfterDate ? { dashAfterDate: String(line.dashAfterDate) } : {})
     }))
   }
   return [
@@ -988,6 +1025,35 @@ function resolveChartLines(options, theme) {
       color: theme.series
     }
   ]
+}
+
+/** Projected overlay segment dash pattern (matches crosshair visual language). */
+const SERIES_PROJECTED_DASHARRAY = '4 3'
+
+/**
+ * Split a series into observed (date <= frontier) and projected (date >= frontier)
+ * windows so hold/linear paths join continuously at the frontier day.
+ */
+function splitSeriesAtDashFrontier(series, dashAfterDate) {
+  if (!dashAfterDate || !Array.isArray(series) || !series.length) {
+    return { observed: series, projected: [] }
+  }
+  const frontier = String(dashAfterDate)
+  const observed = []
+  const projected = []
+  for (const point of series) {
+    const date = String(point?.date || '')
+    if (!date) {
+      continue
+    }
+    if (date <= frontier) {
+      observed.push(point)
+    }
+    if (date >= frontier) {
+      projected.push(point)
+    }
+  }
+  return { observed, projected }
 }
 
 function renderChart(series, container, options = {}) {
@@ -1025,7 +1091,14 @@ function renderChart(series, container, options = {}) {
       : { xMin: 0, xMax: 1 }
   // Filter to the visible window first, then downsample so zoomed views stay dense.
   const visibleRaw = filterSeriesToViewport(series, viewport)
-  const sampledVisible = downsampleSeriesForChart(visibleRaw)
+  const frontierDates = lines
+    .map((line) => (line.dashAfterDate ? String(line.dashAfterDate) : ''))
+    .filter(Boolean)
+  const sampledVisible = pinDatesIntoSampledSeries(
+    downsampleSeriesForChart(visibleRaw),
+    visibleRaw,
+    frontierDates
+  )
   const fitY = options.fitY !== false
   const width = Math.max(280, Math.floor(options.width || 880))
   const height = Math.max(200, Math.floor(options.height || 300))
@@ -1092,9 +1165,31 @@ function renderChart(series, container, options = {}) {
       : ''
   const lineMarkup = lines
     .map((line) => {
-      const path = buildSeriesPath(plotSeries, xScale, yScale, line.key, pathStyle)
       const stroke = sanitizeCssColor(line.color, theme.series)
-      return `<path class="series-line" data-series-key="${escapeHtml(line.key)}" d="${path}" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round" />`
+      const keyAttr = escapeHtml(line.key)
+      const dashAfterDate = line.dashAfterDate ? String(line.dashAfterDate) : ''
+      if (!dashAfterDate) {
+        const path = buildSeriesPath(plotSeries, xScale, yScale, line.key, pathStyle)
+        if (!path) {
+          return ''
+        }
+        return `<path class="series-line" data-series-key="${keyAttr}" d="${path}" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round" />`
+      }
+      const { observed, projected } = splitSeriesAtDashFrontier(plotSeries, dashAfterDate)
+      const solidPath = buildSeriesPath(observed, xScale, yScale, line.key, pathStyle)
+      const dashedPath = buildSeriesPath(projected, xScale, yScale, line.key, pathStyle)
+      const parts = []
+      if (solidPath) {
+        parts.push(
+          `<path class="series-line" data-series-key="${keyAttr}" data-series-segment="observed" d="${solidPath}" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round" />`
+        )
+      }
+      if (dashedPath) {
+        parts.push(
+          `<path class="series-line series-line-projected" data-series-key="${keyAttr}" data-series-segment="projected" d="${dashedPath}" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="${SERIES_PROJECTED_DASHARRAY}" />`
+        )
+      }
+      return parts.join('')
     })
     .join('')
 

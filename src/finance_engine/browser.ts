@@ -105,10 +105,13 @@ export type {
 export {
   buildBuborAccumulation,
   buildMomChainIndex,
+  buildMomChainIndexWithLocfProjection,
   buildRebasedSeries,
   buborFactorOnDay,
+  buborObservationFrontier,
   cpiIndexOnDay,
   createDefaultConstantCurrencyRebasePolicy,
+  lastIsoDayOfYearMonth,
   mergeRebasedOverlaysIntoCumulativeSeries
 } from './instruments/constant_currency'
 export type {
@@ -118,6 +121,7 @@ export type {
   CpiIndexPoint,
   CumulativeTotalPoint,
   IndexOnDay,
+  MomChainWithProjection,
   MomPctRow,
   RebasedPoint
 } from './instruments/constant_currency'

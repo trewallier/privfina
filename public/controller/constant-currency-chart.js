@@ -1,12 +1,13 @@
 /**
- * Visualization Workspace constant-currency overlay adapter (ADR 0052 / §5g Feature C).
+ * Visualization Workspace constant-currency overlay adapter (ADR 0052 / ADR 0055 / §5g Feature C).
  */
 
 import {
   buildBuborAccumulation,
-  buildMomChainIndex,
+  buildMomChainIndexWithLocfProjection,
   buildRebasedSeries,
   buborFactorOnDay,
+  buborObservationFrontier,
   cpiIndexOnDay,
   mergeRebasedOverlaysIntoCumulativeSeries
 } from '@finance_engine/instruments/constant_currency'
@@ -74,6 +75,7 @@ export function listBuborTenors(buborFile) {
 
 /**
  * Sync merge of inflation/BUBOR overlays onto cumulative (+ position) rows.
+ * Returns series rows plus per-overlay observation frontiers for dashed projected tails.
  * @param {{
  *   cumulativeSeries: Array<Record<string, unknown>>,
  *   referenceDate?: string,
@@ -81,6 +83,10 @@ export function listBuborTenors(buborFile) {
  *   inflationFile?: object|null,
  *   buborFile?: object|null
  * }} args
+ * @returns {{
+ *   series: Array<Record<string, unknown>>,
+ *   dashAfterByKey: Record<string, string>
+ * }}
  */
 export function mergeConstantCurrencyOverlays({
   cumulativeSeries,
@@ -90,47 +96,67 @@ export function mergeConstantCurrencyOverlays({
   buborFile = null
 } = {}) {
   const series = Array.isArray(cumulativeSeries) ? cumulativeSeries : []
+  /** @type {Record<string, string>} */
+  const dashAfterByKey = {}
   if (!series.length || !referenceDate) {
-    return mergeRebasedOverlaysIntoCumulativeSeries(series, {})
+    return {
+      series: mergeRebasedOverlaysIntoCumulativeSeries(series, {}),
+      dashAfterByKey
+    }
   }
 
   const totals = series.map((point) => ({
     date: String(point.date),
     cumulativeTotal: Number(point.cumulativeTotal)
   }))
+  const dates = totals.map((point) => point.date).sort((a, b) => a.localeCompare(b))
+  const windowEnd = [referenceDate, dates[dates.length - 1]]
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b))
+    .at(-1)
 
   let inflationRebased = []
   const momRows = momRowsFromInflationFile(inflationFile)
   if (momRows.length) {
-    const chain = buildMomChainIndex(momRows)
+    const throughYm = windowEnd && /^\d{4}-\d{2}-\d{2}$/.test(windowEnd) ? windowEnd.slice(0, 7) : undefined
+    const projected = buildMomChainIndexWithLocfProjection(momRows, { throughYm })
     inflationRebased = buildRebasedSeries({
       cumulativeSeries: totals,
       referenceDate,
-      getIndexOnDay: (day) => cpiIndexOnDay(chain, day)
+      getIndexOnDay: (day) => cpiIndexOnDay(projected.chain, day)
     })
+    if (
+      projected.lastObservationDate &&
+      inflationRebased.some((point) => point.date > projected.lastObservationDate)
+    ) {
+      dashAfterByKey.inflationRebased = projected.lastObservationDate
+    }
   }
 
   let buborRebased = []
   const fixings = fixingRowsFromBuborFile(buborFile, buborTenor)
   if (fixings.length) {
-    const dates = totals.map((point) => point.date).sort((a, b) => a.localeCompare(b))
     const fromIso = [referenceDate, dates[0]].filter(Boolean).sort((a, b) => a.localeCompare(b))[0]
-    const toIso = [referenceDate, dates[dates.length - 1]]
-      .filter(Boolean)
-      .sort((a, b) => a.localeCompare(b))
-      .at(-1)
+    const toIso = windowEnd
     const accum = buildBuborAccumulation({ fixings, fromIso, toIso })
     buborRebased = buildRebasedSeries({
       cumulativeSeries: totals,
       referenceDate,
       getIndexOnDay: (day) => buborFactorOnDay(accum, day)
     })
+    const frontier = buborObservationFrontier(fixings, toIso)
+    if (frontier && buborRebased.some((point) => point.date > frontier)) {
+      dashAfterByKey.buborRebased = frontier
+    }
   }
 
-  return mergeRebasedOverlaysIntoCumulativeSeries(series, {
-    inflationRebased,
-    buborRebased
-  })
+  return {
+    series: mergeRebasedOverlaysIntoCumulativeSeries(series, {
+      inflationRebased,
+      buborRebased
+    }),
+    dashAfterByKey
+  }
 }
 
 /**
@@ -146,14 +172,16 @@ export async function enrichCumulativeSeriesWithConstantCurrency({
     Promise.resolve(marketDataLoader.loadInflation()).catch(() => null),
     Promise.resolve(marketDataLoader.loadBubor()).catch(() => null)
   ])
+  const merged = mergeConstantCurrencyOverlays({
+    cumulativeSeries,
+    referenceDate,
+    buborTenor,
+    inflationFile,
+    buborFile
+  })
   return {
-    series: mergeConstantCurrencyOverlays({
-      cumulativeSeries,
-      referenceDate,
-      buborTenor,
-      inflationFile,
-      buborFile
-    }),
+    series: merged.series,
+    dashAfterByKey: merged.dashAfterByKey,
     inflationFile,
     buborFile
   }

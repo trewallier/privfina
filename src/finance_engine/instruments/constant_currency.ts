@@ -1,8 +1,8 @@
 /**
- * Pluggable constant-currency rebase for chart overlays (ADR 0052 / ROADMAP §5g Feature C).
+ * Pluggable constant-currency rebase for chart overlays (ADR 0052 / ADR 0055 / ROADMAP §5g Feature C).
  */
 
-import { formatIsoDate, parseIsoDate } from '../date_utils'
+import { daysInMonthUtc, formatIsoDate, parseIsoDate } from '../date_utils'
 
 export interface MomPctRow {
   ym: string
@@ -40,6 +40,18 @@ export interface ConstantCurrencyRebasePolicy {
   rebasedValue(totalAmount: number, indexAtT: number, indexAtD: number): number
 }
 
+/** Contiguous published mom chain plus optional tip LOCF projection metadata. */
+export interface MomChainWithProjection {
+  /** Index points including tip-projected months after the published frontier. */
+  chain: CpiIndexPoint[]
+  /** Last contiguous published mom month (YYYY-MM), or null when empty. */
+  lastObservationYm: string | null
+  /** Last calendar day of `lastObservationYm`, or null when empty. */
+  lastObservationDate: string | null
+  /** Last published mom % used for tip LOCF (null when chain empty). */
+  tipMomPct: number | null
+}
+
 const CPI_CHAIN_BASE = 100
 const ACT_360_YEAR_DAYS = 360
 
@@ -73,20 +85,29 @@ function nextYearMonth(ym: string): string | null {
   return `${year}-${String(month + 1).padStart(2, '0')}`
 }
 
+/** Last calendar day of `YYYY-MM` as ISO day, or null when invalid. */
+export function lastIsoDayOfYearMonth(ym: string): string | null {
+  if (!isYearMonth(ym)) {
+    return null
+  }
+  const year = Number(ym.slice(0, 4))
+  const month = Number(ym.slice(5, 7))
+  if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
+    return null
+  }
+  const day = daysInMonthUtc(year, month - 1)
+  return `${ym}-${String(day).padStart(2, '0')}`
+}
+
 function addUtcDays(isoDay: string, deltaDays: number): string {
   const date = parseIsoDate(isoDay)
   date.setUTCDate(date.getUTCDate() + deltaDays)
   return formatIsoDate(date)
 }
 
-/**
- * Reconstruct a CPI chain from published mom pct rows.
- * Contiguous months only: a calendar gap ends the chain (later months omitted).
- */
-export function buildMomChainIndex(
-  momRows: ReadonlyArray<MomPctRow | [string, number]>,
-  baseIndex: number = CPI_CHAIN_BASE
-): CpiIndexPoint[] {
+function normalizeMomRows(
+  momRows: ReadonlyArray<MomPctRow | [string, number]>
+): MomPctRow[] {
   const normalized: MomPctRow[] = []
   for (const entry of momRows) {
     const ym = Array.isArray(entry) ? String(entry[0] || '') : String(entry.ym || '')
@@ -97,7 +118,18 @@ export function buildMomChainIndex(
     normalized.push({ ym, pct })
   }
   normalized.sort((a, b) => a.ym.localeCompare(b.ym))
+  return normalized
+}
 
+/**
+ * Reconstruct a CPI chain from published mom pct rows.
+ * Contiguous months only: a calendar gap ends the chain (later months omitted).
+ */
+export function buildMomChainIndex(
+  momRows: ReadonlyArray<MomPctRow | [string, number]>,
+  baseIndex: number = CPI_CHAIN_BASE
+): CpiIndexPoint[] {
+  const normalized = normalizeMomRows(momRows)
   const chain: CpiIndexPoint[] = []
   let previousYm: string | null = null
   let index = baseIndex
@@ -118,6 +150,77 @@ export function buildMomChainIndex(
   return chain
 }
 
+/**
+ * Build the contiguous published mom chain (via `buildMomChainIndex`), then
+ * tip-project with the tip mom % through `throughYm` **only when** the contiguous
+ * tip is also the newest published mom overall. Historical calendar gaps leave a
+ * coverage hole (no invent inside the hole; orphan later published months after a
+ * gap are not joined and do not unlock tip LOCF into the hole) — ADR 0055.
+ */
+export function buildMomChainIndexWithLocfProjection(
+  momRows: ReadonlyArray<MomPctRow | [string, number]>,
+  options: { throughYm?: string; baseIndex?: number } = {}
+): MomChainWithProjection {
+  const normalized = normalizeMomRows(momRows)
+  const published = buildMomChainIndex(normalized, options.baseIndex ?? CPI_CHAIN_BASE)
+  if (published.length === 0) {
+    return {
+      chain: [],
+      lastObservationYm: null,
+      lastObservationDate: null,
+      tipMomPct: null
+    }
+  }
+
+  const lastObservationYm = published[published.length - 1].ym
+  const tipRow = normalized.find((row) => row.ym === lastObservationYm)
+  const tipMomPct = tipRow != null && Number.isFinite(tipRow.pct) ? tipRow.pct : null
+  if (tipMomPct == null) {
+    return {
+      chain: [...published],
+      lastObservationYm,
+      lastObservationDate: lastIsoDayOfYearMonth(lastObservationYm),
+      tipMomPct: null
+    }
+  }
+
+  const lastPublishedYm = normalized[normalized.length - 1]?.ym ?? null
+  // Orphan published months after a calendar hole → leave the hole; do not tip-LOCF into it.
+  const contiguousToNewestPublished =
+    lastPublishedYm != null && lastPublishedYm === lastObservationYm
+
+  const chain = [...published]
+  const throughYm = options.throughYm
+  if (
+    contiguousToNewestPublished &&
+    throughYm &&
+    isYearMonth(throughYm) &&
+    throughYm > lastObservationYm
+  ) {
+    let cursor = lastObservationYm
+    let projectedIndex = chain[chain.length - 1].index
+    while (cursor < throughYm) {
+      const next = nextYearMonth(cursor)
+      if (next == null) {
+        break
+      }
+      projectedIndex = projectedIndex * (1 + tipMomPct / 100)
+      if (!Number.isFinite(projectedIndex) || projectedIndex <= 0) {
+        break
+      }
+      chain.push({ ym: next, index: projectedIndex })
+      cursor = next
+    }
+  }
+
+  return {
+    chain,
+    lastObservationYm,
+    lastObservationDate: lastIsoDayOfYearMonth(lastObservationYm),
+    tipMomPct
+  }
+}
+
 /** Month-step CPI index for an ISO day, or null when the month is absent from the chain. */
 export function cpiIndexOnDay(
   chain: ReadonlyArray<CpiIndexPoint>,
@@ -129,6 +232,29 @@ export function cpiIndexOnDay(
   }
   const hit = chain.find((point) => point.ym === ym)
   return hit && Number.isFinite(hit.index) ? hit.index : null
+}
+
+/**
+ * Last published BUBOR fixing date on or before `toIso` (observation frontier).
+ */
+export function buborObservationFrontier(
+  fixings: ReadonlyArray<BuborFixingRow | [string, number]>,
+  toIso: string
+): string | null {
+  if (!isIsoDay(toIso)) {
+    return null
+  }
+  let last: string | null = null
+  for (const entry of fixings) {
+    const date = Array.isArray(entry) ? String(entry[0] || '') : String(entry.date || '')
+    if (!isIsoDay(date) || date > toIso) {
+      continue
+    }
+    if (last == null || date > last) {
+      last = date
+    }
+  }
+  return last
 }
 
 /**
@@ -228,7 +354,8 @@ export function createDefaultConstantCurrencyRebasePolicy(): ConstantCurrencyReb
 /**
  * Rebase cumulative total-amount points to referenceDate.
  * Requires I(T). Skips leading days where I(d) is missing; after the first emitted
- * point, the next missing I(d) ends the overlay (suffix truncation / ADR 0052).
+ * point, the next missing I(d) ends the overlay (suffix truncation when even LOCF
+ * cannot form I(d) — ADR 0052 / ADR 0055).
  */
 export function buildRebasedSeries(options: {
   cumulativeSeries: ReadonlyArray<CumulativeTotalPoint>
@@ -273,8 +400,9 @@ export function buildRebasedSeries(options: {
 }
 
 /**
- * Merge truncated rebase overlays onto cumulative point rows.
- * Keys are omitted after truncation (no invented trailing values).
+ * Merge rebase overlays onto cumulative point rows.
+ * Overlay keys are attached only for dates present in each overlay series
+ * (leading holes skipped; suffix ends when I(d) cannot be formed even with tip LOCF).
  */
 export function mergeRebasedOverlaysIntoCumulativeSeries(
   cumulativeSeries: ReadonlyArray<CumulativeTotalPoint & Record<string, unknown>>,

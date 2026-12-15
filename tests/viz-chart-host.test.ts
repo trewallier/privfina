@@ -53,6 +53,35 @@ describe('viz chart host', () => {
     host.destroy()
   })
 
+  it('draws dashed projected overlay segment when dashAfterByKey is set', () => {
+    const elements = createHostElements()
+    const host = createVizChartHost(elements)
+
+    host.setSeries(
+      [
+        { date: '2024-01-01', cumulativeTotal: 0, positionValue: 0, inflationRebased: 0 },
+        { date: '2024-02-01', cumulativeTotal: 50, positionValue: 40, inflationRebased: 48 },
+        { date: '2024-06-01', cumulativeTotal: 100, positionValue: 80, inflationRebased: 90 }
+      ],
+      {
+        startDate: '2024-01-01',
+        endDate: '2024-06-01',
+        dashAfterByKey: { inflationRebased: '2024-02-01' }
+      }
+    )
+
+    expect(
+      elements.legend.querySelector(
+        `.chart-series-visibility[data-series-id="${CHART_SERIES_INFLATION_ID}"]`
+      )
+    ).toBeTruthy()
+    expect(elements.chart.innerHTML).toContain('data-series-segment="observed"')
+    expect(elements.chart.innerHTML).toContain('data-series-segment="projected"')
+    expect(elements.chart.innerHTML).toContain('stroke-dasharray="4 3"')
+
+    host.destroy()
+  })
+
   it('hides inflation/BUBOR eye toggles when overlay paths are empty', () => {
     const elements = createHostElements()
     const host = createVizChartHost(elements)

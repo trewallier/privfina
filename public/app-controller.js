@@ -1766,14 +1766,18 @@ function initController() {
             return
           }
           constantCurrencyChrome.populateTenors(enriched.buborFile)
-          vizChart.setSeries(enriched.series, { startDate, endDate })
+          vizChart.setSeries(enriched.series, {
+            startDate,
+            endDate,
+            dashAfterByKey: enriched.dashAfterByKey || {}
+          })
         } catch {
           if (refreshToken !== vizSeriesRefreshToken) {
             return
           }
           // Soft-fail overlays: keep total/position paint.
           if (withPosition !== immediate) {
-            vizChart.setSeries(withPosition, { startDate, endDate })
+            vizChart.setSeries(withPosition, { startDate, endDate, dashAfterByKey: {} })
           }
         }
       })()

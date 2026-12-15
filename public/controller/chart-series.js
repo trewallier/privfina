@@ -81,9 +81,16 @@ export function filterSeriesDefsWithPresentData(seriesDefs, points) {
  * @param {Array<{ id: string, key: string, label: string, color?: string, colorThemeKey?: string }>} seriesDefs
  * @param {Record<string, boolean> | null | undefined} visibility
  * @param {Record<string, string> | null | undefined} themeColors
- * @returns {Array<{ key: string, label: string, color?: string }>}
+ * @param {Record<string, string> | null | undefined} dashAfterByKey
+ *   Map of series data key → ISO day; points after that day render dashed (ADR 0055).
+ * @returns {Array<{ key: string, label: string, color?: string, dashAfterDate?: string }>}
  */
-export function filterVisibleLines(seriesDefs, visibility, themeColors = null) {
+export function filterVisibleLines(
+  seriesDefs,
+  visibility,
+  themeColors = null,
+  dashAfterByKey = null
+) {
   const defs = Array.isArray(seriesDefs) ? seriesDefs : []
   return defs
     .filter((def) => !visibility || visibility[def.id] !== false)
@@ -92,10 +99,15 @@ export function filterVisibleLines(seriesDefs, visibility, themeColors = null) {
       const color =
         def.color ||
         (themeColors && themeColors[themeKey] ? themeColors[themeKey] : undefined)
+      const dashAfterDate =
+        dashAfterByKey && typeof dashAfterByKey[def.key] === 'string'
+          ? dashAfterByKey[def.key]
+          : undefined
       return {
         key: def.key,
         label: def.label || def.key,
-        ...(color ? { color } : {})
+        ...(color ? { color } : {}),
+        ...(dashAfterDate ? { dashAfterDate } : {})
       }
     })
 }

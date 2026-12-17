@@ -122,6 +122,11 @@ export function migrateKtvConfigForEdit(config = {}) {
   if (periodMonths != null && periodMonths > 0) {
     next.periodMonths = periodMonths
   }
+  const purchasePricePct = toFiniteNumber(next.purchasePricePct)
+  if (purchasePricePct != null) {
+    next.purchasePricePct = purchasePricePct
+  }
+  // Do not invent purchasePricePct=100 for legacy bundles (ADR 0057).
   delete next.startDate
   return next
 }

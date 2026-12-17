@@ -14,6 +14,10 @@ import { parseCouponScheduleField } from './commercial-investment-coupon-profile
 
 const KTV_FRONTEND_FIELD_ADAPTER = {
   principal: { inputId: 'ktv-principal', formName: 'principal' },
+  purchasePricePct: {
+    inputId: 'ktv-purchase-price-pct',
+    formName: 'purchasePricePct'
+  },
   annualCouponRatePct: {
     inputId: 'ktv-annual-coupon-rate-pct',
     formName: 'annualCouponRatePct'
@@ -144,6 +148,7 @@ function mapFormDataToKtvSpecInputs(formData) {
   const face = faceRaw ? Number(faceRaw) : undefined
   return {
     principal: parseMoneyAmount(formData.get('principal')),
+    purchasePricePct: Number(formData.get('purchasePricePct')),
     annualCouponRatePct: Number(formData.get('annualCouponRatePct')),
     purchaseDate: String(formData.get('purchaseDate') || '').trim(),
     issueDate: String(formData.get('issueDate') || '').trim(),
@@ -177,6 +182,7 @@ function mapKtvSpecInputsToInvestmentBundleInput(specInputs, meta = {}) {
     transactionDate: legacyInput.transactionDate,
     dueDate: legacyInput.dueDate,
     principal: legacyInput.principal,
+    purchasePricePct: specInputs.purchasePricePct,
     purchasePrice: undefined,
     annualRate: undefined,
     spreadRate: undefined,

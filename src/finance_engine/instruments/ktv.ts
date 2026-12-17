@@ -51,6 +51,11 @@ export type KtvAkkCashflowInterestLeg = {
 
 export type KtvSpecInputs = {
   principal: number
+  /**
+   * Clean / nettó árfolyam as percent of face (ADR 0057). Required for dirty
+   * purchase cash; commercial autofill uses quote ask only.
+   */
+  purchasePricePct: number
   annualCouponRatePct: number
   purchaseDate: string
   issueDate: string
@@ -283,6 +288,21 @@ export function deriveKtvAccruedInterestAmount(
     toIso: purchaseDateIso,
     dayCount
   })
+}
+
+/**
+ * Dirty purchase cash: clean nettó % of face + accrued (ADR 0057).
+ * ISSUE Ellenérték / WebKincstár bruttó = nettó + felhalmozott kamat.
+ */
+export function deriveKtvPurchaseAmount(
+  principal: number,
+  purchasePricePct: number,
+  accruedInterestAmount: number
+): number {
+  const face = ensureNonNegativeNumber(principal, 'principal')
+  const cleanPct = ensureNonNegativeNumber(purchasePricePct, 'purchasePricePct')
+  const accrued = ensureNonNegativeNumber(accruedInterestAmount, 'accruedInterestAmount')
+  return (face * cleanPct) / 100 + accrued
 }
 
 function periodRatePctForPayment(args: {

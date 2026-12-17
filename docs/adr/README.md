@@ -53,6 +53,7 @@ Recent decisions
 - `0054-workflow-dependency-lockfiles.md` — adopt `.github/workflows/actions.lock` + `actions-lock` verify job; tag refs in YAML, commits in the lockfile (supersedes ADR 0007 Action pinning mechanism in part).
 - `0055-constant-currency-tip-locf-dashed-projection.md` — tip mom LOCF past newest published observation + dashed projected chart tails on the same named series; historical mom gaps stay holes (supersedes ADR 0052 truncation-past-tip; ROADMAP §5g Feature C).
 - `0056-module-size-budgets-and-hard-after-grace.md` — configurable ~1000-line soft ceiling for `public/**/*.js` + `tools/market-data/**/*.ts`; hard-after-grace allowlist CI (`npm run check:file-budgets`; ROADMAP §6t).
+- `0057-mak-ktv-clean-net-plus-accrued-purchase.md` — MÁK/`ktv` commercial dirty buy = clean nettó % (`purchasePricePct`) + engine accrued; SPA autofill from quote `ask` only; siblings stay par-plus-accrued.
 - Bundle lineage persistence (ADR 0012 / 0013 consequences) is implemented in code; see `InstrumentBundle` in `src/finance_engine/models.ts`.
 - Evaluation-result caching lives in `src/finance_engine/eval_cache.ts` (browser dual-surface `public/eval-cache.js` retired under ROADMAP §6a / ADR 0032).
 

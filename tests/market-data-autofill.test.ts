@@ -717,6 +717,7 @@ describe('market-data-autofill', () => {
       current: { purchaseDate: '2026-02-18' }
     })
     expect(ktv.fields.annualCouponRatePct).toBe(6.25)
+    expect(ktv.fields.purchasePricePct).toBe(100.0)
     expect(ktv.fields.couponSchedule?.map((r) => r.from)).toEqual([
       '2026-02-18',
       '2026-09-23',
@@ -747,6 +748,37 @@ describe('market-data-autofill', () => {
     ])
     expect(ktv.fields.couponSchedule?.every((r) => r.rate == null)).toBe(true)
     expect(ktv.fields.annualCouponRatePct).toBeUndefined()
+    expect(ktv.fields.purchasePricePct).toBe(100.0)
+  })
+
+  it('ktv autofills purchasePricePct from ask only and soft-hints when ask missing (ADR 0057)', () => {
+    const withAsk = buildMarketAutofillPatch({
+      family: 'ktv',
+      series: { issue: '2020-01-15', mat: '2027-04-22', iType: 'FLOAT' },
+      quote: { d: '2026-11-23', ask: 100.93, bid: 99.998, ai: 0.4889 },
+      coupons: null,
+      offering: null,
+      current: { purchaseDate: '2026-11-23' }
+    })
+    expect(withAsk.fields.purchasePricePct).toBe(100.93)
+    expect(withAsk.sourced).toContain('purchasePricePct')
+    expect(
+      withAsk.softHints.some((h) => h.includes('Clean purchase price unavailable'))
+    ).toBe(false)
+
+    const bidOnly = buildMarketAutofillPatch({
+      family: 'ktv',
+      series: { issue: '2020-01-15', mat: '2027-04-22', iType: 'FLOAT' },
+      quote: { d: '2026-11-23', ask: null, bid: 99.998, ai: 0.4889 },
+      coupons: null,
+      offering: null,
+      current: { purchaseDate: '2026-11-23' }
+    })
+    expect(bidOnly.fields.purchasePricePct).toBeUndefined()
+    expect(bidOnly.sourced).not.toContain('purchasePricePct')
+    expect(
+      bidOnly.softHints.some((h) => h.includes('Clean purchase price unavailable'))
+    ).toBe(true)
   })
 
   it('resolves FLOAT ktv annualCouponRatePct from BUBOR + VIBER when coupons absent (ADR 0047/0049)', () => {
@@ -819,7 +851,10 @@ describe('market-data-autofill', () => {
       current: { purchaseDate: '2026-11-02' }
     })
     expect(missingBubor.fields.annualCouponRatePct).toBeUndefined()
-    expect(missingBubor.softHints?.[0]).toMatch(/BUBOR refs missing/i)
+    expect(missingBubor.softHints?.some((h) => /BUBOR refs missing/i.test(h))).toBe(true)
+    expect(
+      missingBubor.softHints?.some((h) => /Clean purchase price unavailable/i.test(h))
+    ).toBe(true)
 
     const missingCalendar = buildMarketAutofillPatch({
       family: 'ktv',
@@ -834,7 +869,9 @@ describe('market-data-autofill', () => {
       settlementCalendar: null,
       current: { purchaseDate: '2026-11-02' }
     })
-    expect(missingCalendar.softHints?.[0]).toMatch(/settlement calendar missing/i)
+    expect(
+      missingCalendar.softHints?.some((h) => /settlement calendar missing/i.test(h))
+    ).toBe(true)
   })
 
   it('FLOAT prefers cashflow-derived coupons and only BUBOR-fills null Rate % (ADR 0049/0050)', () => {

@@ -26,13 +26,16 @@ function buildCouponBearingMarketFieldSelectors(prefix) {
     /** ÁKK alapcímlet for interestPayed scaling (ADR 0049); ktv-only in HTML. */
     face: `#${prefix}-face`,
     /** getCashflow interestPayed by payment ISO (ADR 0049); ktv-only in HTML. */
-    akkCashflowInterestByPaymentIso: `#${prefix}-akk-cashflow-interest`
+    akkCashflowInterestByPaymentIso: `#${prefix}-akk-cashflow-interest`,
+    /** Clean nettó % of face (ADR 0057); ktv-only buy cash input. */
+    purchasePricePct: `#${prefix}-purchase-price-pct`
   }
 }
 
 function buildCouponBearingInputIds(prefix) {
   return [
     `${prefix}-principal`,
+    `${prefix}-purchase-price-pct`,
     `${prefix}-annual-coupon-rate-pct`,
     `${prefix}-maturity-date`,
     `${prefix}-purchase-date`,
@@ -63,6 +66,7 @@ function readFormValue(form, selector) {
 function readCouponBearingMarketFields(form, prefix) {
   return {
     principal: readFormValue(form, `#${prefix}-principal`),
+    purchasePricePct: readFormValue(form, `#${prefix}-purchase-price-pct`),
     annualCouponRatePct: readFormValue(form, `#${prefix}-annual-coupon-rate-pct`),
     maturityDate: readFormValue(form, `#${prefix}-maturity-date`),
     purchaseDate: readFormValue(form, `#${prefix}-purchase-date`),
@@ -88,6 +92,7 @@ function populateCouponBearingEditFields(
   const allowCouponPeriodFallback = options.allowCouponPeriodFallback !== false
 
   const principal = form.querySelector(`#${prefix}-principal`)
+  const purchasePricePct = form.querySelector(`#${prefix}-purchase-price-pct`)
   const annualCouponRatePct = form.querySelector(`#${prefix}-annual-coupon-rate-pct`)
   const maturityDate = form.querySelector(`#${prefix}-maturity-date`)
   const purchaseDate = form.querySelector(`#${prefix}-purchase-date`)
@@ -104,6 +109,12 @@ function populateCouponBearingEditFields(
     principal.value =
       migrated.principal !== undefined
         ? formatMoneyAmount(migrated.principal, { fractionDigits: 0 })
+        : ''
+  }
+  if (purchasePricePct) {
+    purchasePricePct.value =
+      migrated.purchasePricePct !== undefined && migrated.purchasePricePct !== null
+        ? String(migrated.purchasePricePct)
         : ''
   }
   if (annualCouponRatePct) {

@@ -113,6 +113,22 @@ export function pickPurchasePricePct(quote) {
 }
 
 /**
+ * MÁK / ktv buy clean % from quote ask only (eladási nettó). Never bid
+ * (vételi) — that would underprice a commercial buy (ADR 0057).
+ * @param {{ ask?: number|null }|null|undefined} quote
+ * @returns {number|null}
+ */
+export function pickKtvPurchasePricePctFromAsk(quote) {
+  if (!quote) {
+    return null
+  }
+  if (quote.ask != null && Number.isFinite(Number(quote.ask))) {
+    return Number(quote.ask)
+  }
+  return null
+}
+
+/**
  * Convert published coupons/<id>.json columnar rows into engine couponSchedule objects.
  * @param {{ cols?: string[], rows?: Array<Array<string|number|null>> }|null|undefined} coupons
  * @returns {Array<{ from: string, to: string|null, rate: number|null }>|null}

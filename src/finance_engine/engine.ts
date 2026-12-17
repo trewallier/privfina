@@ -262,6 +262,7 @@ export type { KtvRateOutputs, KtvSpecInputs } from './instruments/ktv'
 export {
   deriveKtvRateOutputs,
   deriveKtvAccruedInterestAmount,
+  deriveKtvPurchaseAmount,
   generateKtvAnnualCouponFlows
 } from './instruments/ktv'
 export type { MappRateOutputs, MappSpecInputs } from './instruments/mapp'

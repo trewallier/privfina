@@ -6,6 +6,7 @@ description: Baseline FIX MÁK purchase on issue day with published effective an
 
 inputs:
   principal: 1000000
+  purchasePricePct: 100
   annualCouponRatePct: 6.25
   purchaseDate: 2026-02-18
   issueDate: 2026-02-18
@@ -19,6 +20,6 @@ expected:
 
 notes:
   - Locked series 2037/A (ISIN HU0000407564); published effective ga 6.25%.
-  - Purchase on issue day → no accrued interest; purchaseAmount equals principal.
+  - Purchase on issue day → no accrued interest; clean at par (purchasePricePct 100) → purchaseAmount equals principal.
   - Maturity is series-authored; calculators must not invent a fixed term length.
   - Product day-count is ACT/365F (Actual/365); ADR 0044 ingest ACT/360-when-null is quote fallback only.

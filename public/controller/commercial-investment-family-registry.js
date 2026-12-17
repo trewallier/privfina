@@ -415,6 +415,10 @@ registerCouponBearingFamily({
   inflationSchedulePreview: true,
   migrationStatus: 'fully-spec-backed',
   productSpec: KTV_PRODUCT_SPEC,
+  marketableRequiredFields: Object.freeze([
+    ...COUPON_BEARING_MARKETABLE_REQUIRED_FIELDS,
+    'purchasePricePct'
+  ]),
   applySpecToForm({ form, box, setAmountDefaultIfEmpty = false } = {}) {
     applyKtvSpecToForm({
       investmentForm: form,

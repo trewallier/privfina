@@ -24,6 +24,7 @@ import {
   inferMappCouponFrequencyMonths,
   deriveFirstCouponDate,
   pickPurchasePricePct,
+  pickKtvPurchasePricePctFromAsk,
   couponsFileToCouponSchedule,
   pickModalCouponRatePct,
   isResetLinkedCouponFamily,
@@ -140,6 +141,18 @@ export function buildMarketAutofillPatch({
     const onIso = String(current.purchaseDate || series?.issue || '').trim()
     const isKtvFloat =
       family === 'ktv' && String(series?.iType || '').toUpperCase() === 'FLOAT'
+
+    // ADR 0057: MÁK dirty buy uses clean ask only — never bid, never invent 100.
+    if (family === 'ktv') {
+      const askPct = pickKtvPurchasePricePctFromAsk(quote)
+      if (askPct != null) {
+        setField('purchasePricePct', askPct)
+      } else {
+        softHints.push(
+          'Clean purchase price unavailable — enter nettó percent manually (no published ask).'
+        )
+      }
+    }
 
     // Prefer published coupon rates when present. FIX ktv uses modal ga
     // (stub vs covering); FLOAT uses purchase-date covering band (ADR 0049).
@@ -334,6 +347,7 @@ export {
   inferMappCouponFrequencyMonths,
   deriveFirstCouponDate,
   pickPurchasePricePct,
+  pickKtvPurchasePricePctFromAsk,
   couponsFileToCouponSchedule,
   pickModalCouponRatePct,
   mergeCouponScheduleWithOfferingPayments,

@@ -29,8 +29,9 @@ describe('ktv frontend form metadata seam', () => {
 
   it('uses ui section field order from KTV product spec', () => {
     const orderedNames = orderedSpecFields(KTV_PRODUCT_SPEC).map((field) => field.name)
-        expect(orderedNames).toEqual([
+    expect(orderedNames).toEqual([
       'principal',
+      'purchasePricePct',
       'purchaseDate',
       'issueDate',
       'maturityDate'
@@ -51,6 +52,10 @@ describe('ktv frontend form metadata seam', () => {
   })
 
   it('maps KTV fields onto dedicated host controls named like YAML', () => {
+    expect(KTV_FRONTEND_FIELD_ADAPTER.purchasePricePct).toEqual({
+      inputId: 'ktv-purchase-price-pct',
+      formName: 'purchasePricePct'
+    })
     expect(KTV_FRONTEND_FIELD_ADAPTER.annualCouponRatePct).toEqual({
       inputId: 'ktv-annual-coupon-rate-pct',
       formName: 'annualCouponRatePct'

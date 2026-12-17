@@ -1,0 +1,59 @@
+specVersion: v2alpha3
+productId: government-security.ktv.standard
+exampleId: float-2027b-dirty-purchase-case
+title: FLOAT MÁK 2027/B dirty purchase from clean ask + accrued
+description: Commercial buy of 2027/B on 2026-11-23 — clean price 100.93% from quote ask (eladási nettó) plus ACT/360 accrued from period turn 2026-10-22 at period ga 5.5%. Matches treasury receipt dirty/issue price (bruttó árfolyam) arithmetic (ADR 0057).
+
+inputs:
+  principal: 1000000
+  purchasePricePct: 100.93
+  annualCouponRatePct: 5.5
+  purchaseDate: 2026-11-23
+  issueDate: 2020-01-15
+  maturityDate: 2027-04-22
+  firstCouponDate: 2020-04-22
+  dayCountConvention: ACT/360
+  periodMonths: 3
+  paymentDates:
+    - 2020-04-22
+    - 2020-07-22
+    - 2020-10-22
+    - 2021-01-22
+    - 2021-04-22
+    - 2021-07-22
+    - 2021-10-22
+    - 2022-01-22
+    - 2022-04-22
+    - 2022-07-22
+    - 2022-10-22
+    - 2023-01-22
+    - 2023-04-22
+    - 2023-07-22
+    - 2023-10-22
+    - 2024-01-22
+    - 2024-04-22
+    - 2024-07-22
+    - 2024-10-22
+    - 2025-01-22
+    - 2025-04-22
+    - 2025-07-22
+    - 2025-10-22
+    - 2026-01-22
+    - 2026-04-22
+    - 2026-07-22
+    - 2026-10-22
+    - 2027-01-22
+    - 2027-04-22
+
+expected:
+  annualCouponRatePct: 5.5
+  # 5.5% × 32/360 × 1_000_000 (2026-10-22 → 2026-11-23)
+  accruedInterestAmount: 4888.888888888889
+  # 1_000_000 × 100.93/100 + accrued
+  purchaseAmount: 1014188.8888888889
+
+notes:
+  - Series 2027/B (A270422B20); tip quote ask 100.93 + ai 0.4889% on settle 2026-11-23.
+  - Receipt printed AI 4 889 Ft and issue price 1 014 189 Ft (whole-Ft rounding of engine dirty ≈ 1 014 188.89).
+  - Dirty = clean price × face + engine accrued — not principal + accrued (par-plus model is wrong for MÁK).
+  - SPA autofills purchasePricePct from quote.ask only; never bid; never invent 100 when ask missing.

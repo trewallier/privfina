@@ -3009,16 +3009,22 @@
                         <span class="label-title"><span class="ktv-field-label">Principal</span></span>
                         <input id="ktv-principal" name="principal" class="money-amount" type="text" inputmode="decimal" data-fraction-digits="0" required />
                       </label>
+                      <label id="ktv-purchase-price-pct-wrap">
+                        <span class="label-title"><span class="ktv-field-label">Clean Price Percent</span></span>
+                        <input id="ktv-purchase-price-pct" name="purchasePricePct" type="number" min="0.01" max="200" step="0.01" required />
+                      </label>
+                    </div>
+                    <div class="row">
                       <label id="ktv-purchase-date-wrap">
                         <span class="label-title"><span class="ktv-field-label">Purchase Date</span></span>
                         <input id="ktv-purchase-date" name="purchaseDate" type="date" required />
                       </label>
-                    </div>
-                    <div class="row">
                       <label id="ktv-issue-date-wrap">
                         <span class="label-title"><span class="ktv-field-label">Issue Date</span></span>
                         <input id="ktv-issue-date" name="issueDate" type="date" required />
                       </label>
+                    </div>
+                    <div class="row">
                       <label id="ktv-maturity-date-wrap">
                         <span class="label-title"><span class="ktv-field-label">Maturity Date</span></span>
                         <input id="ktv-maturity-date" name="maturityDate" type="date" required />

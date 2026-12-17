@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import YAML from 'yaml'
 import {
   deriveKtvAccruedInterestAmount,
+  deriveKtvPurchaseAmount,
   deriveKtvRateOutputs,
   generateKtvAnnualCouponFlows,
   ktvFirstPeriodRatePct
@@ -36,7 +37,11 @@ describe('MÁK / ktv TypeScript primitives (ADR 0017 / 0038 / 0044 / ROADMAP §6
     )
     const rates = deriveKtvRateOutputs(inputs)
     const accrued = deriveKtvAccruedInterestAmount(inputs, rates.annualCouponRatePct)
-    const purchaseAmount = Number(inputs.principal) + accrued
+    const purchaseAmount = deriveKtvPurchaseAmount(
+      Number(inputs.principal),
+      Number(inputs.purchasePricePct),
+      accrued
+    )
 
     expect(rates.annualCouponRatePct).toBe(expected.annualCouponRatePct)
     expect(purchaseAmount).toBe(expected.purchaseAmount)
@@ -49,7 +54,11 @@ describe('MÁK / ktv TypeScript primitives (ADR 0017 / 0038 / 0044 / ROADMAP §6
     )
     const rates = deriveKtvRateOutputs(inputs)
     const accrued = deriveKtvAccruedInterestAmount(inputs, rates.annualCouponRatePct)
-    const purchaseAmount = Number(inputs.principal) + accrued
+    const purchaseAmount = deriveKtvPurchaseAmount(
+      Number(inputs.principal),
+      Number(inputs.purchasePricePct),
+      accrued
+    )
 
     expect(rates.annualCouponRatePct).toBe(expected.annualCouponRatePct)
     expect(purchaseAmount).toBe(Number(inputs.principal))
@@ -91,10 +100,42 @@ describe('MÁK / ktv TypeScript primitives (ADR 0017 / 0038 / 0044 / ROADMAP §6
     )
     const rates = deriveKtvRateOutputs(inputs)
     const accrued = deriveKtvAccruedInterestAmount(inputs, rates.annualCouponRatePct)
-    const purchaseAmount = Number(inputs.principal) + accrued
+    const purchaseAmount = deriveKtvPurchaseAmount(
+      Number(inputs.principal),
+      Number(inputs.purchasePricePct),
+      accrued
+    )
 
     expect(rates.annualCouponRatePct).toBe(expected.annualCouponRatePct)
     expect(accrued).toBeCloseTo(expected.accruedInterestAmount, 10)
     expect(purchaseAmount).toBeCloseTo(expected.purchaseAmount, 10)
+  })
+
+  it('locks float-2027b-dirty-purchase-case clean ask + ACT/360 accrued (ADR 0057)', () => {
+    const { inputs, expected } = readExample(
+      'docs/product-specs/products/government-securities/ktv/examples/float-2027b-dirty-purchase-case.yaml'
+    )
+    const rates = deriveKtvRateOutputs(inputs)
+    const accrued = deriveKtvAccruedInterestAmount(inputs, rates.annualCouponRatePct)
+    const purchaseAmount = deriveKtvPurchaseAmount(
+      Number(inputs.principal),
+      Number(inputs.purchasePricePct),
+      accrued
+    )
+
+    expect(rates.annualCouponRatePct).toBe(expected.annualCouponRatePct)
+    expect(accrued).toBeCloseTo(expected.accruedInterestAmount, 10)
+    expect(purchaseAmount).toBeCloseTo(expected.purchaseAmount, 10)
+    // Premium over par+accrued equals clean premium only.
+    expect(purchaseAmount - (Number(inputs.principal) + accrued)).toBeCloseTo(9300, 10)
+  })
+
+  it('rejects non-positive purchasePricePct for dirty cash (ADR 0057)', () => {
+    expect(() => deriveKtvPurchaseAmount(1_000_000, 0, 4888.89)).toThrow(
+      /purchasePricePct must be a positive/
+    )
+    expect(() => deriveKtvPurchaseAmount(1_000_000, Number(''), 4888.89)).toThrow(
+      /purchasePricePct/
+    )
   })
 })

@@ -55,6 +55,17 @@ describe('ktv calculation adapter', () => {
     expect(outputs.purchaseAmount).toBe(expected.purchaseAmount)
   })
 
+  it('matches float-2027b-dirty-purchase-case dirty cash from clean ask + accrued', () => {
+    const { inputs, expected } = readExample(
+      'docs/product-specs/products/government-securities/ktv/examples/float-2027b-dirty-purchase-case.yaml'
+    )
+    const outputs = calculateKtvFromSpecInputs(inputs)
+    expect(outputs.annualCouponRatePct).toBe(expected.annualCouponRatePct)
+    expect(outputs.purchasePricePct).toBe(100.93)
+    expect(outputs.accruedInterestAmount).toBeCloseTo(expected.accruedInterestAmount, 10)
+    expect(outputs.purchaseAmount).toBeCloseTo(expected.purchaseAmount, 10)
+  })
+
   it('FLOAT bundle emits quarterly ACT/360 coupon dates (preview projects current ga)', () => {
     const { inputs } = readExample(
       'docs/product-specs/products/government-securities/ktv/examples/float-2027b-case.yaml'

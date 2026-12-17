@@ -31,6 +31,16 @@ const KTV_PRODUCT_SPEC = {
       constraints: { minimum: 10000 }
     },
     {
+      name: 'purchasePricePct',
+      type: 'number',
+      label: 'Clean Price Percent',
+      required: true,
+      unit: 'percent',
+      description:
+        'Clean price (nettó árfolyam) as a percent of face (for example 100.93). Dirty purchase cash is clean percent of principal plus accrued interest. Commercial autofill uses published quote ask — sell-side clean price (eladási nettó) — only; never bid, never invent 100 when ask is missing (ADR 0057).',
+      constraints: { minimum: 0.01, maximum: 200 }
+    },
+    {
       name: 'annualCouponRatePct',
       type: 'number',
       label: 'Annual Coupon Rate',
@@ -112,7 +122,8 @@ const KTV_PRODUCT_SPEC = {
       label: 'Purchase Amount',
       required: false,
       unit: 'currency',
-      description: 'Total paid at purchase — principal plus accrued interest when applicable.'
+      description:
+        'Total paid at purchase — clean price percent of principal plus accrued interest. Matches ISSUE consideration (Ellenérték) and WebKincstár dirty/gross price (bruttó árfolyam = nettó árfolyam + felhalmozott kamat).'
     }
   ],
   ui: {
@@ -123,6 +134,7 @@ const KTV_PRODUCT_SPEC = {
         title: 'MÁK Inputs',
         fieldNames: [
           'principal',
+          'purchasePricePct',
           'purchaseDate',
           'issueDate',
           'maturityDate'

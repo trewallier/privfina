@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   migrateBmapConfigForEdit,
+  migrateKtvConfigForEdit,
   migratePmapConfigForEdit
 } from '../public/controller/govsec-config-migrate.js'
 
@@ -60,5 +61,27 @@ describe('govsec config edit migration', () => {
     })
     expect(migrated).not.toHaveProperty('startDate')
     expect(migrated.maturityDate).toBe('2036-05-23')
+  })
+
+  it('does not invent purchasePricePct=100 for legacy MÁK configs (ADR 0057)', () => {
+    const migrated = migrateKtvConfigForEdit({
+      principal: 1000000,
+      annualCouponRatePct: 5.5,
+      maturityDate: '2027-04-22',
+      periodMonths: 3
+    })
+    expect(migrated).not.toHaveProperty('purchasePricePct')
+    expect(migrated.periodMonths).toBe(3)
+    expect(migrated.maturityDate).toBe('2027-04-22')
+  })
+
+  it('preserves finite purchasePricePct on MÁK edit migrate', () => {
+    const migrated = migrateKtvConfigForEdit({
+      purchasePricePct: 100.93,
+      annualCouponRatePct: 5.5,
+      dueDate: '2027-04-22'
+    })
+    expect(migrated.purchasePricePct).toBe(100.93)
+    expect(migrated.maturityDate).toBe('2027-04-22')
   })
 })

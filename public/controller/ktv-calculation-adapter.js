@@ -7,6 +7,7 @@
 import {
   deriveKtvRateOutputs,
   deriveKtvAccruedInterestAmount,
+  deriveKtvPurchaseAmount,
   generateKtvAnnualCouponFlows,
   generateKtvFloatCouponFlows,
   isKtvFloatSpecInputs,
@@ -19,14 +20,20 @@ import { KTV_PRODUCT_SPEC } from './ktv-product-spec.js'
 function calculateKtvFromSpecInputs(specInputs, options) {
   void options
   const principal = toNonNegativeNumber(specInputs.principal, 'principal')
+  const purchasePricePct = toNonNegativeNumber(specInputs.purchasePricePct, 'purchasePricePct')
   const rateOutputs = deriveKtvRateOutputs(specInputs)
   const accruedInterestAmount = deriveKtvAccruedInterestAmount(
     specInputs,
     rateOutputs.annualCouponRatePct
   )
-  const purchaseAmount = principal + accruedInterestAmount
+  const purchaseAmount = deriveKtvPurchaseAmount(
+    principal,
+    purchasePricePct,
+    accruedInterestAmount
+  )
   return {
     ...rateOutputs,
+    purchasePricePct,
     accruedInterestAmount,
     purchaseAmount: toFiniteNumber(purchaseAmount, 'purchaseAmount')
   }
@@ -148,7 +155,8 @@ function generateKtvInstrumentBundleFromSpecInputs(specInputs, extras = {}) {
       productId: KTV_PRODUCT_SPEC.id,
       productSpecVersion: KTV_PRODUCT_SPEC.specVersion,
       subtype: 'ktv',
-      principal: calculated.purchaseAmount - calculated.accruedInterestAmount,
+      principal: toNonNegativeNumber(specInputs.principal, 'principal'),
+      purchasePricePct: calculated.purchasePricePct,
       annualCouponRatePct: calculated.annualCouponRatePct,
       purchaseDate: purchaseDateIso || undefined,
       issueDate: issueDateIso || undefined,

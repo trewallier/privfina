@@ -51,6 +51,11 @@ export type KtvAkkCashflowInterestLeg = {
 
 export type KtvSpecInputs = {
   principal: number
+  /**
+   * Clean price (nettó árfolyam) as percent of face (ADR 0057). Required for
+   * dirty purchase cash; commercial autofill uses quote ask only.
+   */
+  purchasePricePct: number
   annualCouponRatePct: number
   purchaseDate: string
   issueDate: string
@@ -102,6 +107,14 @@ function ensureNonNegativeNumber(value: number, label: string): number {
   const normalized = ensureFiniteNumber(value, label)
   if (normalized < 0) {
     throw new Error(`${label} must be a non-negative finite number.`)
+  }
+  return normalized
+}
+
+function ensurePositiveNumber(value: number, label: string): number {
+  const normalized = ensureFiniteNumber(value, label)
+  if (normalized <= 0) {
+    throw new Error(`${label} must be a positive finite number.`)
   }
   return normalized
 }
@@ -283,6 +296,25 @@ export function deriveKtvAccruedInterestAmount(
     toIso: purchaseDateIso,
     dayCount
   })
+}
+
+/**
+ * Dirty purchase cash: clean price % of face + accrued (ADR 0057).
+ * ISSUE consideration (Ellenérték) and WebKincstár dirty/gross price
+ * (bruttó árfolyam) equal clean price (nettó árfolyam) plus accrued interest
+ * (felhalmozott kamat).
+ */
+export function deriveKtvPurchaseAmount(
+  principal: number,
+  purchasePricePct: number,
+  accruedInterestAmount: number
+): number {
+  const face = ensureNonNegativeNumber(principal, 'principal')
+  // Match DKJ: clean % must be positive — empty FormData must not collapse to 0 cash
+  // (ADR 0057; Number('') === 0 footgun).
+  const cleanPct = ensurePositiveNumber(purchasePricePct, 'purchasePricePct')
+  const accrued = ensureNonNegativeNumber(accruedInterestAmount, 'accruedInterestAmount')
+  return (face * cleanPct) / 100 + accrued
 }
 
 function periodRatePctForPayment(args: {

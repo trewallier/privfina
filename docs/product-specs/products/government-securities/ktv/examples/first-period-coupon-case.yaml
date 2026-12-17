@@ -6,6 +6,7 @@ description: Pins the ajánlattétel first-period payable stub 3.72% = 6.25% × 
 
 inputs:
   principal: 1000000
+  purchasePricePct: 100
   annualCouponRatePct: 6.25
   purchaseDate: 2026-02-18
   issueDate: 2026-02-18
@@ -23,3 +24,4 @@ notes:
   - First period length 2026-02-18 → 2026-09-23 = 217 days; ACT/365F year denominator = 365.
   - "Ajánlattétel arithmetic: 6,25% * 217nap / 365nap = 3,72%."
   - Accrue on ga (6.25%), not the payable stub; later anniversary coupons pay 6.25%.
+  - Clean at par for this cash-stub witness (purchasePricePct 100).

@@ -796,6 +796,22 @@ Plan slices (implement in order; each slice should stay PR-sized)
 Out of scope for §6s
 - Extending getCashflow to baba/FixMÁP/MÁP+; changing ADR 0034 quote budget; writing BUBOR-derived calendars.
 
+#### 6u) MÁK commercial dirty buy — clean price + accrued (ADR 0057)
+Goal: price MÁK/`ktv` commercial purchases as **clean price % of face + engine accrued** — ISSUE consideration (Ellenérték); WebKincstár dirty/gross price (bruttó árfolyam) — not par + accrued. SPA autofills `purchasePricePct` from quote **`ask` only**. Architecture: ADR 0057.
+
+Constraints
+- **ktv only** — leave PMÁP/BMÁP/FixMÁP/MÁPP/Babakötvény on `par-plus-accrued-interest`.
+- Dirty cash = `principal × purchasePricePct / 100 + deriveKtvAccruedInterestAmount`; do not substitute quote `ai` for the accrual engine.
+- Autofill `purchasePricePct` from `quote.ask` — sell-side clean price (eladási nettó) — only; never bid fallback; never invent 100 when ask is missing (soft-hint + Manual).
+- ADR 0051 chart exit marks stay clean **bid** (orthogonal).
+
+Plan slices
+- [x] ADR 0057 + product YAML / examples (incl. 2027/B dirty witness) + ROADMAP / spec / catalog.
+- [x] Engine helper + ktv adapter/form/registry + ask-only autofill + Vitest locks.
+
+Out of scope for §6u
+- Parsing auction clearing into offering JSON; sibling par-plus hosts; dirty chart marks; inventing asks for bid-only days.
+
 ### 7) Client Storage Hardening And Multi-Backend Architecture
 Goal: keep private data device-local and GitHub Pages–compatible, relieve `localStorage` pressure before analytics/CSV/scenario growth (§5–§6), and introduce one persistence port that can host `localStorage`, IndexedDB, and (later) encrypted cloud without controller rewrites. Builds on ADR 0004 (unsynced browser storage + export/import), ADR 0012 / 0018 (instrument bundle persistence); new ADR required for the storage port. Consistency debt today: `public/storage.js` swallows load errors and does not surface `QuotaExceededError` (address in the port slices below).
 

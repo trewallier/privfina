@@ -158,6 +158,7 @@ export type { FixmapRateOutputs, FixmapSpecInputs } from './instruments/fixmap'
 export {
   deriveKtvRateOutputs,
   deriveKtvAccruedInterestAmount,
+  deriveKtvPurchaseAmount,
   generateKtvAnnualCouponFlows,
   listKtvFloatPeriodTurnsIso,
   generateKtvFloatCouponFlows,

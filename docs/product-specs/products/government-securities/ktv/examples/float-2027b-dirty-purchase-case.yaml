@@ -2,7 +2,7 @@ specVersion: v2alpha3
 productId: government-security.ktv.standard
 exampleId: float-2027b-dirty-purchase-case
 title: FLOAT MÁK 2027/B dirty purchase from clean ask + accrued
-description: Commercial buy of 2027/B on 2026-11-23 — clean nettó 100.93% (WebKincstár eladási / quote ask) plus ACT/360 accrued from period turn 2026-10-22 at period ga 5.5%. Matches treasury receipt issue/bruttó arithmetic (ADR 0057).
+description: Commercial buy of 2027/B on 2026-11-23 — clean price 100.93% (WebKincstár sell-side / eladási; quote ask) plus ACT/360 accrued from period turn 2026-10-22 at period ga 5.5%. Matches treasury receipt issue/dirty (bruttó) arithmetic (ADR 0057).
 
 inputs:
   principal: 1000000
@@ -55,5 +55,5 @@ expected:
 notes:
   - Series 2027/B (A270422B20); tip quote ask 100.93 + ai 0.4889% on settle 2026-11-23.
   - Receipt printed AI 4 889 Ft and issue price 1 014 189 Ft (whole-Ft rounding of engine dirty ≈ 1 014 188.89).
-  - Dirty = clean nettó × face + engine accrued — not principal + accrued (par-plus model is wrong for MÁK).
+  - Dirty = clean price × face + engine accrued — not principal + accrued (par-plus model is wrong for MÁK).
   - SPA autofills purchasePricePct from quote.ask only; never bid; never invent 100 when ask missing.

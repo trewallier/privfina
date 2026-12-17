@@ -149,7 +149,7 @@ export function buildMarketAutofillPatch({
         setField('purchasePricePct', askPct)
       } else {
         softHints.push(
-          'Clean purchase price unavailable — enter nettó percent manually (no published ask).'
+          'Clean purchase price unavailable — enter clean percent manually (no published ask).'
         )
       }
     }

@@ -27,7 +27,7 @@ function buildCouponBearingMarketFieldSelectors(prefix) {
     face: `#${prefix}-face`,
     /** getCashflow interestPayed by payment ISO (ADR 0049); ktv-only in HTML. */
     akkCashflowInterestByPaymentIso: `#${prefix}-akk-cashflow-interest`,
-    /** Clean nettó % of face (ADR 0057); ktv-only buy cash input. */
+    /** Clean price % of face (ADR 0057); ktv-only buy cash input. */
     purchasePricePct: `#${prefix}-purchase-price-pct`
   }
 }

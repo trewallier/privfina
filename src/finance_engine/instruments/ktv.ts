@@ -52,8 +52,8 @@ export type KtvAkkCashflowInterestLeg = {
 export type KtvSpecInputs = {
   principal: number
   /**
-   * Clean / nettó árfolyam as percent of face (ADR 0057). Required for dirty
-   * purchase cash; commercial autofill uses quote ask only.
+   * Clean price (nettó árfolyam) as percent of face (ADR 0057). Required for
+   * dirty purchase cash; commercial autofill uses quote ask only.
    */
   purchasePricePct: number
   annualCouponRatePct: number
@@ -291,8 +291,9 @@ export function deriveKtvAccruedInterestAmount(
 }
 
 /**
- * Dirty purchase cash: clean nettó % of face + accrued (ADR 0057).
- * ISSUE Ellenérték / WebKincstár bruttó = nettó + felhalmozott kamat.
+ * Dirty purchase cash: clean price % of face + accrued (ADR 0057).
+ * ISSUE consideration (Ellenérték) / WebKincstár dirty (bruttó) =
+ * clean (nettó) + accrued interest (felhalmozott kamat).
  */
 export function deriveKtvPurchaseAmount(
   principal: number,

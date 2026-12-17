@@ -113,8 +113,9 @@ export function pickPurchasePricePct(quote) {
 }
 
 /**
- * MÁK / ktv buy clean % from quote ask only (eladási nettó). Never bid
- * (vételi) — that would underprice a commercial buy (ADR 0057).
+ * MÁK / ktv buy clean % from quote ask only (sell-side clean / eladási nettó).
+ * Never bid (buy-side / vételi) — that would underprice a commercial buy
+ * (ADR 0057).
  * @param {{ ask?: number|null }|null|undefined} quote
  * @returns {number|null}
  */

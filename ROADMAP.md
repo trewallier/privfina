@@ -796,13 +796,13 @@ Plan slices (implement in order; each slice should stay PR-sized)
 Out of scope for §6s
 - Extending getCashflow to baba/FixMÁP/MÁP+; changing ADR 0034 quote budget; writing BUBOR-derived calendars.
 
-#### 6u) MÁK commercial dirty buy — clean nettó + accrued (ADR 0057)
-Goal: price MÁK/`ktv` commercial purchases as **clean nettó % of face + engine accrued** (ISSUE Ellenérték / WebKincstár bruttó), not par + accrued. SPA autofills `purchasePricePct` from quote **`ask` only**. Architecture: ADR 0057.
+#### 6u) MÁK commercial dirty buy — clean price + accrued (ADR 0057)
+Goal: price MÁK/`ktv` commercial purchases as **clean price % of face + engine accrued** (ISSUE consideration / Ellenérték; WebKincstár dirty/gross / bruttó), not par + accrued. SPA autofills `purchasePricePct` from quote **`ask` only**. Architecture: ADR 0057.
 
 Constraints
 - **ktv only** — leave PMÁP/BMÁP/FixMÁP/MÁPP/Babakötvény on `par-plus-accrued-interest`.
 - Dirty cash = `principal × purchasePricePct / 100 + deriveKtvAccruedInterestAmount`; do not substitute quote `ai` for the accrual engine.
-- Autofill `purchasePricePct` from `quote.ask` (eladási nettó) only — never bid fallback; never invent 100 when ask is missing (soft-hint + Manual).
+- Autofill `purchasePricePct` from `quote.ask` (sell-side clean / eladási nettó) only — never bid fallback; never invent 100 when ask is missing (soft-hint + Manual).
 - ADR 0051 chart exit marks stay clean **bid** (orthogonal).
 
 Plan slices

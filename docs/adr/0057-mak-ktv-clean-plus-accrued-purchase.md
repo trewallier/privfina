@@ -14,7 +14,7 @@ Decision
 - **ktv only:** change `offeringPriceModel` to `clean-plus-accrued-interest`. Dirty purchase = `principal × purchasePricePct / 100 + deriveKtvAccruedInterestAmount(...)`.
 - Add required commercial input `purchasePricePct` (clean price as % of face; same units as DKJ). Engine accrued stays the AI source — do **not** substitute quote `ai`.
 - SPA autofill sets `purchasePricePct` from **`quote.ask` only** — sell-side clean price (eladási nettó). Do **not** fall back to `bid` (vételi). When ask is missing: soft-hint + Manual; never invent 100 from rules.
-- Manual `purchasePricePct` covers auction-clearing overrides (ISSUE names auction clean price (aukciós nettó árfolyam); settle-dated composer source is published quotes).
+- Manual `purchasePricePct` covers auction-clearing overrides — ISSUE names auction clean price (aukciós nettó árfolyam); settle-dated composer source is published quotes.
 - Leave pmap/bmap/fixmap/mapp/baba on par-plus-accrued. Do not change ADR 0051 chart marks (still clean **bid** exit).
 
 Consequences

@@ -82,6 +82,12 @@ Issuer phrasing for treasury products: **ÁKK / Hungarian State Treasury**.
 | Bridging loan | áthidaló kölcsön |
 | LTP home loan | lakáskölcsön |
 | Interest / principal / interest rate | kamat / tőke / kamatláb |
+| Clean price | nettó árfolyam |
+| Dirty / gross price | bruttó árfolyam |
+| Accrued interest | felhalmozott kamat |
+| Consideration (purchase) | Ellenérték |
+| Sell-side clean price | eladási nettó |
+| Buy-side (bid) | vételi |
 | Grace / interest-only period | türelmi idő |
 | APR indicator (THM) | teljes hiteldíj mutató |
 | Unified deposit rate indicator (EBKM) | egységesített betéti kamatlábmutató |

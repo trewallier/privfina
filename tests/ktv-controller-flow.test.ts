@@ -30,6 +30,7 @@ describe('ktv ui/controller integration seam', () => {
 
     const formData = createFormDataLike({
       principal: String(parsed.inputs.principal),
+      purchasePricePct: String(parsed.inputs.purchasePricePct),
       annualCouponRatePct: String(parsed.inputs.annualCouponRatePct),
       purchaseDate: String(parsed.inputs.purchaseDate),
       issueDate: String(parsed.inputs.issueDate),
@@ -47,19 +48,24 @@ describe('ktv ui/controller integration seam', () => {
 
     expect(specInputs).toEqual({
       principal: 1000000,
+      purchasePricePct: 100,
       annualCouponRatePct: 6.25,
       purchaseDate: '2026-02-18',
       issueDate: '2026-02-18',
       maturityDate: '2037-09-23',
       firstCouponDate: '2026-09-23',
       dayCountConvention: 'ACT/365F',
-      couponSchedule: undefined
+      couponSchedule: undefined,
+      periodMonths: undefined,
+      face: undefined,
+      akkCashflowInterestByPaymentIso: undefined
     })
 
     expect(outputs).toMatchObject(parsed.expected)
     expect(bundle.productId).toBe('government-security.ktv.standard')
     expect(bundle.productSpecVersion).toBe('v2alpha3')
     expect(bundle.config.subtype).toBe('ktv')
+    expect(bundle.config.purchasePricePct).toBe(100)
     expect(bundle.config.annualCouponRatePct).toBe(6.25)
     expect(bundle.config.maturityDate).toBe('2037-09-23')
     expect(bundle.config.dayCountConvention).toBe('ACT/365F')

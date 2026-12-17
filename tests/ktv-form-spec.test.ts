@@ -29,8 +29,9 @@ describe('ktv frontend form metadata seam', () => {
 
   it('uses ui section field order from KTV product spec', () => {
     const orderedNames = orderedSpecFields(KTV_PRODUCT_SPEC).map((field) => field.name)
-        expect(orderedNames).toEqual([
+    expect(orderedNames).toEqual([
       'principal',
+      'purchasePricePct',
       'purchaseDate',
       'issueDate',
       'maturityDate'

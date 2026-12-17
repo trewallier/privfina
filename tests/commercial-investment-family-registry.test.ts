@@ -157,10 +157,12 @@ describe('commercial investment family registry (ADR 0040)', () => {
         dayCountConvention: `#${code}-day-count-convention`,
         periodMonths: `#${code}-period-months`,
         face: `#${code}-face`,
-        akkCashflowInterestByPaymentIso: `#${code}-akk-cashflow-interest`
+        akkCashflowInterestByPaymentIso: `#${code}-akk-cashflow-interest`,
+        purchasePricePct: `#${code}-purchase-price-pct`
       })
       expect(entry?.inputIds).toEqual([
         `${code}-principal`,
+        `${code}-purchase-price-pct`,
         `${code}-annual-coupon-rate-pct`,
         `${code}-maturity-date`,
         `${code}-purchase-date`,
@@ -211,7 +213,8 @@ describe('commercial investment family registry (ADR 0040)', () => {
       ...COUPON_BEARING_MARKETABLE_REQUIRED_FIELDS
     ])
     expect(getCommercialInvestmentFamily('ktv')?.marketableRequiredFields).toEqual([
-      ...COUPON_BEARING_MARKETABLE_REQUIRED_FIELDS
+      ...COUPON_BEARING_MARKETABLE_REQUIRED_FIELDS,
+      'purchasePricePct'
     ])
   })
 

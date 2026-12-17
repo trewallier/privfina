@@ -2,7 +2,7 @@ specVersion: v2alpha3
 productId: government-security.ktv.standard
 exampleId: float-2027b-dirty-purchase-case
 title: FLOAT MÁK 2027/B dirty purchase from clean ask + accrued
-description: Commercial buy of 2027/B on 2026-11-23 — clean price 100.93% (WebKincstár sell-side / eladási; quote ask) plus ACT/360 accrued from period turn 2026-10-22 at period ga 5.5%. Matches treasury receipt issue/dirty (bruttó) arithmetic (ADR 0057).
+description: Commercial buy of 2027/B on 2026-11-23 — clean price 100.93% from quote ask (eladási nettó) plus ACT/360 accrued from period turn 2026-10-22 at period ga 5.5%. Matches treasury receipt dirty/issue price (bruttó árfolyam) arithmetic (ADR 0057).
 
 inputs:
   principal: 1000000

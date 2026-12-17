@@ -37,7 +37,7 @@ const KTV_PRODUCT_SPEC = {
       required: true,
       unit: 'percent',
       description:
-        'Clean price (nettó árfolyam) as a percent of face (for example 100.93). Dirty purchase cash is clean percent of principal plus accrued interest. Commercial autofill uses published quote ask (sell-side clean / eladási nettó) only — never bid, never invent 100 when ask is missing (ADR 0057).',
+        'Clean price (nettó árfolyam) as a percent of face (for example 100.93). Dirty purchase cash is clean percent of principal plus accrued interest. Commercial autofill uses published quote ask — sell-side clean price (eladási nettó) — only; never bid, never invent 100 when ask is missing (ADR 0057).',
       constraints: { minimum: 0.01, maximum: 200 }
     },
     {
@@ -123,7 +123,7 @@ const KTV_PRODUCT_SPEC = {
       required: false,
       unit: 'currency',
       description:
-        'Total paid at purchase — clean price percent of principal plus accrued interest. Matches ISSUE consideration (Ellenérték) and WebKincstár dirty/gross price (bruttó = nettó + felhalmozott kamat).'
+        'Total paid at purchase — clean price percent of principal plus accrued interest. Matches ISSUE consideration (Ellenérték) and WebKincstár dirty/gross price (bruttó árfolyam = nettó árfolyam + felhalmozott kamat).'
     }
   ],
   ui: {

@@ -300,8 +300,9 @@ export function deriveKtvAccruedInterestAmount(
 
 /**
  * Dirty purchase cash: clean price % of face + accrued (ADR 0057).
- * ISSUE consideration (Ellenérték) / WebKincstár dirty (bruttó) =
- * clean (nettó) + accrued interest (felhalmozott kamat).
+ * ISSUE consideration (Ellenérték) and WebKincstár dirty/gross price
+ * (bruttó árfolyam) equal clean price (nettó árfolyam) plus accrued interest
+ * (felhalmozott kamat).
  */
 export function deriveKtvPurchaseAmount(
   principal: number,

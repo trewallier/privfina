@@ -111,6 +111,14 @@ function ensureNonNegativeNumber(value: number, label: string): number {
   return normalized
 }
 
+function ensurePositiveNumber(value: number, label: string): number {
+  const normalized = ensureFiniteNumber(value, label)
+  if (normalized <= 0) {
+    throw new Error(`${label} must be a positive finite number.`)
+  }
+  return normalized
+}
+
 function requireIso(value: string | undefined, label: string): string {
   const iso = String(value || '').trim()
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
@@ -301,7 +309,9 @@ export function deriveKtvPurchaseAmount(
   accruedInterestAmount: number
 ): number {
   const face = ensureNonNegativeNumber(principal, 'principal')
-  const cleanPct = ensureNonNegativeNumber(purchasePricePct, 'purchasePricePct')
+  // Match DKJ: clean % must be positive — empty FormData must not collapse to 0 cash
+  // (ADR 0057; Number('') === 0 footgun).
+  const cleanPct = ensurePositiveNumber(purchasePricePct, 'purchasePricePct')
   const accrued = ensureNonNegativeNumber(accruedInterestAmount, 'accruedInterestAmount')
   return (face * cleanPct) / 100 + accrued
 }

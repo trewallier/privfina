@@ -129,4 +129,13 @@ describe('MÁK / ktv TypeScript primitives (ADR 0017 / 0038 / 0044 / ROADMAP §6
     // Premium over par+accrued equals clean premium only.
     expect(purchaseAmount - (Number(inputs.principal) + accrued)).toBeCloseTo(9300, 10)
   })
+
+  it('rejects non-positive purchasePricePct for dirty cash (ADR 0057)', () => {
+    expect(() => deriveKtvPurchaseAmount(1_000_000, 0, 4888.89)).toThrow(
+      /purchasePricePct must be a positive/
+    )
+    expect(() => deriveKtvPurchaseAmount(1_000_000, Number(''), 4888.89)).toThrow(
+      /purchasePricePct/
+    )
+  })
 })

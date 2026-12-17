@@ -52,6 +52,10 @@ describe('ktv frontend form metadata seam', () => {
   })
 
   it('maps KTV fields onto dedicated host controls named like YAML', () => {
+    expect(KTV_FRONTEND_FIELD_ADAPTER.purchasePricePct).toEqual({
+      inputId: 'ktv-purchase-price-pct',
+      formName: 'purchasePricePct'
+    })
     expect(KTV_FRONTEND_FIELD_ADAPTER.annualCouponRatePct).toEqual({
       inputId: 'ktv-annual-coupon-rate-pct',
       formName: 'annualCouponRatePct'

@@ -148,7 +148,7 @@ function mapFormDataToKtvSpecInputs(formData) {
   const face = faceRaw ? Number(faceRaw) : undefined
   return {
     principal: parseMoneyAmount(formData.get('principal')),
-    purchasePricePct: Number(formData.get('purchasePricePct')),
+    purchasePricePct: parseMoneyAmount(formData.get('purchasePricePct')),
     annualCouponRatePct: Number(formData.get('annualCouponRatePct')),
     purchaseDate: String(formData.get('purchaseDate') || '').trim(),
     issueDate: String(formData.get('issueDate') || '').trim(),

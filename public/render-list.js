@@ -2,6 +2,11 @@ import { formatMoneyAmount } from './controller/money-format.js'
 import { buildListOutline } from './list-status.js'
 import { bindDraggable, bindDropSurface, cancelActiveListDrag } from './list-dnd.js'
 import { computeRecurringLifetimeTotal } from './recurrence.js'
+import {
+  appendSecurityPositionCard,
+  appendSecurityPositionTableRows,
+  isSecurityPositionFolder
+} from './render-security-position.js'
 
 const LIST_AMOUNT_FRACTION_DIGITS = 0
 
@@ -490,6 +495,10 @@ function renderConfiguredTable(options) {
 
   outline.forEach((entry, rootIndex) => {
     if (entry.type === 'folder') {
+      if (isSecurityPositionFolder(entry.folder)) {
+        appendSecurityPositionTableRows(tbody, entry, handlers, dnd, rootIndex)
+        return
+      }
       appendFolderTableRows(tbody, entry, handlers, dnd, rootIndex)
       return
     }
@@ -598,6 +607,10 @@ function renderConfiguredCards(options) {
 
   outline.forEach((entry, rootIndex) => {
     if (entry.type === 'folder') {
+      if (isSecurityPositionFolder(entry.folder)) {
+        appendSecurityPositionCard(container, entry, handlers, dnd, rootIndex)
+        return
+      }
       appendFolderCard(container, entry, handlers, dnd, rootIndex)
       return
     }
@@ -641,6 +654,8 @@ function renderConfiguredLists(options) {
     onToggleFolder,
     onToggleFolderInclude: options.onToggleFolderInclude,
     onDuplicateFolder: options.onDuplicateFolder,
+    onEditSecurityPosition: options.onEditSecurityPosition,
+    onDeleteSecurityPosition: options.onDeleteSecurityPosition,
     onRenameFolder,
     onDeleteFolder
   }

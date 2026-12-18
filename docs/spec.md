@@ -236,7 +236,7 @@ Acceptance criteria
 - [x] Premature sells accept a denomination-aligned sold face (partial allowed); remaining face on affected buy lots keeps scaled later coupons/principal until maturity (ADR 0059).
 - [x] Multiple buys of the same offering share one position balance; a single sale may span lots FIFO up to available face as of settle; oversell is rejected.
 - [x] Sell transactions persist as separate investment legs (`legKind: premature-sale`) with face-in / price-out; optional sell-all-remaining binds to available face and rebinds when earlier legs change.
-- [x] Configured-list auto-groups buy/sell legs of the same offering (export `listStatus` folder `systemKey`); existing items group while preserving user labels/amounts/dates.
+- [x] Configured-list auto-groups buy/sell legs of the same offering via `listStatus` folder `systemKey` (export schema v6) and presents each group as a **security position card** with brief buy/sell lines (edit/remove per leg); card-level hide/edit/delete apply to the whole position; Duplicate is disabled on securities for now; legs are not independently draggable between cards; existing items group while preserving user labels/amounts/dates.
 - [x] Commercial investment offering identity (treasury product, market series, label, category, description) sits above the Buy/Sell leg sections; those fields lock when the position already has more than one buy leg.
 - [x] Commercial investment default label is `{family short} {series name}` when the label is blank or still a placeholder; user edits are kept.
 - [x] Position-value marking uses remaining face after FIFO sells and stops for a buy only when remaining face is 0 (ADR 0051 + 0059).
@@ -249,10 +249,10 @@ Acceptance criteria
 - [x] Users can create flat folders in the configured-flow list, expand/collapse them, and rename a folder when it is expanded.
 - [x] Users can drag configured flows into and out of folders (mouse drag-and-drop or touch long-press) with a visible dragging affordance; folders cannot contain other folders.
 - [x] Touch long-press reorder/membership does not scroll the list mid-drag, does not leave drag chrome/artifacts after release, and does not widen the page (no horizontal scrollbar from the drag ghost).
-- [x] Item order and folder collapsed state persist in browser `listStatus` and are saved/restored by export/import JSON (schema v6 `data.listStatus`, optional `folder.systemKey` for offering auto-groups).
+- [x] Item order and folder collapsed state persist in browser `listStatus` and are saved/restored by export/import JSON (schema v6 `data.listStatus`, optional `folder.systemKey` for offering auto-groups presented as security position cards).
 - [x] Deleting a folder moves its items back to the root list without deleting the flows.
 - [x] Users can toggle a folder include/exclude eye; the chart includes a child flow only when both the folder and the item are included (session-only; not exported).
-- [x] Users can duplicate any configured item or folder; the copy is inserted immediately below the source with a display-name letter suffix starting at ` B` (any trailing ASCII letter token after whitespace counts as a suffix, so `Plan A` → `Plan B`; after `Z` continues `AA`…); duplicating a folder deep-copies its children with new IDs.
+- [x] Users can duplicate any configured item or user folder; the copy is inserted immediately below the source with a display-name letter suffix starting at ` B` (any trailing ASCII letter token after whitespace counts as a suffix, so `Plan A` → `Plan B`; after `Z` continues `AA`…); duplicating a folder deep-copies its children with new IDs. Govsec security position cards (`systemKey` auto-groups) do not offer Duplicate for now.
 - [x] Dropping an item onto a folder inserts at the pointer position among visible children (not always at the bottom); collapsed/empty folders still accept membership.
 - [x] Configured-list characteristic amounts use whole-forint precision; recurring/salary/subscription cards show period amount above and ∑ lifetime total below when the schedule is bounded; loan/investment/home-savings totals sum all generated cash flows including fee legs.
 - [x] Evaluation-result cache covers recurring evaluate/expand and instrument range slices, with explicit invalidation on definition/bundle mutations.

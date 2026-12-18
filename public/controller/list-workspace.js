@@ -56,7 +56,10 @@ import {
   govsecPositionKey,
   reconcileGovsecPositionBundles
 } from './commercial-investment-position.js'
-import { reconcileGovsecOfferingFolders } from './commercial-investment-offering-folders.js'
+import {
+  pickPrimarySecurityLegId,
+  reconcileGovsecOfferingFolders
+} from './commercial-investment-offering-folders.js'
 
 function createListWorkspace({
   rows,
@@ -267,6 +270,25 @@ function createListWorkspace({
     }
 
     if (target.type === 'folder') {
+      const targetFolder = getListStatus().folders.find((entry) => entry.id === target.folderId)
+      // Security positions keep system-managed membership. Remap to a root insert
+      // beside the card (same as the root landmark on the card chrome).
+      if (targetFolder?.systemKey) {
+        const folderRootIndex = getListStatus().rootOrder.findIndex(
+          (entry) => entry.kind === 'folder' && entry.id === target.folderId
+        )
+        if (folderRootIndex < 0) {
+          return
+        }
+        persistListStatus(
+          moveItem(getListStatus(), payload.id, {
+            type: 'root',
+            index: folderRootIndex
+          })
+        )
+        rerender()
+        return
+      }
       persistListStatus(
         moveItem(getListStatus(), payload.id, {
           type: 'folder',
@@ -311,7 +333,48 @@ function createListWorkspace({
         duplicateConfiguredItem(id)
       },
       onDuplicateFolder: (folderId) => {
+        const folder = getListStatus().folders.find((entry) => entry.id === folderId)
+        if (folder?.systemKey) {
+          return
+        }
         duplicateFolder(folderId)
+      },
+      onEditSecurityPosition: (folderId) => {
+        const childIds = getListStatus().folderItemOrder[folderId] || []
+        const bundles = getInstrumentBundles().filter((bundle) => childIds.includes(bundle.id))
+        const primaryId = pickPrimarySecurityLegId(bundles)
+        if (!primaryId) {
+          return
+        }
+        const target = bundles.find((bundle) => bundle.id === primaryId)
+        if (target?.instrumentType === 'investment') {
+          startInvestmentEdit?.(primaryId)
+        }
+      },
+      onDeleteSecurityPosition: (folderId, folderName) => {
+        const childIds = [...(getListStatus().folderItemOrder[folderId] || [])]
+        const label = `security “${folderName || 'position'}” (${childIds.length} buy/sell transaction(s))`
+        if (!confirmDelete?.(label)) {
+          return
+        }
+        let nextBundles = getInstrumentBundles()
+        let nextStatus = getListStatus()
+        for (const id of childIds) {
+          nextBundles = removeFlowById(nextBundles, id)
+          nextStatus = removeItemFromStatus(nextStatus, id)
+          forgetFlow(id)
+          if (isEditingInvestment?.(id) || isEditingCommercialInvestment?.(id)) {
+            resetInvestmentForm?.()
+            resetCommercialInvestmentForm?.()
+          }
+        }
+        nextStatus = deleteFolder(nextStatus, folderId)
+        nextStatus = reconcileGovsecOfferingFolders(nextBundles, nextStatus)
+        setInstrumentBundles(nextBundles, { replace: true })
+        persistListStatus(nextStatus)
+        saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, nextBundles)
+        resetRangeIfEmpty()
+        rerender()
       },
       onEditOneTime: (id) => {
         startOneTimeEdit?.(id)

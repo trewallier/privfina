@@ -966,6 +966,13 @@
         min-width: 138px;
       }
 
+      /* Security header has three icon buttons; extra pad clears .table-shell radius clip. */
+      tr.flow-security-row td.action-col,
+      tr.security-leg-row td.action-col {
+        min-width: 168px;
+        padding-right: 14px;
+      }
+
       th.action-col {
         z-index: 3;
       }
@@ -1678,6 +1685,93 @@
         min-width: 0;
         max-width: 100%;
         overflow: clip;
+      }
+
+      .flow-security-card {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 10px 12px;
+        min-width: 0;
+        max-width: 100%;
+        overflow: clip;
+        background: var(--panel);
+        display: grid;
+        gap: 8px;
+      }
+
+      .security-position-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        min-width: 0;
+      }
+
+      .security-position-header .flow-card-heading {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      .security-position-header .flow-card-amount {
+        margin: 0;
+      }
+
+      .security-leg-list {
+        display: grid;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      .security-leg-line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 10px;
+        padding: 6px 8px;
+        border-radius: 8px;
+        background: var(--table-head);
+        border: 1px solid var(--border);
+        min-width: 0;
+      }
+
+      .security-leg-copy {
+        display: grid;
+        gap: 2px;
+        min-width: 0;
+        flex: 1 1 12rem;
+      }
+
+      .security-leg-kind {
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+
+      .security-leg-summary {
+        font-size: 0.9rem;
+        color: var(--ink);
+        overflow-wrap: anywhere;
+      }
+
+      .security-leg-actions {
+        flex: 0 0 auto;
+      }
+
+      .flow-security-card.is-folder-excluded,
+      .flow-security-row.is-folder-excluded {
+        opacity: 0.55;
+      }
+
+      .flow-security-card .security-position-header {
+        cursor: grab;
+        touch-action: pan-y;
+      }
+
+      tr.security-leg-row td:first-child {
+        box-shadow: inset 3px 0 0 var(--accent);
       }
 
       .folder-header {

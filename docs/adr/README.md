@@ -55,7 +55,7 @@ Recent decisions
 - `0056-module-size-budgets-and-hard-after-grace.md` — configurable ~1000-line soft ceiling for `public/**/*.js` + `tools/market-data/**/*.ts`; hard-after-grace allowlist CI (`npm run check:file-budgets`; ROADMAP §6t).
 - `0057-mak-ktv-clean-plus-accrued-purchase.md` — MÁK/`ktv` commercial dirty buy = clean price % (`purchasePricePct`) + engine accrued; SPA autofill from quote `ask` only; siblings stay par-plus-accrued.
 - `0058-commercial-investment-premature-sale.md` — commercial govsec optional premature `saleDate`; HU-VIBER settle roll; truncate post-settle flows; bid (or MÁPP net-par window) sale inflow; list net P/L. Executable whole-bundle truncation superseded by ADR 0059 (settle/price models retained).
-- `0059-commercial-investment-partial-sale-and-position-holdings.md` — `secondaryMarket` family rules (`v2alpha4`); engine position/FIFO/partial face; sell legs + auto-offering folders (ROADMAP §5i).
+- `0059-commercial-investment-partial-sale-and-position-holdings.md` — `secondaryMarket` family rules (`v2alpha4`); engine position/FIFO/partial face; sell legs + auto-offering folders; security position card chrome (ROADMAP §5i).
 - Bundle lineage persistence (ADR 0012 / 0013 consequences) is implemented in code; see `InstrumentBundle` in `src/finance_engine/models.ts`.
 - Evaluation-result caching lives in `src/finance_engine/eval_cache.ts` (browser dual-surface `public/eval-cache.js` retired under ROADMAP §6a / ADR 0032).
 

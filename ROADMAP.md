@@ -272,9 +272,10 @@ Plan slices
 - [x] Engine: position holdings, partial lifecycle scale, FIFO multi-lot reconcile; unit tests.
 - [x] SPA: sell legs (`legKind: premature-sale`), face sold + sell-all bind, migrate ADR 0058 whole-sale; chart/list remaining face.
 - [x] Auto-offering folders (export schema v6), multi-buy lock, collapsible buy/sell edit focus.
+- [x] Security position cards: present `systemKey` auto-groups as one card with buy/sell lines (edit/remove per leg); card hide/edit/delete; no Duplicate; legs not independently draggable (ADR 0059 presentation).
 
 Out of scope for §5i
-- Tax/withholding; issuer calls; non-FIFO lot methods; inventing bids; putting lots/balance in product YAML.
+- Tax/withholding; issuer calls; non-FIFO lot methods; inventing bids; putting lots/balance in product YAML; security Duplicate / position-instance identity.
 
 ### 6) Platform, Data Integrations, And Operations
 - [x] v1: external data fetch adapter — browser loads GitHub-hosted published market JSON via §6b SPA loader (ADR 0034); not live ÁKK

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyListStatus } from '../public/list-status.js'
 import {
   countBuyLegsForPosition,
+  pickPrimarySecurityLegId,
   reconcileGovsecOfferingFolders
 } from '../public/controller/commercial-investment-offering-folders.js'
 
@@ -60,6 +61,43 @@ describe('govsec offering auto-folders (ADR 0059)', () => {
         marketSeriesId: 'A270324I22'
       })
     ).toBe(2)
+  })
+
+  it('picks earliest buy as primary security leg, else earliest sell', () => {
+    expect(
+      pickPrimarySecurityLegId([
+        {
+          id: 'sell-early',
+          instrumentType: 'investment',
+          config: { legKind: 'premature-sale', saleDate: '2026-06-01' }
+        },
+        {
+          id: 'buy-late',
+          instrumentType: 'investment',
+          config: { purchaseDate: '2026-03-01', principal: 50_000 }
+        },
+        {
+          id: 'buy-early',
+          instrumentType: 'investment',
+          config: { purchaseDate: '2026-01-15', principal: 100_000 }
+        }
+      ])
+    ).toBe('buy-early')
+
+    expect(
+      pickPrimarySecurityLegId([
+        {
+          id: 'sell-b',
+          instrumentType: 'investment',
+          config: { legKind: 'premature-sale', saleDate: '2026-08-01' }
+        },
+        {
+          id: 'sell-a',
+          instrumentType: 'investment',
+          config: { legKind: 'premature-sale', saleDate: '2026-07-01' }
+        }
+      ])
+    ).toBe('sell-a')
   })
 
   it('prunes empty auto-folders when no offering legs remain', () => {

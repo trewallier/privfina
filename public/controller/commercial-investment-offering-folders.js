@@ -19,6 +19,39 @@ import {
   isPrematureSaleLeg
 } from './commercial-investment-position.js'
 
+function purchaseIsoFromBundle(bundle) {
+  const config = bundle?.config || {}
+  return String(
+    config.purchaseDate || config.settlementDate || config.transactionDate || ''
+  ).trim()
+}
+
+/**
+ * Earliest buy by purchase/settlement date (then id); else earliest sell by sale date.
+ * @param {object[]} bundles
+ * @returns {string|null}
+ */
+export function pickPrimarySecurityLegId(bundles) {
+  const buys = []
+  const sells = []
+  for (const bundle of bundles || []) {
+    if (bundle?.instrumentType !== 'investment') continue
+    if (isPrematureSaleLeg(bundle.config)) sells.push(bundle)
+    else buys.push(bundle)
+  }
+  buys.sort(
+    (a, b) =>
+      purchaseIsoFromBundle(a).localeCompare(purchaseIsoFromBundle(b)) ||
+      String(a.id).localeCompare(String(b.id))
+  )
+  sells.sort(
+    (a, b) =>
+      String(a.config?.saleDate || '').localeCompare(String(b.config?.saleDate || '')) ||
+      String(a.id).localeCompare(String(b.id))
+  )
+  return (buys[0] || sells[0])?.id || null
+}
+
 /**
  * @param {object[]} instrumentBundles
  * @param {object} listStatus

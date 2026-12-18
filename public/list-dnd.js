@@ -46,7 +46,7 @@ function isInteractiveDragExclusion(target) {
   // Allow starting a folder drag from the expand/collapse control; block true actions.
   return Boolean(
     target?.closest?.(
-      'button:not(.folder-toggle), input, a, label, .folder-edit-row, .flow-card-actions, .action-col'
+      'button:not(.folder-toggle), input, a, label, .folder-edit-row, .security-position-actions, .security-leg-actions, .security-leg-line, .flow-card-actions, .action-col'
     )
   )
 }

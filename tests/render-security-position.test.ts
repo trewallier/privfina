@@ -1,0 +1,76 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { describe, expect, it } from 'vitest'
+import {
+  appendSecurityPositionCard,
+  isSecurityPositionFolder
+} from '../public/render-security-position.js'
+
+describe('security position card chrome (ADR 0059)', () => {
+  it('detects systemKey folders as security positions', () => {
+    expect(isSecurityPositionFolder({ id: 'f1', name: 'User', systemKey: null })).toBe(false)
+    expect(
+      isSecurityPositionFolder({ id: 'f2', name: 'DKJ', systemKey: 'govsec:dkj:D270331' })
+    ).toBe(true)
+  })
+
+  it('renders a security card with leg lines and no duplicate control', () => {
+    const container = document.createElement('div')
+    appendSecurityPositionCard(
+      container,
+      {
+        folder: {
+          id: 'folder-1',
+          name: 'DKJ D270331',
+          systemKey: 'govsec:dkj:D270331',
+          included: true,
+          collapsed: false
+        },
+        items: [
+          {
+            id: 'buy-1',
+            type: 'investment',
+            label: 'D270331',
+            startOrDate: '2026-11-23',
+            endOrCount: '2027-03-31 (2 flows)',
+            amount: -25_297,
+            direction: 'outflow',
+            isSaleLeg: false,
+            remainingFaceHuf: 1_000_000,
+            category: 'investment'
+          },
+          {
+            id: 'sell-1',
+            type: 'investment-sale',
+            label: 'D270331 sale',
+            startOrDate: '2026-12-01',
+            endOrCount: 'Sold 2026-12-01',
+            amount: 10_000,
+            direction: 'inflow',
+            isSaleLeg: true,
+            saleSettleDate: '2026-12-01',
+            saleFaceHuf: 100_000,
+            category: 'investment'
+          }
+        ]
+      },
+      {},
+      { enabled: false },
+      0
+    )
+
+    const card = container.querySelector('.flow-security-card')
+    expect(card).toBeTruthy()
+    expect(card?.querySelector('.flow-card-type')?.textContent).toBe('security')
+    expect(card?.querySelector('.flow-card-title')?.textContent).toBe('DKJ D270331')
+    expect(card?.querySelectorAll('.security-leg-line')).toHaveLength(2)
+    expect(card?.querySelector('.action-duplicate-folder')).toBeNull()
+    expect(card?.querySelector('.action-edit-security')).toBeTruthy()
+    expect(card?.querySelector('.action-delete-security')).toBeTruthy()
+    expect(card?.querySelectorAll('.security-leg-actions .action-edit')).toHaveLength(2)
+    expect(card?.querySelectorAll('.security-leg-actions .action-delete')).toHaveLength(2)
+    expect(card?.textContent).toContain('Buy ·')
+    expect(card?.textContent).toContain('Sell ·')
+  })
+})

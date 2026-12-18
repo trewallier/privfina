@@ -21,7 +21,7 @@ Related: 0015, 0017, 0040, 0051, 0056, 0058, ROADMAP §5i
 
 1. **Product YAML / schema (`secondaryMarket`, `specVersion: v2alpha4`)** — family rules only: `transferable`, `prematureSale.priceModel`, settle calendar id, `partialFaceAllowed`, optional MÁPP `netParWindow`. Never author lots, sales, or running balance in product specs.
 2. **Engine TypeScript** — brand-new position interfaces (`GovsecBuyLot`, `GovsecSaleLeg`, FIFO allocation, `availableFaceAsOf`, `reconcileGovsecPosition`, partial lifecycle scaling). Keep proceeds helpers from ADR 0058 parameterized by **sold face**.
-3. **Persistence / SPA** — buy bundles stay commercial investments; sell legs are separate `investment` bundles with `config.legKind: 'premature-sale'`, `saleFaceHuf`, optional `saleAllRemainingBound`, and proceeds metadata. Auto-group list folders use `listStatus.folders[].systemKey` (export schema v6).
+3. **Persistence / SPA** — buy bundles stay commercial investments; sell legs are separate `investment` bundles with `config.legKind: 'premature-sale'`, `saleFaceHuf`, optional `saleAllRemainingBound`, and proceeds metadata. Auto-group membership uses `listStatus.folders[].systemKey` (export schema v6). The configured list **presents** each `systemKey` group as a **security position card** (buy/sell summary lines), not as user-folder chrome. User-created folders without `systemKey` keep normal folder UI.
 
 ### Behaviour
 
@@ -31,6 +31,7 @@ Related: 0015, 0017, 0040, 0051, 0056, 0058, ROADMAP §5i
 - Sell-all-remaining binds the sold-face input to `availableFaceAsOf` as of the sale settle date and rebinds when earlier legs change.
 - Default commercial label: `{family short} {series name}` (parenthetical from `displayName`/`formTitle` + published series `name`).
 - Offering identity fields (treasury product, market series, label, category, description) sit above the Buy/Sell leg sections and lock when a position has more than one buy leg. Buy starts below the label/category/description row.
+- Security position card: card-level hide/edit/delete (no duplicate for now); leg lines are edit/remove only and are not independently draggable between cards. Card edit opens the earliest buy (else earliest sell).
 
 ## Consequences
 
@@ -38,3 +39,4 @@ Related: 0015, 0017, 0040, 0051, 0056, 0058, ROADMAP §5i
 - ADR 0058 full-exit remains the special case `saleFaceHuf = original face`.
 - Chart marks use remaining face after FIFO sells; marking stops for a buy only when remaining face is 0.
 - Composer host stays under ADR 0056 budgets via extracted adapters; no `if (productCode === …)` in core generators.
+- Export v6 `systemKey` folders remain the membership container; only the Flows list chrome changes from folder to security card.

@@ -535,8 +535,23 @@ function createCommercialInvestmentComposerHost({
     const family = getCommercialInvestmentFamily(productCode)
     editingCommercialInvestmentId = id
     commercialInvestmentProductInput.value = productCode
-    commercialInvestmentForm.querySelector('#commercial-investment-label').value =
+    const labelInput = commercialInvestmentForm.querySelector('#commercial-investment-label')
+    const restoredLabel =
       bundle.label || product?.spec?.ui?.formTitle || product?.spec?.displayName || 'Investment'
+    if (labelInput) {
+      labelInput.value = restoredLabel
+      const familyShort = resolveCommercialFamilyShortName(family?.productSpec || product?.spec)
+      const seriesDefault = buildCommercialInvestmentDefaultLabel(
+        familyShort,
+        config.marketSeriesName || ''
+      )
+      // Seed so series changes still refresh default-labeled rows after edit.
+      if (seriesDefault && String(restoredLabel).trim() === seriesDefault) {
+        labelInput.dataset.commercialDefaultLabel = seriesDefault
+      } else {
+        delete labelInput.dataset.commercialDefaultLabel
+      }
+    }
     commercialInvestmentForm.querySelector('#commercial-investment-category').value =
       config.category || 'investment'
     commercialInvestmentForm.querySelector('#commercial-investment-description').value =
@@ -589,8 +604,10 @@ function createCommercialInvestmentComposerHost({
         marketPanel.getState()?.series?.find((entry) => entry.id === seriesId)?.name || ''
       const familyShort = resolveCommercialFamilyShortName(family.productSpec || product?.spec)
       const defaultLabel = buildCommercialInvestmentDefaultLabel(familyShort, seriesName)
-      let label = String(formData.get('label') || '').trim()
-      if (shouldAutofillCommercialInvestmentLabel(label) && defaultLabel) {
+      const labelInput = commercialInvestmentForm.querySelector('#commercial-investment-label')
+      const previousDefault = String(labelInput?.dataset.commercialDefaultLabel || '').trim()
+      let label = String(formData.get('label') || labelInput?.value || '').trim()
+      if (shouldAutofillCommercialInvestmentLabel(label, previousDefault) && defaultLabel) {
         label = defaultLabel
       }
       if (!label) {

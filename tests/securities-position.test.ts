@@ -162,6 +162,32 @@ describe('FIFO multi-lot sales', () => {
     expect(result.sells[0].saleSettleDate).toBe('2026-08-19')
   })
 
+  it('reconcile is idempotent when lifecycleFlows stay full-face', () => {
+    const sells = [
+      {
+        bundleId: 's1',
+        saleDate: '2026-08-19',
+        saleFaceHuf: 40_000,
+        proceedsHuf: 40_400
+      }
+    ]
+    const first = reconcileGovsecPosition({ buys: [buys[0]], sells })
+    const second = reconcileGovsecPosition({
+      buys: [
+        {
+          ...buys[0],
+          // Callers must pass the original full lifecycle, not first.flows.
+          lifecycleFlows: buys[0].lifecycleFlows
+        }
+      ],
+      sells
+    })
+    expect(second.buys[0].remainingFaceHuf).toBe(first.buys[0].remainingFaceHuf)
+    expect(second.buys[0].flows.map((f) => f.amount)).toEqual(
+      first.buys[0].flows.map((f) => f.amount)
+    )
+  })
+
   it('supports full exit via saleFace = principal (ADR 0058 golden)', () => {
     const oneBuy = [buys[0]]
     const result = reconcileGovsecPosition({

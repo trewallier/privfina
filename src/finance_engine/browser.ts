@@ -208,6 +208,7 @@ export {
   resolveSaleSettleDate,
   applyPrematureSaleToCashFlows,
   resolveSaleProceedsHuf,
+  scaleFaceAndAccruedForSoldFace,
   hasPrematureSaleThrough
 } from './instruments/early_sale'
 export type {

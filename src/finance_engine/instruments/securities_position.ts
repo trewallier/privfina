@@ -256,17 +256,12 @@ export function reconcileGovsecPosition(
   const calendar = input.settlementCalendar ?? []
 
   const allocationsBySale = allocateSalesFifo(buys, sells, calendar)
-  const soldTotalByBuy = new Map<string, number>()
   const settleEventsByBuy = new Map<string, Array<{ settleIso: string; soldFaceHuf: number }>>()
 
   for (const sale of sortSellsChronological(sells)) {
     const settleIso = resolveSaleSettleDate(sale.saleDate, calendar)
     const allocations = allocationsBySale.get(sale.bundleId) || []
     for (const alloc of allocations) {
-      soldTotalByBuy.set(
-        alloc.buyBundleId,
-        (soldTotalByBuy.get(alloc.buyBundleId) || 0) + alloc.soldFaceHuf
-      )
       const events = settleEventsByBuy.get(alloc.buyBundleId) || []
       events.push({ settleIso, soldFaceHuf: alloc.soldFaceHuf })
       settleEventsByBuy.set(alloc.buyBundleId, events)

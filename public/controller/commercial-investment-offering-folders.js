@@ -1,0 +1,91 @@
+/**
+ * Auto-group commercial govsec buy/sell legs by offering (ADR 0059 / export v6).
+ */
+import {
+  createFolder,
+  findItemLocation,
+  moveItem,
+  normalizeListStatus
+} from '../list-status.js'
+import {
+  buildCommercialInvestmentDefaultLabel,
+  resolveCommercialFamilyShortName
+} from './commercial-investment-label.js'
+import { getCommercialInvestmentFamily } from './commercial-investment-family-registry.js'
+import {
+  govsecPositionKey,
+  govsecPositionSystemKey,
+  isPrematureSaleLeg
+} from './commercial-investment-position.js'
+
+/**
+ * @param {object[]} instrumentBundles
+ * @param {object} listStatus
+ * @returns {object}
+ */
+export function reconcileGovsecOfferingFolders(instrumentBundles, listStatus) {
+  let status = normalizeListStatus(listStatus)
+  const byKey = new Map()
+
+  for (const bundle of instrumentBundles || []) {
+    if (bundle?.instrumentType !== 'investment') continue
+    const key = govsecPositionKey(bundle.config)
+    if (!key) continue
+    const systemKey = govsecPositionSystemKey(key)
+    if (!byKey.has(systemKey)) {
+      byKey.set(systemKey, { key, bundles: [] })
+    }
+    byKey.get(systemKey).bundles.push(bundle)
+  }
+
+  for (const [systemKey, group] of byKey.entries()) {
+    if (group.bundles.length < 1) continue
+    let folder = status.folders.find((entry) => entry.systemKey === systemKey)
+    if (!folder) {
+      const family = getCommercialInvestmentFamily(group.key.marketFamily)
+      const familyShort = resolveCommercialFamilyShortName(family?.productSpec)
+      const seriesName =
+        group.bundles
+          .map((bundle) => String(bundle.config?.marketSeriesName || '').trim())
+          .find(Boolean) || group.key.marketSeriesId
+      const name =
+        buildCommercialInvestmentDefaultLabel(familyShort, seriesName) || systemKey
+      status = createFolder(status, name, { systemKey })
+      folder = status.folders.find((entry) => entry.systemKey === systemKey)
+    }
+    if (!folder) continue
+
+    for (const bundle of group.bundles) {
+      const location = findItemLocation(status, bundle.id)
+      if (location?.container === 'folder' && location.folderId === folder.id) {
+        continue
+      }
+      status = moveItem(status, bundle.id, {
+        type: 'folder',
+        folderId: folder.id,
+        index: (status.folderItemOrder[folder.id] || []).length
+      })
+    }
+  }
+
+  return status
+}
+
+/**
+ * Count buy legs for a position key (excludes premature-sale legs).
+ * @param {object[]} instrumentBundles
+ * @param {{ marketFamily: string, marketSeriesId: string }|null} key
+ */
+export function countBuyLegsForPosition(instrumentBundles, key) {
+  if (!key) return 0
+  return (instrumentBundles || []).filter((bundle) => {
+    if (bundle?.instrumentType !== 'investment') return false
+    if (isPrematureSaleLeg(bundle.config)) return false
+    const bundleKey = govsecPositionKey(bundle.config)
+    return (
+      bundleKey &&
+      bundleKey.marketFamily === key.marketFamily &&
+      bundleKey.marketSeriesId === key.marketSeriesId
+    )
+  }).length
+}

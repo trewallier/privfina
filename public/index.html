@@ -2875,13 +2875,19 @@
                       aria-label="Commercial investment offering timeline. Drag, scroll horizontally, or use arrow keys to pan the one-year window."
                     ></div>
                   </div>
+                  <details id="commercial-investment-buy-section" class="commercial-investment-buy-section" open>
+                    <summary>
+                      <span class="sale-section-title">Buy</span>
+                      <span class="sale-section-chevron" aria-hidden="true">▼</span>
+                    </summary>
+                    <div class="sale-section-body">
                   <div class="investment-subtype-hero">
                     <label>
                       <span class="label-title"><span class="field-label">Treasury product</span> <button type="button" class="info-chip" data-help-button="commercial-investment-product-help" aria-label="Treasury product help">i</button></span>
                       <select id="commercial-investment-product" name="productCode" required></select>
                       <div id="commercial-investment-product-help" class="field-help" hidden>
                         <button type="button" class="field-help-close" data-help-close="commercial-investment-product-help" aria-label="Close">x</button>
-                        <p>Catalog government-security product (ÁKK / Hungarian State Treasury offering).</p>
+                        <p>Catalog government-security product (ÁKK / Hungarian State Treasury offering). Locked when the offering already has more than one buy leg.</p>
                       </div>
                     </label>
                   </div>
@@ -3229,6 +3235,8 @@
                       </div>
                     </label>
                   </div>
+                    </div>
+                  </details>
 
                   <details id="commercial-investment-sale-section" class="commercial-investment-sale-section" hidden>
                     <summary>

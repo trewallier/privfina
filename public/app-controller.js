@@ -10,7 +10,8 @@ import {
   LIST_STATUS_STORAGE_KEY,
   loadList,
   saveList,
-  loadObject
+  loadObject,
+  saveObject
 } from './storage.js'
 import {
   normalizeOneTimeFlows,
@@ -46,6 +47,7 @@ import { createListWorkspace } from './controller/list-workspace.js'
 import { formatMoneyAmount, bindMoneyAmountInputs } from './controller/money-format.js'
 import { applyFixedRateLoanSpecToForm } from './controller/fixed-rate-loan-form.js'
 import { migrateAndReconcileInlineSales } from './controller/commercial-investment-position.js'
+import { reconcileGovsecOfferingFolders } from './controller/commercial-investment-offering-folders.js'
 
 function saveCashFlowList(key, value) {
   saveList(key, value)
@@ -150,6 +152,8 @@ function initController() {
     }
   }
   let listStatus = normalizeListStatus(loadObject(LIST_STATUS_STORAGE_KEY) || emptyListStatus())
+  listStatus = reconcileGovsecOfferingFolders(instrumentBundles, listStatus)
+  saveObject(LIST_STATUS_STORAGE_KEY, listStatus)
 
   const toast = createToastController(appToast)
   const COMPOSE_TITLES = {
@@ -315,6 +319,11 @@ function initController() {
     getInstrumentBundles: () => instrumentBundles,
     upsertInstrumentBundle,
     deleteInstrumentBundle,
+    getListStatus: () => listStatus,
+    setListStatus: (next) => {
+      listStatus = next
+      saveObject(LIST_STATUS_STORAGE_KEY, listStatus)
+    },
     openComposerBox,
     collapseComposerBoxes,
     notifySaved,

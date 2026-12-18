@@ -13,7 +13,7 @@ import {
 } from './list-status.js'
 
 const EXPORT_KIND = 'privfina.export'
-const CURRENT_EXPORT_SCHEMA_VERSION = 5
+const CURRENT_EXPORT_SCHEMA_VERSION = 6
 const MIN_SUPPORTED_IMPORT_SCHEMA_VERSION = 1
 
 /**
@@ -224,6 +224,20 @@ function migrateImportDataToCurrent(schemaVersion, data) {
         recurringCashFlows: currentData.recurringCashFlows || [],
         instrumentBundles: currentData.instrumentBundles || [],
         listStatus: emptyListStatus()
+      }
+      continue
+    }
+
+    if (currentVersion === 5) {
+      warnings.push(
+        'Imported schema v5 listStatus. Optional folder.systemKey (offering auto-groups) is supported in v6.'
+      )
+      currentVersion = 6
+      currentData = {
+        oneTimeCashFlows: currentData.oneTimeCashFlows || [],
+        recurringCashFlows: currentData.recurringCashFlows || [],
+        instrumentBundles: currentData.instrumentBundles || [],
+        listStatus: normalizeListStatus(currentData.listStatus || emptyListStatus())
       }
       continue
     }

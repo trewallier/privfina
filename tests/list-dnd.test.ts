@@ -105,7 +105,7 @@ describe('list-dnd helpers', () => {
         root,
         110
       )
-    ).toEqual({ type: 'folder', folderId: 'f1', index: 0 })
+    ).toEqual({ type: 'folder', folderId: 'f1', index: 0, dropSurface: 'folder' })
 
     expect(
       refineDropTarget(
@@ -113,7 +113,20 @@ describe('list-dnd helpers', () => {
         root,
         110
       )
-    ).toEqual({ type: 'folder', folderId: 'f1', index: 1 })
+    ).toEqual({ type: 'folder', folderId: 'f1', index: 1, dropSurface: 'folder-item' })
+
+    expect(
+      refineDropTarget(
+        { type: 'folder', folderId: 'f1', index: 2, dropSurface: 'folder-security' },
+        root,
+        110
+      )
+    ).toEqual({
+      type: 'folder',
+      folderId: 'f1',
+      index: 2,
+      dropSurface: 'folder-security'
+    })
   })
 
   it('ignores CSS-hidden dual-surface folder-item nodes when resolving insert index', () => {

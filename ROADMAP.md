@@ -269,7 +269,7 @@ Constraints
 Plan slices
 - [x] Default commercial labels from family short + series short; stamp `marketSeriesName`.
 - [x] ADR 0059 + product schema `secondaryMarket` (`v2alpha4`) + YAML/registry parity + ROADMAP/spec/DESIGN.
-- [ ] Engine: position holdings, partial lifecycle scale, FIFO multi-lot reconcile; unit tests.
+- [x] Engine: position holdings, partial lifecycle scale, FIFO multi-lot reconcile; unit tests.
 - [ ] SPA: sell legs (`legKind: premature-sale`), face sold + sell-all bind, migrate ADR 0058 whole-sale; chart/list remaining face.
 - [ ] Auto-offering folders (export schema v6), multi-buy lock, collapsible buy/sell edit focus; e2e.
 

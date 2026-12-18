@@ -143,6 +143,52 @@ export function resolveSaleProceedsHuf(input: EarlySaleProceedsInput): number | 
 }
 
 /**
+ * Scale resolver face/accrued to a sold-face fraction (ADR 0059).
+ * Full exit (sold ≈ basis) keeps accrued precision; partial uses sold/basis.
+ */
+export function scaleFaceAndAccruedForSoldFace(
+  resolved: {
+    faceHuf: number
+    accruedHuf?: number
+    kamatjuttatasDatesIso?: readonly string[]
+  },
+  soldFaceHuf: number,
+  positionFaceHuf?: number
+): {
+  faceHuf: number
+  accruedHuf: number
+  kamatjuttatasDatesIso: string[]
+} {
+  const fullFace = Number(resolved?.faceHuf)
+  const sold = Number(soldFaceHuf)
+  const positionFace = Number(positionFaceHuf)
+  const dates = Array.isArray(resolved?.kamatjuttatasDatesIso)
+    ? [...resolved.kamatjuttatasDatesIso]
+    : []
+  if (!Number.isFinite(fullFace) || fullFace <= 0) {
+    return { faceHuf: sold, accruedHuf: Number(resolved?.accruedHuf || 0), kamatjuttatasDatesIso: dates }
+  }
+  const basis =
+    Number.isFinite(positionFace) && positionFace > 0 ? positionFace : fullFace
+  if (!Number.isFinite(sold) || sold <= 0) {
+    return { faceHuf: sold, accruedHuf: 0, kamatjuttatasDatesIso: dates }
+  }
+  if (Math.abs(sold - basis) < 1e-9) {
+    return {
+      faceHuf: sold,
+      accruedHuf: Number(resolved.accruedHuf || 0),
+      kamatjuttatasDatesIso: dates
+    }
+  }
+  const factor = Math.min(1, Math.max(0, sold / basis))
+  return {
+    faceHuf: sold,
+    accruedHuf: Math.round(Number(resolved.accruedHuf || 0) * factor),
+    kamatjuttatasDatesIso: dates
+  }
+}
+
+/**
  * True when an investment bundle already has a premature-sale (or other)
  * terminal exit inflow on or before asOf — used to stop ADR 0051 bid marks
  * even when sale proceeds ≠ face.

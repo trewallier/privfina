@@ -290,8 +290,27 @@ export {
   resolveSaleSettleDate,
   applyPrematureSaleToCashFlows,
   resolveSaleProceedsHuf,
+  scaleFaceAndAccruedForSoldFace,
   hasPrematureSaleThrough
 } from './instruments/early_sale'
+export type {
+  GovsecPositionKey,
+  GovsecBuyLot,
+  GovsecSaleLeg,
+  FifoSaleAllocation,
+  BuyLotReconcileResult,
+  SaleLegReconcileResult,
+  ReconcileGovsecPositionInput,
+  ReconcileGovsecPositionResult
+} from './instruments/securities_position'
+export {
+  availableFaceAsOf,
+  allocateSaleFaceFifo,
+  allocateSalesFifo,
+  scaleLifecycleFlowsAfterPartialSale,
+  reconcileGovsecPosition,
+  remainingFaceForBuyAsOf
+} from './instruments/securities_position'
 export {
   MAPP_NET_PAR_WINDOW_BUSINESS_DAYS,
   isMappNetParCountableBusinessDay,

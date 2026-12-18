@@ -35,13 +35,30 @@ export function resolveCommercialFamilyShortName(productOrSpec) {
 }
 
 /**
+ * Prefer the selector-visible series short name (e.g. `2027/B`), never ÁKK ids like `A270422B20`.
+ * DKJ keeps `D270331`-style names when that is what the selector shows (`name === id`).
+ * @param {{ name?: string, id?: string }|string|null|undefined} seriesOrName
+ * @param {string|null|undefined} [seriesId]
+ * @returns {string}
+ */
+export function seriesShortNameForLabel(seriesOrName, seriesId = '') {
+  const fromObject = seriesOrName != null && typeof seriesOrName === 'object'
+  const name = String(fromObject ? seriesOrName.name || '' : seriesOrName || '').trim()
+  const id = String(fromObject ? seriesOrName.id || seriesId || '' : seriesId || '').trim()
+  // Prefer selector-visible names; never use ÁKK bond ids like A270422B20 as the label.
+  if (name && !/^A\d{6}/.test(name)) return name
+  if (id && !/^A\d{6}/.test(id)) return id
+  return ''
+}
+
+/**
  * @param {string} familyShort
  * @param {string} seriesShort
  * @returns {string}
  */
 export function buildCommercialInvestmentDefaultLabel(familyShort, seriesShort) {
   const family = String(familyShort || '').trim()
-  const series = String(seriesShort || '').trim()
+  const series = seriesShortNameForLabel(seriesShort)
   if (family && series) return `${family} ${series}`
   if (family) return family
   if (series) return series

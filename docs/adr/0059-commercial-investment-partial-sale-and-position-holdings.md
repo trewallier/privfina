@@ -31,7 +31,7 @@ Related: 0015, 0017, 0040, 0051, 0056, 0058, ROADMAP §5i
 - Sell-all-remaining binds the sold-face input to `availableFaceAsOf` as of the sale settle date and rebinds when earlier legs change.
 - Default commercial label: `{family short} {series name}` (parenthetical from `displayName`/`formTitle` + published series `name`).
 - Offering identity fields (treasury product, market series, label, category, description) sit above the Buy/Sell leg sections and lock when a position has more than one buy leg. Buy starts below the label/category/description row.
-- Security position card: card-level hide/edit/delete (no duplicate for now); leg lines are edit/remove only and are not independently draggable between cards. Card edit opens the earliest buy (else earliest sell).
+- Security position card: card-level hide/edit/delete (no duplicate for now); leg lines are edit/remove only and are not independently draggable between cards. Card edit opens the earliest buy (else earliest sell). Remaining face is the primary amount; characteristic net is secondary. Security cards may nest under user folders (`parentFolderId` + `folderChildOrder`); user folders still cannot nest other user folders.
 
 ## Consequences
 

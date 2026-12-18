@@ -238,7 +238,9 @@ Acceptance criteria
 - [x] Sell transactions persist as separate investment legs (`legKind: premature-sale`) with face-in / price-out; optional sell-all-remaining binds to available face and rebinds when earlier legs change.
 - [x] Configured-list auto-groups buy/sell legs of the same offering via `listStatus` folder `systemKey` (export schema v6) and presents each group as a **security position card** with brief buy/sell lines (edit/remove per leg); card-level hide/edit/delete apply to the whole position; Duplicate is disabled on securities for now; legs are not independently draggable between cards; existing items group while preserving user labels/amounts/dates.
 - [x] Commercial investment offering identity (treasury product, market series, label, category, description) sits above the Buy/Sell leg sections; those fields lock when the position already has more than one buy leg.
-- [x] Commercial investment default label is `{family short} {series name}` when the label is blank or still a placeholder; user edits are kept.
+- [x] Commercial investment default label is `{family short} {series name}` when the label is blank or still a placeholder (series name matches the market selector short label, e.g. MÁK `2027/B`, not the ÁKK series id); user edits are kept.
+- [x] Security position cards show remaining face as the primary amount and the characteristic net amount as secondary.
+- [x] Premature-sale “entire remaining face” auto-fills sold face and makes that field read-only; settle date / sale price previews refresh when sale date or face changes.
 - [x] Position-value marking uses remaining face after FIFO sells and stops for a buy only when remaining face is 0 (ADR 0051 + 0059).
 - [ ] Custom bond instrument design supports periodic rate-reset schedules, with fixed-rate fallback allowed for v1 implementation.
 - [x] Inflation-linked investment accepts manual yearly inflation inputs for v1.
@@ -247,7 +249,7 @@ Acceptance criteria
 - [x] Import/export schema versioning includes instrument bundle payloads with backward compatibility for existing one-time/recurring data (current export schema v6; v1–v5 migrate in).
 - [x] Import trusts stored instrument `generatedFlows` (no silent regenerate); migrations only fill lineage/product-spec metadata (ADR 0018).
 - [x] Users can create flat folders in the configured-flow list, expand/collapse them, and rename a folder when it is expanded.
-- [x] Users can drag configured flows into and out of folders (mouse drag-and-drop or touch long-press) with a visible dragging affordance; folders cannot contain other folders.
+- [x] Users can drag configured flows into and out of folders (mouse drag-and-drop or touch long-press) with a visible dragging affordance; user folders cannot contain other user folders, but govsec security position cards (`systemKey`) may be nested under a user folder.
 - [x] Touch long-press reorder/membership does not scroll the list mid-drag, does not leave drag chrome/artifacts after release, and does not widen the page (no horizontal scrollbar from the drag ghost).
 - [x] Item order and folder collapsed state persist in browser `listStatus` and are saved/restored by export/import JSON (schema v6 `data.listStatus`, optional `folder.systemKey` for offering auto-groups presented as security position cards).
 - [x] Deleting a folder moves its items back to the root list without deleting the flows.

@@ -3,6 +3,7 @@ import {
   buildCommercialInvestmentDefaultLabel,
   familyShortNameFromDisplay,
   resolveCommercialFamilyShortName,
+  seriesShortNameForLabel,
   shouldAutofillCommercialInvestmentLabel
 } from '../public/controller/commercial-investment-label.js'
 
@@ -23,6 +24,13 @@ describe('commercial investment default labels', () => {
     expect(buildCommercialInvestmentDefaultLabel('MÁK', '2030/A')).toBe('MÁK 2030/A')
     expect(buildCommercialInvestmentDefaultLabel('MÁP Plusz', '2028/N')).toBe('MÁP Plusz 2028/N')
     expect(buildCommercialInvestmentDefaultLabel('DKJ', '')).toBe('DKJ')
+  })
+
+  it('prefers selector short names over ÁKK series ids', () => {
+    expect(seriesShortNameForLabel({ id: 'A270422B20', name: '2027/B' })).toBe('2027/B')
+    expect(seriesShortNameForLabel('', 'A270422B20')).toBe('')
+    expect(seriesShortNameForLabel({ id: 'D270331', name: 'D270331' })).toBe('D270331')
+    expect(buildCommercialInvestmentDefaultLabel('MÁK', 'A270422B20')).toBe('MÁK')
   })
 
   it('resolves short name from product spec mirrors', () => {

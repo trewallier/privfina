@@ -15,7 +15,8 @@ function emptyListStatus() {
   return {
     folders: [],
     rootOrder: [],
-    folderItemOrder: {}
+    folderItemOrder: {},
+    folderChildOrder: {}
   }
 }
 
@@ -34,11 +35,17 @@ function normalizeFolder(folder) {
     typeof folder.systemKey === 'string' && folder.systemKey.trim()
       ? folder.systemKey.trim()
       : undefined
+  const parentFolderId =
+    typeof folder.parentFolderId === 'string' && folder.parentFolderId.trim()
+      ? folder.parentFolderId.trim()
+      : undefined
   return {
     id,
     name,
     collapsed: Boolean(folder.collapsed),
-    ...(systemKey ? { systemKey } : {})
+    ...(systemKey ? { systemKey } : {}),
+    // Only security (systemKey) folders may nest under a user folder.
+    ...(systemKey && parentFolderId ? { parentFolderId } : {})
   }
 }
 
@@ -105,10 +112,56 @@ function normalizeListStatus(raw) {
     }
   }
 
+  const folderById = new Map(uniqueFolders.map((folder) => [folder.id, folder]))
+  const foldersWithValidParent = uniqueFolders.map((folder) => {
+    if (!folder.parentFolderId) {
+      return folder
+    }
+    const parent = folderById.get(folder.parentFolderId)
+    if (!folder.systemKey || !parent || parent.systemKey || parent.id === folder.id) {
+      const { parentFolderId: _drop, ...rest } = folder
+      return rest
+    }
+    return folder
+  })
+
+  const folderChildOrder = {}
+  const sourceFolderChildOrder =
+    raw.folderChildOrder && typeof raw.folderChildOrder === 'object' ? raw.folderChildOrder : {}
+  const nestedIds = new Set(
+    foldersWithValidParent.filter((folder) => folder.parentFolderId).map((folder) => folder.id)
+  )
+
+  for (const [parentId, childIds] of Object.entries(sourceFolderChildOrder)) {
+    if (!folderById.has(parentId) || folderById.get(parentId)?.systemKey || !Array.isArray(childIds)) {
+      continue
+    }
+    const seen = new Set()
+    folderChildOrder[parentId] = []
+    for (const childId of childIds) {
+      if (typeof childId !== 'string' || !childId.trim() || seen.has(childId)) continue
+      if (!nestedIds.has(childId.trim())) continue
+      if (folderById.get(childId.trim())?.parentFolderId !== parentId) continue
+      seen.add(childId.trim())
+      folderChildOrder[parentId].push(childId.trim())
+    }
+  }
+
+  for (const folder of foldersWithValidParent) {
+    if (!folder.parentFolderId) continue
+    if (!folderChildOrder[folder.parentFolderId]) {
+      folderChildOrder[folder.parentFolderId] = []
+    }
+    if (!folderChildOrder[folder.parentFolderId].includes(folder.id)) {
+      folderChildOrder[folder.parentFolderId].push(folder.id)
+    }
+  }
+
   return {
-    folders: uniqueFolders,
+    folders: foldersWithValidParent,
     rootOrder,
-    folderItemOrder
+    folderItemOrder,
+    folderChildOrder
   }
 }
 
@@ -186,7 +239,21 @@ function reconcileListStatus(listStatus, knownItemIds) {
     nextRootOrder.push(entry)
   }
 
+  const nextFolders = []
   for (const folder of status.folders) {
+    if (folder.parentFolderId && !folderById.has(folder.parentFolderId)) {
+      const { parentFolderId: _drop, ...rest } = folder
+      nextFolders.push(rest)
+      continue
+    }
+    nextFolders.push(folder)
+  }
+  const nextFolderById = new Map(nextFolders.map((folder) => [folder.id, folder]))
+
+  for (const folder of nextFolders) {
+    if (folder.parentFolderId) {
+      continue
+    }
     if (!seenRootKeys.has(`folder:${folder.id}`)) {
       nextRootOrder.push({ kind: 'folder', id: folder.id })
       seenRootKeys.add(`folder:${folder.id}`)
@@ -201,10 +268,29 @@ function reconcileListStatus(listStatus, knownItemIds) {
     claimedItems.add(itemId)
   }
 
+  const nextFolderChildOrder = {}
+  for (const [parentId, childIds] of Object.entries(status.folderChildOrder || {})) {
+    if (!nextFolderById.has(parentId) || nextFolderById.get(parentId)?.systemKey) continue
+    nextFolderChildOrder[parentId] = (childIds || []).filter((childId) => {
+      const child = nextFolderById.get(childId)
+      return Boolean(child?.systemKey && child.parentFolderId === parentId)
+    })
+  }
+  for (const folder of nextFolders) {
+    if (!folder.parentFolderId) continue
+    if (!nextFolderChildOrder[folder.parentFolderId]) {
+      nextFolderChildOrder[folder.parentFolderId] = []
+    }
+    if (!nextFolderChildOrder[folder.parentFolderId].includes(folder.id)) {
+      nextFolderChildOrder[folder.parentFolderId].push(folder.id)
+    }
+  }
+
   return {
-    folders: status.folders,
+    folders: nextFolders,
     rootOrder: nextRootOrder,
-    folderItemOrder: nextFolderItemOrder
+    folderItemOrder: nextFolderItemOrder,
+    folderChildOrder: nextFolderChildOrder
   }
 }
 
@@ -226,6 +312,9 @@ function createFolder(listStatus, name = 'Folder', { systemKey = null } = {}) {
     folderItemOrder: {
       ...status.folderItemOrder,
       [folder.id]: []
+    },
+    folderChildOrder: {
+      ...(status.folderChildOrder || {})
     }
   }
 }
@@ -255,13 +344,26 @@ function setFolderCollapsed(listStatus, folderId, collapsed) {
 
 /**
  * Delete folder and move its items to root (immediately after the removed folder slot).
+ * Nested security folders are promoted to root when their parent is deleted.
  */
 function deleteFolder(listStatus, folderId) {
   const status = normalizeListStatus(listStatus)
   const childIds = status.folderItemOrder[folderId] || []
-  const nextFolders = status.folders.filter((folder) => folder.id !== folderId)
+  const nestedSecurityIds = status.folderChildOrder?.[folderId] || []
+  const nextFolders = status.folders
+    .filter((folder) => folder.id !== folderId)
+    .map((folder) => {
+      if (folder.parentFolderId !== folderId) return folder
+      const { parentFolderId: _drop, ...rest } = folder
+      return rest
+    })
   const nextFolderItemOrder = { ...status.folderItemOrder }
   delete nextFolderItemOrder[folderId]
+  const nextFolderChildOrder = { ...(status.folderChildOrder || {}) }
+  delete nextFolderChildOrder[folderId]
+  for (const [parentId, childIdsNested] of Object.entries(nextFolderChildOrder)) {
+    nextFolderChildOrder[parentId] = childIdsNested.filter((id) => id !== folderId)
+  }
 
   const nextRootOrder = []
   for (const entry of status.rootOrder) {
@@ -269,15 +371,90 @@ function deleteFolder(listStatus, folderId) {
       for (const itemId of childIds) {
         nextRootOrder.push({ kind: 'item', id: itemId })
       }
+      for (const nestedId of nestedSecurityIds) {
+        nextRootOrder.push({ kind: 'folder', id: nestedId })
+      }
       continue
     }
     nextRootOrder.push(entry)
   }
 
+  // Deleted nested security: ensure it is gone from root too.
+  const filteredRoot = nextRootOrder.filter(
+    (entry) => !(entry.kind === 'folder' && entry.id === folderId)
+  )
+  for (const nestedId of nestedSecurityIds) {
+    if (!filteredRoot.some((entry) => entry.kind === 'folder' && entry.id === nestedId)) {
+      filteredRoot.push({ kind: 'folder', id: nestedId })
+    }
+  }
+
   return {
     folders: nextFolders,
+    rootOrder: filteredRoot,
+    folderItemOrder: nextFolderItemOrder,
+    folderChildOrder: nextFolderChildOrder
+  }
+}
+
+/**
+ * Nest a systemKey security folder under a user folder, or move it back to root.
+ * `toIndex` is insert-before among the parent's nested securities (or among root when unnesting).
+ */
+function moveFolderToParent(listStatus, folderId, parentFolderId, toIndex = null) {
+  const status = normalizeListStatus(listStatus)
+  const folder = status.folders.find((entry) => entry.id === folderId)
+  if (!folder?.systemKey) {
+    return status
+  }
+
+  const parentId =
+    typeof parentFolderId === 'string' && parentFolderId.trim() ? parentFolderId.trim() : null
+  if (parentId) {
+    const parent = status.folders.find((entry) => entry.id === parentId)
+    if (!parent || parent.systemKey || parentId === folderId) {
+      return status
+    }
+  }
+
+  let nextFolderChildOrder = { ...(status.folderChildOrder || {}) }
+  // Remove from any current parent child list.
+  for (const [pid, childIds] of Object.entries(nextFolderChildOrder)) {
+    nextFolderChildOrder[pid] = childIds.filter((id) => id !== folderId)
+  }
+
+  let nextRootOrder = status.rootOrder.filter(
+    (entry) => !(entry.kind === 'folder' && entry.id === folderId)
+  )
+
+  const nextFolders = status.folders.map((entry) => {
+    if (entry.id !== folderId) return entry
+    if (!parentId) {
+      const { parentFolderId: _drop, ...rest } = entry
+      return rest
+    }
+    return { ...entry, parentFolderId: parentId }
+  })
+
+  if (parentId) {
+    const siblings = [...(nextFolderChildOrder[parentId] || [])]
+    let index =
+      Number.isInteger(toIndex) && toIndex >= 0 ? Math.min(toIndex, siblings.length) : siblings.length
+    siblings.splice(index, 0, folderId)
+    nextFolderChildOrder[parentId] = siblings
+  } else {
+    let index =
+      Number.isInteger(toIndex) && toIndex >= 0
+        ? Math.min(toIndex, nextRootOrder.length)
+        : nextRootOrder.length
+    nextRootOrder.splice(index, 0, { kind: 'folder', id: folderId })
+  }
+
+  return {
+    ...status,
+    folders: nextFolders,
     rootOrder: nextRootOrder,
-    folderItemOrder: nextFolderItemOrder
+    folderChildOrder: nextFolderChildOrder
   }
 }
 
@@ -494,9 +671,36 @@ function moveRootEntry(listStatus, entry, toIndex) {
   }
 }
 
+function folderOutlineEntry(status, folder, rowsById) {
+  const items = []
+  for (const itemId of status.folderItemOrder[folder.id] || []) {
+    const row = rowsById.get(itemId)
+    if (row) {
+      items.push(row)
+    }
+  }
+
+  const children = []
+  if (!folder.systemKey) {
+    for (const childId of status.folderChildOrder?.[folder.id] || []) {
+      const childFolder = status.folders.find((entry) => entry.id === childId)
+      if (!childFolder?.systemKey) continue
+      children.push(folderOutlineEntry(status, childFolder, rowsById))
+    }
+  }
+
+  return {
+    type: 'folder',
+    folder,
+    items,
+    ...(children.length ? { children } : {})
+  }
+}
+
 /**
- * Build a flat render outline from reconciled status + row map.
- * Returns [{ type: 'folder', folder, items: row[] } | { type: 'item', row }]
+ * Build a render outline from reconciled status + row map.
+ * Returns [{ type: 'folder', folder, items, children? } | { type: 'item', row }]
+ * Nested security folders appear under user folders via `children`.
  */
 function buildListOutline(listStatus, rowsById) {
   const status = normalizeListStatus(listStatus)
@@ -506,19 +710,10 @@ function buildListOutline(listStatus, rowsById) {
   for (const entry of status.rootOrder) {
     if (entry.kind === 'folder') {
       const folder = folderMap.get(entry.id)
-      if (!folder) {
+      if (!folder || folder.parentFolderId) {
         continue
       }
-
-      const items = []
-      for (const itemId of status.folderItemOrder[folder.id] || []) {
-        const row = rowsById.get(itemId)
-        if (row) {
-          items.push(row)
-        }
-      }
-
-      outline.push({ type: 'folder', folder, items })
+      outline.push(folderOutlineEntry(status, folder, rowsById))
       continue
     }
 
@@ -540,6 +735,7 @@ export {
   renameFolder,
   setFolderCollapsed,
   deleteFolder,
+  moveFolderToParent,
   removeItemFromStatus,
   findItemLocation,
   placeItemAfter,

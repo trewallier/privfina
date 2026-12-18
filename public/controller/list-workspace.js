@@ -10,6 +10,7 @@ import {
   findItemLocation,
   moveItem,
   moveRootEntry,
+  moveFolderToParent,
   normalizeListStatus,
   reconcileListStatus,
   removeItemFromStatus,
@@ -244,6 +245,49 @@ function createListWorkspace({
     }
 
     if (payload.kind === 'folder') {
+      const dragged = getListStatus().folders.find((entry) => entry.id === payload.id)
+      if (dragged?.systemKey) {
+        if (target.type === 'folder') {
+          const targetFolder = getListStatus().folders.find(
+            (entry) => entry.id === target.folderId
+          )
+          if (targetFolder && !targetFolder.systemKey) {
+            persistListStatus(moveFolderToParent(getListStatus(), payload.id, target.folderId))
+            rerender()
+            return
+          }
+          // Dropping onto another security: keep beside it at the same level.
+          if (targetFolder?.systemKey) {
+            const parentId = targetFolder.parentFolderId || null
+            if (parentId) {
+              const siblings = getListStatus().folderChildOrder?.[parentId] || []
+              const at = siblings.indexOf(targetFolder.id)
+              persistListStatus(
+                moveFolderToParent(
+                  getListStatus(),
+                  payload.id,
+                  parentId,
+                  at >= 0 ? at : siblings.length
+                )
+              )
+            } else {
+              const folderRootIndex = getListStatus().rootOrder.findIndex(
+                (entry) => entry.kind === 'folder' && entry.id === target.folderId
+              )
+              if (folderRootIndex < 0) return
+              persistListStatus(moveFolderToParent(getListStatus(), payload.id, null, folderRootIndex))
+            }
+            rerender()
+            return
+          }
+          return
+        }
+
+        persistListStatus(moveFolderToParent(getListStatus(), payload.id, null, target.index))
+        rerender()
+        return
+      }
+
       if (target.type === 'folder') {
         const folderRootIndex = getListStatus().rootOrder.findIndex(
           (entry) => entry.kind === 'folder' && entry.id === target.folderId
@@ -271,9 +315,19 @@ function createListWorkspace({
 
     if (target.type === 'folder') {
       const targetFolder = getListStatus().folders.find((entry) => entry.id === target.folderId)
-      // Security positions keep system-managed membership. Remap to a root insert
-      // beside the card (same as the root landmark on the card chrome).
+      // Security positions keep system-managed membership.
+      // Remap beside the card at root, or into the parent user folder when nested.
       if (targetFolder?.systemKey) {
+        if (targetFolder.parentFolderId) {
+          persistListStatus(
+            moveItem(getListStatus(), payload.id, {
+              type: 'folder',
+              folderId: targetFolder.parentFolderId
+            })
+          )
+          rerender()
+          return
+        }
         const folderRootIndex = getListStatus().rootOrder.findIndex(
           (entry) => entry.kind === 'folder' && entry.id === target.folderId
         )

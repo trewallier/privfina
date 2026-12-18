@@ -48,10 +48,17 @@ function renderActionIcon(type, included = false) {
 
 function summarizePosition(items) {
   let sum = 0
+  let faceHuf = 0
   let minDate = null
   let maxDate = null
   for (const row of items || []) {
     sum += Number(row.amount) || 0
+    if (!row.isSaleLeg) {
+      const rem = Number(row.remainingFaceHuf)
+      if (Number.isFinite(rem) && rem >= 0) {
+        faceHuf += rem
+      }
+    }
     const start = String(row.startOrDate || '').trim()
     if (start && start !== '-') {
       if (!minDate || start < minDate) minDate = start
@@ -76,6 +83,7 @@ function summarizePosition(items) {
       : minDate || maxDate || '—'
   return {
     amount: sum,
+    faceHuf,
     direction,
     dateSpan,
     legCount: (items || []).length
@@ -198,23 +206,40 @@ function appendSecurityLegCard(container, rowData, handlers, folderExcluded) {
  * @param {object} dnd
  * @param {number} rootIndex
  */
-export function appendSecurityPositionCard(container, folderEntry, handlers, dnd, rootIndex) {
+export function appendSecurityPositionCard(
+  container,
+  folderEntry,
+  handlers,
+  dnd,
+  rootIndex,
+  meta = {}
+) {
   const { folder, items } = folderEntry
   const summary = summarizePosition(items)
   const amountClass =
     summary.direction === 'outflow' || summary.amount < 0 ? 'is-outflow' : 'is-inflow'
-  const primary = formatSignedAmount(summary.amount, summary.direction, {
+  const faceLabel = formatMoneyAmount(summary.faceHuf, {
+    fractionDigits: LIST_AMOUNT_FRACTION_DIGITS
+  })
+  const characteristic = formatSignedAmount(summary.amount, summary.direction, {
     fractionDigits: LIST_AMOUNT_FRACTION_DIGITS
   })
   const folderExcluded = folder.included === false
+  const nestedClass = meta.nested ? ' is-nested' : ''
 
   const block = document.createElement('section')
-  block.className = `flow-security-card${folderExcluded ? ' is-folder-excluded' : ''}`
+  block.className = `flow-security-card${nestedClass}${folderExcluded ? ' is-folder-excluded' : ''}`
   block.dataset.folderId = folder.id
   block.dataset.systemKey = folder.systemKey || ''
-  // Root landmark only: membership is system-managed; allow root reorder / insert beside.
-  block.dataset.dropTarget = 'root'
-  block.dataset.dropIndex = String(rootIndex)
+  // Membership is system-managed. Root securities are root landmarks; nested securities
+  // rely on the parent user-folder drop target (no membership drops onto the card).
+  if (!meta.parentFolderId) {
+    block.dataset.dropTarget = 'root'
+    block.dataset.dropIndex = String(rootIndex)
+  }
+  if (meta.parentFolderId) {
+    block.dataset.parentFolderId = meta.parentFolderId
+  }
   block.dataset.rootIndex = String(rootIndex)
   block.dataset.securityPosition = '1'
 
@@ -224,7 +249,12 @@ export function appendSecurityPositionCard(container, folderEntry, handlers, dnd
         <span class="flow-card-type">security</span>
         <h4 class="flow-card-title">${escapeHtml(folder.name)}</h4>
       </div>
-      <p class="flow-card-amount ${amountClass}">${escapeHtml(primary)}</p>
+      <div class="security-position-amounts">
+        <p class="flow-card-amount security-face-amount">${escapeHtml(faceLabel)}</p>
+        <p class="flow-card-amount security-characteristic-amount ${amountClass}">${escapeHtml(
+          characteristic
+        )}</p>
+      </div>
       ${renderSecurityActionButtons(folder)}
     </div>
     <p class="flow-card-meta">${escapeHtml(summary.dateSpan)} · ${summary.legCount} transaction${
@@ -254,21 +284,36 @@ export function appendSecurityPositionCard(container, folderEntry, handlers, dnd
  * @param {object} dnd
  * @param {number} rootIndex
  */
-export function appendSecurityPositionTableRows(tbody, folderEntry, handlers, dnd, rootIndex) {
+export function appendSecurityPositionTableRows(
+  tbody,
+  folderEntry,
+  handlers,
+  dnd,
+  rootIndex,
+  meta = {}
+) {
   const { folder, items } = folderEntry
   const summary = summarizePosition(items)
-  const primary = formatSignedAmount(summary.amount, summary.direction, {
+  const faceLabel = formatMoneyAmount(summary.faceHuf, {
+    fractionDigits: LIST_AMOUNT_FRACTION_DIGITS
+  })
+  const characteristic = formatSignedAmount(summary.amount, summary.direction, {
     fractionDigits: LIST_AMOUNT_FRACTION_DIGITS
   })
   const folderExcluded = folder.included === false
+  const nestedClass = meta.nested ? ' is-nested' : ''
 
   const header = document.createElement('tr')
-  header.className = `flow-security-row${folderExcluded ? ' is-folder-excluded' : ''}`
+  header.className = `flow-security-row${nestedClass}${folderExcluded ? ' is-folder-excluded' : ''}`
   header.dataset.folderId = folder.id
   header.dataset.systemKey = folder.systemKey || ''
-  // Root landmark only: membership is system-managed; allow root reorder / insert beside.
-  header.dataset.dropTarget = 'root'
-  header.dataset.dropIndex = String(rootIndex)
+  if (!meta.parentFolderId) {
+    header.dataset.dropTarget = 'root'
+    header.dataset.dropIndex = String(rootIndex)
+  }
+  if (meta.parentFolderId) {
+    header.dataset.parentFolderId = meta.parentFolderId
+  }
   header.dataset.rootIndex = String(rootIndex)
   header.dataset.securityPosition = '1'
 
@@ -280,7 +325,12 @@ export function appendSecurityPositionTableRows(tbody, folderEntry, handlers, dn
         <span class="flow-card-meta">${escapeHtml(summary.dateSpan)} · ${summary.legCount} tx</span>
       </div>
     </td>
-    <td>${escapeHtml(primary)}</td>
+    <td>
+      <div class="security-position-amounts">
+        <span class="security-face-amount">${escapeHtml(faceLabel)}</span>
+        <span class="security-characteristic-amount">${escapeHtml(characteristic)}</span>
+      </div>
+    </td>
     <td>investment</td>
     <td class="action-col">${renderSecurityActionButtons(folder, { forTable: true })}</td>
   `

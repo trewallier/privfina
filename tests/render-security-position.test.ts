@@ -65,6 +65,8 @@ describe('security position card chrome (ADR 0059)', () => {
     expect(card).toBeTruthy()
     expect(card?.querySelector('.flow-card-type')?.textContent).toBe('security')
     expect(card?.querySelector('.flow-card-title')?.textContent).toBe('DKJ D270331')
+    expect(card?.querySelector('.security-face-amount')?.textContent).toMatch(/1[\s\u00a0]?000[\s\u00a0]?000/)
+    expect(card?.querySelector('.security-characteristic-amount')).toBeTruthy()
     expect(card?.querySelectorAll('.security-leg-line')).toHaveLength(2)
     expect(card?.querySelector('.action-duplicate-folder')).toBeNull()
     expect(card?.querySelector('.action-edit-security')).toBeTruthy()

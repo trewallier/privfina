@@ -259,5 +259,11 @@ describe('commercial investment position helpers (ADR 0059)', () => {
     stampBuyLifecycleSource(buy2)
     reconcileGovsecPositionBundles([buy1, buy2, sell], null)
     expect(sell.config.saleFaceHuf).toBe(150_000)
+    // 50k proceeds on 100k face → 75k when rebound to 150k (proportional scale).
+    expect(sell.config.saleProceedsHuf).toBe(75_000)
+    const inflow = (sell.generatedFlows || []).find(
+      (flow) => String(flow.direction) === 'inflow' || flow.direction === CashFlowDirection.Inflow
+    )
+    expect(inflow?.amount).toBe(75_000)
   })
 })

@@ -245,7 +245,12 @@ function rebindSaleAllRemainingFaces(buys, sells, calendar) {
     }
     const settleIso = resolveSaleSettleDate(sale.saleDate, calendar)
     const face = availableFaceAsOf(buys, rebound, settleIso, calendar)
-    rebound.push({ ...sale, saleFaceHuf: face })
+    const priorFace = Number(sale.saleFaceHuf) || 0
+    // Without live quotes at reconcile time, scale stored proceeds with rebound face
+    // so face-in / price-out stay aligned (full bid/accrued reprice stays on composer save).
+    const factor = priorFace > 0 ? face / priorFace : 1
+    const proceedsHuf = (Number(sale.proceedsHuf) || 0) * factor
+    rebound.push({ ...sale, saleFaceHuf: face, proceedsHuf })
   }
   return rebound
 }

@@ -278,7 +278,7 @@ export function reconcileGovsecPosition(
     const events = [...(settleEventsByBuy.get(buy.bundleId) || [])].sort((a, b) =>
       a.settleIso.localeCompare(b.settleIso)
     )
-    let flows = (buy.lifecycleFlows || []).map((flow) => ({ ...flow }))
+    let flows: CashFlow[] = (buy.lifecycleFlows ?? []).map((flow: CashFlow) => ({ ...flow }))
     let remaining = original
     for (const event of events) {
       const sold = Math.min(event.soldFaceHuf, remaining)

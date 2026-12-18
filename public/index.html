@@ -963,7 +963,9 @@
         z-index: 2;
         background: var(--surface);
         border-left: 1px solid var(--border);
-        min-width: 138px;
+        /* Three 44px icon buttons + gaps; extra right pad clears .table-shell radius clip. */
+        min-width: 168px;
+        padding-right: 14px;
       }
 
       th.action-col {

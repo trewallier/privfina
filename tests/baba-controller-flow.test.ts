@@ -58,7 +58,7 @@ describe('baba ui/controller integration seam', () => {
 
     expect(outputs).toMatchObject(parsed.expected)
     expect(bundle.productId).toBe('government-security.baba.standard')
-    expect(bundle.productSpecVersion).toBe('v2alpha3')
+    expect(bundle.productSpecVersion).toBe('v2alpha4')
     expect(bundle.config.subtype).toBe('baba')
     expect(bundle.config.annualCouponRatePct).toBe(7.4)
     expect(bundle.config.maturityDate).toBe('2045-02-01')

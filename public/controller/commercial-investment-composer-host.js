@@ -32,12 +32,10 @@ import { createCommercialInvestmentMarketPanel } from './commercial-investment-m
 import { createCommercialInvestmentTimelineController } from './commercial-investment-timeline.js'
 import {
   applyCommercialPrematureSaleToBundle,
-  commercialFamilySupportsPrematureSale
+  commercialFamilySupportsPrematureSale,
+  resolveCommercialPrematureSalePreview
 } from './commercial-investment-early-sale.js'
-import {
-  resolveSaleSettleDate,
-  businessCalendarFromYearBlocks
-} from '@finance_engine/browser'
+import { applyFieldChrome } from './field-chrome.js'
 
 const COMMERCIAL_INVESTMENT_FAMILY_TITLE = 'Commercial Investment'
 const COMMERCIAL_INVESTMENT_PRODUCT_OPTIONS = buildCommercialInvestmentProductOptions()
@@ -119,6 +117,9 @@ function createCommercialInvestmentComposerHost({
   const commercialInvestmentInflationSchedulePreviewInput = document.getElementById(
     'commercial-investment-inflation-schedule-preview'
   )
+  const commercialInvestmentSaleSection = document.getElementById(
+    'commercial-investment-sale-section'
+  )
   const commercialInvestmentSaleRow = document.getElementById('commercial-investment-sale-row')
   const commercialInvestmentSaleDateInput = document.getElementById(
     'commercial-investment-sale-date'
@@ -126,6 +127,11 @@ function createCommercialInvestmentComposerHost({
   const commercialInvestmentSaleSettlePreviewInput = document.getElementById(
     'commercial-investment-sale-settle-preview'
   )
+  const commercialInvestmentSalePricePreviewInput = document.getElementById(
+    'commercial-investment-sale-price-preview'
+  )
+  const commercialInvestmentSaleHint = document.getElementById('commercial-investment-sale-hint')
+  let salePreviewToken = 0
 
   const commercialFamilyPreviewInputs = listCommercialInvestmentFamilies().flatMap((entry) =>
     (entry.inputIds || []).map((id) => document.getElementById(id))
@@ -257,27 +263,16 @@ function createCommercialInvestmentComposerHost({
       setElementVisible(commercialInvestmentDiscountYieldWrap, false)
       setElementVisible(commercialInvestmentDiscountCurrentValueWrap, false)
       setElementVisible(commercialInvestmentInflationScheduleWrap, false)
-      setElementVisible(commercialInvestmentSaleRow, false)
-      if (commercialInvestmentSaleDateInput) {
-        commercialInvestmentSaleDateInput.disabled = true
-        commercialInvestmentSaleDateInput.value = ''
-      }
-      syncSaleSettlePreview()
+      configurePrematureSaleSection({ supportsSale: false })
       return
     }
 
     // Seed face/principal defaults only on create; edit populate overwrites afterward.
     const setAmountDefaultIfEmpty = !editingCommercialInvestmentId
 
-    const supportsSale = commercialFamilySupportsPrematureSale(code)
-    setElementVisible(commercialInvestmentSaleRow, supportsSale)
-    if (commercialInvestmentSaleDateInput) {
-      commercialInvestmentSaleDateInput.disabled = !supportsSale
-      if (!supportsSale) {
-        commercialInvestmentSaleDateInput.value = ''
-      }
-    }
-    syncSaleSettlePreview()
+    configurePrematureSaleSection({
+      supportsSale: commercialFamilySupportsPrematureSale(code)
+    })
 
     const activeWrap = document.getElementById(entry.hostWrapId)
     if (activeWrap) activeWrap.hidden = false
@@ -338,22 +333,136 @@ function createCommercialInvestmentComposerHost({
   })
   syncCommercialInvestmentPreview = commercialInvestmentPreviewController.syncInvestmentPreview
 
-  function syncSaleSettlePreview() {
-    if (!commercialInvestmentSaleSettlePreviewInput) return
-    const sale = String(commercialInvestmentSaleDateInput?.value || '').trim()
-    if (!sale || commercialInvestmentSaleDateInput?.disabled) {
-      commercialInvestmentSaleSettlePreviewInput.value = ''
+  function applyPrematureSaleFieldChrome() {
+    const saleDateLabel = commercialInvestmentSaleDateInput?.closest('label')
+    const settleLabel = commercialInvestmentSaleSettlePreviewInput?.closest('label')
+    const priceLabel = commercialInvestmentSalePricePreviewInput?.closest('label')
+    if (saleDateLabel && commercialInvestmentSaleDateInput) {
+      applyFieldChrome(
+        saleDateLabel,
+        {
+          label: 'Premature sell date',
+          description:
+            'Optional secondary-market exit before maturity. Settlement rolls to the next HU-VIBER business day when needed.',
+          required: false,
+          role: 'input',
+          helpId: 'commercial-investment-sale-date-help'
+        },
+        commercialInvestmentSaleDateInput
+      )
+    }
+    if (settleLabel && commercialInvestmentSaleSettlePreviewInput) {
+      applyFieldChrome(
+        settleLabel,
+        {
+          label: 'Settlement date',
+          description:
+            'Calculated HU-VIBER settlement date (following roll when the sell date is not a business day).',
+          required: false,
+          role: 'derived',
+          helpId: 'commercial-investment-sale-settle-preview-help'
+        },
+        commercialInvestmentSaleSettlePreviewInput
+      )
+    }
+    if (priceLabel && commercialInvestmentSalePricePreviewInput) {
+      applyFieldChrome(
+        priceLabel,
+        {
+          label: 'Sell price',
+          description:
+            'Calculated sale proceeds on the settlement date from published bid (or MÁP Plusz nettó 100% inside the post-kamatjuttatás window).',
+          required: false,
+          role: 'derived',
+          helpId: 'commercial-investment-sale-price-preview-help'
+        },
+        commercialInvestmentSalePricePreviewInput
+      )
+    }
+  }
+
+  function syncSaleSectionChevron() {
+    if (!commercialInvestmentSaleSection) return
+    const chevron = commercialInvestmentSaleSection.querySelector('.sale-section-chevron')
+    if (chevron) {
+      chevron.textContent = commercialInvestmentSaleSection.open ? '▼' : '▶'
+    }
+  }
+
+  function setSaleSectionOpen(open) {
+    if (!commercialInvestmentSaleSection) return
+    commercialInvestmentSaleSection.open = Boolean(open)
+    syncSaleSectionChevron()
+  }
+
+  function configurePrematureSaleSection({ supportsSale, forceOpen = null } = {}) {
+    setElementVisible(commercialInvestmentSaleSection, supportsSale)
+    if (commercialInvestmentSaleDateInput) {
+      commercialInvestmentSaleDateInput.disabled = !supportsSale
+      if (!supportsSale) {
+        commercialInvestmentSaleDateInput.value = ''
+      }
+    }
+    if (supportsSale) {
+      applyPrematureSaleFieldChrome()
+      const hasSale = Boolean(String(commercialInvestmentSaleDateInput?.value || '').trim())
+      setSaleSectionOpen(forceOpen == null ? hasSale : forceOpen)
+    } else {
+      setSaleSectionOpen(false)
+    }
+    void syncSalePreview()
+  }
+
+  async function syncSalePreview() {
+    const token = ++salePreviewToken
+    if (!commercialInvestmentSaleSettlePreviewInput || !commercialInvestmentSalePricePreviewInput) {
       return
     }
-    try {
-      const file = marketPanel.getState()?.settlementCalendar
-      const calendar =
-        file && Array.isArray(file.years) && file.years.length > 0
-          ? businessCalendarFromYearBlocks(file.years)
-          : []
-      commercialInvestmentSaleSettlePreviewInput.value = resolveSaleSettleDate(sale, calendar)
-    } catch {
-      commercialInvestmentSaleSettlePreviewInput.value = sale
+    const sale = String(commercialInvestmentSaleDateInput?.value || '').trim()
+    if (!sale || commercialInvestmentSaleDateInput?.disabled || !commercialInvestmentForm) {
+      commercialInvestmentSaleSettlePreviewInput.value = ''
+      commercialInvestmentSalePricePreviewInput.value = ''
+      if (commercialInvestmentSaleHint) {
+        commercialInvestmentSaleHint.hidden = true
+        commercialInvestmentSaleHint.textContent = ''
+      }
+      return
+    }
+
+    const productCode =
+      commercialInvestmentProductInput?.value || DEFAULT_COMMERCIAL_INVESTMENT_PRODUCT
+    const formData = new FormData(commercialInvestmentForm)
+    const marketState = marketPanel.getState()
+    let quotesFile = null
+    const seriesId = String(commercialInvestmentSeriesInput?.value || '').trim()
+    const family = getCommercialInvestmentFamily(productCode)
+    if (seriesId && family) {
+      try {
+        quotesFile = await marketPanel.getLoader().loadQuotes(family.marketFamily || productCode, seriesId)
+      } catch {
+        quotesFile = null
+      }
+    }
+    if (token !== salePreviewToken) return
+
+    const preview = resolveCommercialPrematureSalePreview({
+      formData,
+      productCode,
+      saleDate: sale,
+      quotesFile,
+      settlementCalendarFile: marketState?.settlementCalendar || null
+    })
+    if (token !== salePreviewToken) return
+
+    commercialInvestmentSaleSettlePreviewInput.value = preview.saleSettleDate || ''
+    commercialInvestmentSalePricePreviewInput.value =
+      preview.saleProceedsHuf != null
+        ? formatMoneyAmount(preview.saleProceedsHuf, { fractionDigits: 0 })
+        : ''
+    if (commercialInvestmentSaleHint) {
+      const hint = preview.hint || ''
+      commercialInvestmentSaleHint.textContent = hint
+      commercialInvestmentSaleHint.hidden = !hint
     }
   }
 
@@ -434,7 +543,10 @@ function createCommercialInvestmentComposerHost({
     family?.populateEdit?.(commercialInvestmentForm, config, { formatMoneyAmount })
     if (commercialInvestmentSaleDateInput && commercialFamilySupportsPrematureSale(productCode)) {
       commercialInvestmentSaleDateInput.value = config.saleDate || ''
-      syncSaleSettlePreview()
+      configurePrematureSaleSection({
+        supportsSale: true,
+        forceOpen: Boolean(config.saleDate)
+      })
     }
 
     commercialInvestmentSubmitButton.textContent = 'Save Commercial Investment'
@@ -528,9 +640,31 @@ function createCommercialInvestmentComposerHost({
     })
     commercialInvestmentPreviewController.bindEvents()
     if (commercialInvestmentSaleDateInput) {
-      commercialInvestmentSaleDateInput.addEventListener('change', syncSaleSettlePreview)
-      commercialInvestmentSaleDateInput.addEventListener('input', syncSaleSettlePreview)
+      const onSaleDateChange = () => {
+        const hasSale = Boolean(String(commercialInvestmentSaleDateInput.value || '').trim())
+        if (hasSale) {
+          setSaleSectionOpen(true)
+        }
+        void syncSalePreview()
+      }
+      commercialInvestmentSaleDateInput.addEventListener('change', onSaleDateChange)
+      commercialInvestmentSaleDateInput.addEventListener('input', onSaleDateChange)
     }
+    if (commercialInvestmentSaleSection) {
+      commercialInvestmentSaleSection.addEventListener('toggle', syncSaleSectionChevron)
+    }
+    // Refresh sell-price preview when market series / purchase dates change.
+    if (commercialInvestmentSeriesInput) {
+      commercialInvestmentSeriesInput.addEventListener('change', () => {
+        void syncSalePreview()
+      })
+    }
+    listCommercialInvestmentFamilies().forEach((family) => {
+      const purchaseInput = marketPanel.commercialPurchaseOrSettlementInput(family.productCode)
+      purchaseInput?.addEventListener('change', () => {
+        void syncSalePreview()
+      })
+    })
     if (commercialInvestmentForm) {
       commercialInvestmentForm.addEventListener('submit', (event) => {
         void handleSubmit(event)

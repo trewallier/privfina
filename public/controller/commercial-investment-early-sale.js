@@ -115,6 +115,113 @@ export function commercialFamilySupportsPrematureSale(productCode) {
 }
 
 /**
+ * Resolve settle date + sale proceeds for composer preview / apply.
+ * Soft-fails with null proceeds when bid/inputs are missing (preview path).
+ */
+export function resolveCommercialPrematureSalePreview({
+  formData,
+  productCode,
+  saleDate,
+  quotesFile = null,
+  settlementCalendarFile = null
+} = {}) {
+  const family = getCommercialInvestmentFamily(productCode)
+  if (!family?.supportsPrematureSale) {
+    return { saleDate: null, saleSettleDate: null, saleProceedsHuf: null, saleBidPct: null, hint: null }
+  }
+
+  const sale = String(saleDate || '').trim()
+  if (!sale) {
+    return { saleDate: null, saleSettleDate: null, saleProceedsHuf: null, saleBidPct: null, hint: null }
+  }
+
+  let validated = null
+  try {
+    validated = assertPrematureSaleDateBounds({
+      saleDate: sale,
+      purchaseIso: purchaseOrSettlementIso(formData, family),
+      maturityIso: maturityIso(formData)
+    })
+  } catch (error) {
+    return {
+      saleDate: sale,
+      saleSettleDate: null,
+      saleProceedsHuf: null,
+      saleBidPct: null,
+      hint: error instanceof Error ? error.message : 'Invalid premature sell date.'
+    }
+  }
+
+  const calendar = settlementCalendarFromFile(settlementCalendarFile)
+  let settleIso
+  try {
+    settleIso = resolveSaleSettleDate(validated, calendar)
+  } catch (error) {
+    return {
+      saleDate: validated,
+      saleSettleDate: null,
+      saleProceedsHuf: null,
+      saleBidPct: null,
+      hint: error instanceof Error ? error.message : 'Could not resolve settlement date.'
+    }
+  }
+
+  if (settleIso >= maturityIso(formData)) {
+    return {
+      saleDate: validated,
+      saleSettleDate: settleIso,
+      saleProceedsHuf: null,
+      saleBidPct: null,
+      hint: 'Premature sell settlement must be before maturity.'
+    }
+  }
+
+  try {
+    const { faceHuf, accruedHuf, kamatjuttatasDatesIso } = resolveFaceAndAccrued({
+      productCode,
+      formData,
+      settleIso,
+      family
+    })
+    const bidPct = resolveBidPctForSettle(quotesFile, settleIso)
+    const priceModel = family.earlySalePriceModel || 'dirty-bid-plus-accrued'
+    const proceeds = resolveSaleProceedsHuf({
+      faceHuf,
+      bidPct,
+      accruedHuf,
+      priceModel,
+      settleIso,
+      kamatjuttatasDatesIso,
+      settlementCalendar: calendar
+    })
+    if (proceeds == null) {
+      return {
+        saleDate: validated,
+        saleSettleDate: settleIso,
+        saleProceedsHuf: null,
+        saleBidPct: bidPct,
+        hint: `No published bid on settle day ${settleIso}. Pick a priced sell date or choose a series with quote history.`
+      }
+    }
+    return {
+      saleDate: validated,
+      saleSettleDate: settleIso,
+      saleProceedsHuf: proceeds,
+      saleBidPct: bidPct,
+      hint: null
+    }
+  } catch (error) {
+    return {
+      saleDate: validated,
+      saleSettleDate: settleIso,
+      saleProceedsHuf: null,
+      saleBidPct: null,
+      hint: error instanceof Error ? error.message : 'Could not calculate sell price.'
+    }
+  }
+}
+
+/**
  * Apply premature sale to a freshly built commercial investment bundle.
  * Mutates bundle.generatedFlows + config sale metadata; returns the bundle.
  */
@@ -135,26 +242,16 @@ export async function applyCommercialPrematureSaleToBundle({
     return bundle
   }
 
-  const sale = assertPrematureSaleDateBounds({
-    saleDate,
-    purchaseIso: purchaseOrSettlementIso(formData, family),
-    maturityIso: maturityIso(formData)
-  })
-  if (!sale) {
+  if (!String(saleDate || '').trim()) {
     const config = { ...(bundle.config || {}) }
     delete config.saleDate
     delete config.saleSettleDate
     delete config.saleProceedsHuf
     delete config.saleBidPct
     delete config.salePriceModel
+    delete config.netProfitLossHuf
     bundle.config = config
     return bundle
-  }
-
-  const calendar = settlementCalendarFromFile(settlementCalendarFile)
-  const settleIso = resolveSaleSettleDate(sale, calendar)
-  if (settleIso >= maturityIso(formData)) {
-    throw new Error('Premature sell settlement must be before maturity.')
   }
 
   let quotes = quotesFile
@@ -166,28 +263,24 @@ export async function applyCommercialPrematureSaleToBundle({
     }
   }
 
-  const { faceHuf, accruedHuf, kamatjuttatasDatesIso } = resolveFaceAndAccrued({
-    productCode,
+  const preview = resolveCommercialPrematureSalePreview({
     formData,
-    settleIso,
-    family
+    productCode,
+    saleDate,
+    quotesFile: quotes,
+    settlementCalendarFile
   })
-  const bidPct = resolveBidPctForSettle(quotes, settleIso)
-  const priceModel = family.earlySalePriceModel || 'dirty-bid-plus-accrued'
-  const proceeds = resolveSaleProceedsHuf({
-    faceHuf,
-    bidPct,
-    accruedHuf,
-    priceModel,
-    settleIso,
-    kamatjuttatasDatesIso,
-    settlementCalendar: calendar
-  })
-  if (proceeds == null) {
+  if (preview.hint || preview.saleProceedsHuf == null || !preview.saleSettleDate) {
     throw new Error(
-      `No published bid on settle day ${settleIso}. Pick a priced sell date or choose a series with quote history.`
+      preview.hint ||
+        `No published bid on settle day ${preview.saleSettleDate || saleDate}. Pick a priced sell date or choose a series with quote history.`
     )
   }
+
+  const calendar = settlementCalendarFromFile(settlementCalendarFile)
+  const proceeds = preview.saleProceedsHuf
+  const bidPct = preview.saleBidPct
+  const priceModel = family.earlySalePriceModel || 'dirty-bid-plus-accrued'
 
   const lifecycle = Array.isArray(bundle.generatedFlows) ? bundle.generatedFlows : []
   const plainFlows = lifecycle.map((flow) => ({
@@ -198,7 +291,7 @@ export async function applyCommercialPrematureSaleToBundle({
     description: flow.description
   }))
   const applied = applyPrematureSaleToCashFlows(plainFlows, {
-    saleDate: sale,
+    saleDate: preview.saleDate,
     settlementCalendar: calendar,
     proceedsHuf: proceeds,
     category: bundle.config?.category || 'investment',
@@ -215,7 +308,7 @@ export async function applyCommercialPrematureSaleToBundle({
   }))
   bundle.config = {
     ...(bundle.config || {}),
-    saleDate: sale,
+    saleDate: preview.saleDate,
     saleSettleDate: applied.saleSettleDate,
     saleProceedsHuf: applied.saleProceedsHuf,
     saleBidPct: bidPct,

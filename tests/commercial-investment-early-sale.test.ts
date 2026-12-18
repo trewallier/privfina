@@ -5,7 +5,8 @@ import { CashFlowDirection } from '../src/finance_engine/models'
 import {
   applyCommercialPrematureSaleToBundle,
   assertPrematureSaleDateBounds,
-  commercialFamilySupportsPrematureSale
+  commercialFamilySupportsPrematureSale,
+  resolveCommercialPrematureSalePreview
 } from '../public/controller/commercial-investment-early-sale.js'
 
 const quotesFixture = JSON.parse(
@@ -123,5 +124,27 @@ describe('commercial investment early sale (ADR 0058)', () => {
         saleDate: '2026-11-02'
       })
     ).rejects.toThrow(/not available/)
+  })
+
+  it('previews settle date and sell price when a quote exists', () => {
+    const formData = new FormData()
+    formData.set('faceValue', '1000000')
+    formData.set('purchasePricePct', '99')
+    formData.set('settlementDate', '2026-10-01')
+    formData.set('maturityDate', '2026-12-23')
+    formData.set('termMonths', '3')
+
+    const saleDate = '2026-11-02'
+    const row = quotesFixture.rows.find((r) => r[0] === saleDate)
+    const bid = Number(row[1])
+    const preview = resolveCommercialPrematureSalePreview({
+      formData,
+      productCode: 'dkj',
+      saleDate,
+      quotesFile: quotesFixture
+    })
+    expect(preview.saleSettleDate).toBe(saleDate)
+    expect(preview.saleProceedsHuf).toBeCloseTo((1_000_000 * bid) / 100, 5)
+    expect(preview.hint).toBeNull()
   })
 })

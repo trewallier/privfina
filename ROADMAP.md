@@ -258,6 +258,24 @@ Plan slices
 Out of scope for §5h
 - Tax/withholding on sale; issuer early call; collateral-purpose transfer; Babakötvény buyback; home-savings early-sell product math.
 
+#### 5i) Partial sells + offering-position holdings (ADR 0059)
+Goal: denomination-aligned partial face sells with remainder to maturity; multi-buy offering positions with FIFO sells up to account balance; auto-grouped buy/sell list items; separated sell UI (face in / price out + sell-all); default labels `{family short} {series name}`.
+
+Constraints
+- Product YAML `secondaryMarket` = family rules only (no lots/sales/balance in YAML). Engine owns holdings math; SPA owns buy/sell legs + `listStatus` auto-folders.
+- Commercial govsec only; Babakötvény `transferable: false`; no pedagogical simplified-bond execution.
+- Specs + ADR first; math in `src/finance_engine/` (no product-code branches in core generators). ADR 0056 file budgets.
+
+Plan slices
+- [x] Default commercial labels from family short + series short; stamp `marketSeriesName`.
+- [x] ADR 0059 + product schema `secondaryMarket` (`v2alpha4`) + YAML/registry parity + ROADMAP/spec/DESIGN.
+- [ ] Engine: position holdings, partial lifecycle scale, FIFO multi-lot reconcile; unit tests.
+- [ ] SPA: sell legs (`legKind: premature-sale`), face sold + sell-all bind, migrate ADR 0058 whole-sale; chart/list remaining face.
+- [ ] Auto-offering folders (export schema v6), multi-buy lock, collapsible buy/sell edit focus; e2e.
+
+Out of scope for §5i
+- Tax/withholding; issuer calls; non-FIFO lot methods; inventing bids; putting lots/balance in product YAML.
+
 ### 6) Platform, Data Integrations, And Operations
 - [x] v1: external data fetch adapter — browser loads GitHub-hosted published market JSON via §6b SPA loader (ADR 0034); not live ÁKK
 

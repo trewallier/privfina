@@ -1,11 +1,19 @@
 const FIXMAP_PRODUCT_SPEC = {
-  specVersion: 'v2alpha3',
+  specVersion: 'v2alpha4',
   id: 'government-security.fixmap.standard',
   family: 'government-security',
   variant: 'fixmap',
   productCode: 'fixmap',
   displayName: 'Fixed Hungarian Government Security (FixMÁP)',
   denominationUnit: 1,
+  secondaryMarket: {
+    transferable: true,
+    prematureSale: {
+      priceModel: 'dirty-bid-plus-accrued',
+      settleCalendarId: 'HU-VIBER',
+      partialFaceAllowed: true
+    }
+  },
   inputs: [
     {
       name: 'principal',

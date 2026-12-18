@@ -110,10 +110,27 @@ function readFormValue(form, selector) {
 /** @type {Map<string, object>} */
 const COMMERCIAL_INVESTMENT_FAMILY_BY_CODE = new Map()
 
+/**
+ * Drive premature-sale flags from mirrored productSpec.secondaryMarket (ADR 0059).
+ * @param {Record<string, unknown>|null|undefined} productSpec
+ */
+function prematureSaleFlagsFromProductSpec(productSpec) {
+  const secondary = productSpec?.secondaryMarket
+  if (!secondary || secondary.transferable === false || !secondary.prematureSale) {
+    return { supportsPrematureSale: false, earlySalePriceModel: undefined }
+  }
+  return {
+    supportsPrematureSale: true,
+    earlySalePriceModel: secondary.prematureSale.priceModel
+  }
+}
+
 function registerCommercialInvestmentFamily(entry) {
   COMMERCIAL_INVESTMENT_FAMILY_BY_CODE.set(entry.productCode, entry)
   return entry
 }
+
+const DKJ_SALE_FLAGS = prematureSaleFlagsFromProductSpec(DKJ_PRODUCT_SPEC)
 
 registerCommercialInvestmentFamily({
   productCode: 'dkj',
@@ -121,8 +138,8 @@ registerCommercialInvestmentFamily({
   composerProfile: 'discount',
   hostWrapId: 'investment-dkj-wrap',
   migrationStatus: 'fully-spec-backed',
-  supportsPrematureSale: true,
-  earlySalePriceModel: 'clean-bid',
+  supportsPrematureSale: DKJ_SALE_FLAGS.supportsPrematureSale,
+  earlySalePriceModel: DKJ_SALE_FLAGS.earlySalePriceModel,
   resolveEarlySaleFaceAndAccrued: resolveDkjEarlySaleFaceAndAccrued,
   discountYieldPreview: true,
   discountCurrentValuePreview: true,
@@ -232,8 +249,8 @@ function registerCouponBearingFamily({
   migrationStatus = 'fully-spec-backed',
   /** @type {'fixed'|'stepped'|'reset'} */
   couponRateSemantics = 'fixed',
-  supportsPrematureSale = true,
-  earlySalePriceModel = 'dirty-bid-plus-accrued',
+  supportsPrematureSale,
+  earlySalePriceModel,
   resolveEarlySaleFaceAndAccrued = null,
   productSpec,
   applySpecToForm,
@@ -245,6 +262,15 @@ function registerCouponBearingFamily({
   populateEditOptions = {},
   marketableRequiredFields = COUPON_BEARING_MARKETABLE_REQUIRED_FIELDS
 }) {
+  const saleFlags = prematureSaleFlagsFromProductSpec(productSpec)
+  const resolvedSupportsPrematureSale =
+    supportsPrematureSale === undefined
+      ? saleFlags.supportsPrematureSale
+      : supportsPrematureSale
+  const resolvedEarlySalePriceModel =
+    earlySalePriceModel === undefined
+      ? saleFlags.earlySalePriceModel
+      : earlySalePriceModel
   const prefix = couponBearingDomPrefix(productCode)
   registerCommercialInvestmentFamily({
     productCode,
@@ -252,8 +278,8 @@ function registerCouponBearingFamily({
     composerProfile: 'coupon-bearing',
     hostWrapId: `investment-${prefix}-wrap`,
     migrationStatus,
-    supportsPrematureSale,
-    earlySalePriceModel,
+    supportsPrematureSale: resolvedSupportsPrematureSale,
+    earlySalePriceModel: resolvedEarlySalePriceModel,
     resolveEarlySaleFaceAndAccrued,
     discountYieldPreview,
     discountCurrentValuePreview,
@@ -380,7 +406,6 @@ registerCouponBearingFamily({
   inflationSchedulePreview: true,
   couponRateSemantics: 'stepped',
   migrationStatus: 'fully-spec-backed',
-  earlySalePriceModel: 'mapp-window-or-dirty-bid',
   resolveEarlySaleFaceAndAccrued: resolveMappEarlySaleFaceAndAccrued,
   productSpec: MAPP_PRODUCT_SPEC,
   marketableRequiredFields: Object.freeze([
@@ -411,7 +436,6 @@ registerCouponBearingFamily({
   productCode: 'baba',
   inflationSchedulePreview: true,
   migrationStatus: 'fully-spec-backed',
-  supportsPrematureSale: false,
   productSpec: BABA_PRODUCT_SPEC,
   applySpecToForm({ form, box, setAmountDefaultIfEmpty = false } = {}) {
     applyBabaSpecToForm({

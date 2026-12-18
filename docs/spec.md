@@ -232,6 +232,13 @@ Acceptance criteria
 - [x] Sale proceeds use published WebKincstár bid on settle (dirty = bid% of face + accrued where the product buy model is par-/clean-plus-accrued; DKJ is bid% of face only). MÁPP inside each post-kamatjuttatás 5-munkanap net-par window uses compounded face + accrued (nettó 100%); outside uses compounded face × bid/100 + accrued. Quotes are never invented.
 - [x] Configured-list cards/rows for a prematurely sold commercial investment show the sell/settle date in the date summary and use net P/L (signed sum of generated flows) as the characteristic amount by the name.
 - [x] Position-value bid marking stops once a premature-sale inflow is present on the bundle (ADR 0051 + 0058).
+- [ ] Commercial govsec product specs stamp `secondaryMarket` family rules (`specVersion: v2alpha4`, ADR 0059); Babakötvény is non-transferable; registry premature-sale flags match the YAML mirror.
+- [ ] Premature sells accept a denomination-aligned sold face (partial allowed); remaining face on affected buy lots keeps scaled later coupons/principal until maturity (ADR 0059).
+- [ ] Multiple buys of the same offering share one position balance; a single sale may span lots FIFO up to available face as of settle; oversell is rejected.
+- [ ] Sell transactions persist as separate investment legs (`legKind: premature-sale`) with face-in / price-out; optional sell-all-remaining binds to available face and rebinds when earlier legs change.
+- [ ] Configured-list auto-groups buy/sell legs of the same offering (export `listStatus` folder `systemKey`); existing items group while preserving user labels/amounts/dates.
+- [ ] Commercial investment default label is `{family short} {series name}` when the label is blank or still a placeholder; user edits are kept.
+- [ ] Position-value marking uses remaining face after FIFO sells and stops for a buy only when remaining face is 0 (ADR 0051 + 0059).
 - [ ] Custom bond instrument design supports periodic rate-reset schedules, with fixed-rate fallback allowed for v1 implementation.
 - [x] Inflation-linked investment accepts manual yearly inflation inputs for v1.
 - [x] Instrument save/edit computes full bounded dated flow bundles before persistence, and charting consumes generated dated flows directly.

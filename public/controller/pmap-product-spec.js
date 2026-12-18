@@ -1,11 +1,19 @@
 const PMAP_PRODUCT_SPEC = {
-  specVersion: 'v2alpha3',
+  specVersion: 'v2alpha4',
   id: 'government-security.pmap.standard',
   family: 'government-security',
   variant: 'pmap',
   productCode: 'pmap',
   displayName: 'Premium Hungarian Government Security (PMÁP)',
   denominationUnit: 1,
+  secondaryMarket: {
+    transferable: true,
+    prematureSale: {
+      priceModel: 'dirty-bid-plus-accrued',
+      settleCalendarId: 'HU-VIBER',
+      partialFaceAllowed: true
+    }
+  },
   inputs: [
     {
       name: 'principal',

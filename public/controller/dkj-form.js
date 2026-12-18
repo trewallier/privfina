@@ -8,13 +8,21 @@ import { applyFieldChrome, ensureFieldLabelTitleElement } from './field-chrome.j
 import { applyDenominationToMoneyInput, parseMoneyAmount } from './money-format.js'
 
 const DKJ_PRODUCT_SPEC = {
-  specVersion: 'v2alpha2',
+  specVersion: 'v2alpha4',
   id: 'government-security.dkj.standard',
   family: 'government-security',
   variant: 'dkj',
   productCode: 'dkj',
   displayName: 'Discount Treasury Bond (DKJ)',
   denominationUnit: 10000,
+  secondaryMarket: {
+    transferable: true,
+    prematureSale: {
+      priceModel: 'clean-bid',
+      settleCalendarId: 'HU-VIBER',
+      partialFaceAllowed: true
+    }
+  },
   inputs: [
     {
       name: 'faceValue',

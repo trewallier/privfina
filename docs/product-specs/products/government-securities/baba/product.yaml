@@ -1,4 +1,4 @@
-specVersion: v2alpha3
+specVersion: v2alpha4
 kind: financial-product
 id: government-security.baba.standard
 family: government-security
@@ -14,6 +14,10 @@ issuanceModel: phased-public-offering
 yieldModel: coupon-plus-redemption
 couponModel: annual-variable
 referenceIndex: prior-calendar-year-average-inflation
+engine:
+  instrumentType: government-security
+secondaryMarket:
+  transferable: false
 offeringPriceModel: par-plus-accrued-interest
 earlyRedemptionByIssuer: false
 investorEligibility: Primary-market acquisition requires a Magyar Államkincstár Start-értékpapírszámla. Each series is limited to a birth cohort (2045/S — children born 2026-02-01 through 2027-01-31 inclusive). After the child turns 18, further purchases of the same series may use only coupon income from that series. Soft composer hints only — not hard blockers.

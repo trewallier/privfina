@@ -1,11 +1,23 @@
 const MAPP_PRODUCT_SPEC = {
-  specVersion: 'v2alpha3',
+  specVersion: 'v2alpha4',
   id: 'government-security.mapp.standard',
   family: 'government-security',
   variant: 'mapp',
   productCode: 'mapp',
   displayName: 'Hungarian Government Security Plus (MÁP Plusz)',
   denominationUnit: 1,
+  secondaryMarket: {
+    transferable: true,
+    prematureSale: {
+      priceModel: 'mapp-window-or-dirty-bid',
+      settleCalendarId: 'HU-VIBER',
+      partialFaceAllowed: true
+    },
+    netParWindow: {
+      businessDays: 5,
+      anchor: 'kamatjuttatas'
+    }
+  },
   inputs: [
     {
       name: 'principal',

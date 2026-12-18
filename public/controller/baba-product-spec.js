@@ -1,11 +1,14 @@
 const BABA_PRODUCT_SPEC = {
-  specVersion: 'v2alpha3',
+  specVersion: 'v2alpha4',
   id: 'government-security.baba.standard',
   family: 'government-security',
   variant: 'baba',
   productCode: 'baba',
   displayName: 'Baby Bond (Babakötvény)',
   denominationUnit: 1,
+  secondaryMarket: {
+    transferable: false
+  },
   inputs: [
     {
       name: 'principal',

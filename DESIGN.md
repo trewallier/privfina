@@ -168,7 +168,7 @@ Canonical note
 	- the model supports scheduled interest-rate resets (for example quarterly) as a design target
 	- external-data-driven resets are future-ready in design, but v1 implementation may hold configured rates fixed across the instrument lifecycle
 - Early sale assumptions:
-	- Commercial government securities support optional premature sale on the commercial composer (ADR 0058): settle on the next HU-VIBER business day when needed, one sale inflow at published bid (or MÁPP nettó-100% window), truncate later instrument flows, list net P/L.
+	- Commercial government securities support optional premature sale on the commercial composer (ADR 0058 / 0059): settle on the next HU-VIBER business day when needed; sold face may be a denomination-aligned partial of the offering position; FIFO across multiple buys; remaining face keeps scaled later flows; sale inflow at published bid (or MÁPP nettó-100% window); list groups buy/sell legs per offering.
 	- Babakötvény (non-transferable) and home-savings early-sell product math remain out of scope; simplified pedagogical `saleDate`/`saleValue` fields stay reserved/unused.
 - Future extensions (not in this iteration): tax/withholding on sale, market-data auto-refresh for inflation history/current values, and future inflation projections.
 

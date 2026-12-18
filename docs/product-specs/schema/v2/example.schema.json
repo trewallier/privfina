@@ -8,8 +8,8 @@
   "properties": {
     "specVersion": {
       "type": "string",
-      "enum": ["v2alpha1", "v2alpha2", "v2alpha3"],
-      "description": "Must match the product specVersion for the referenced productId (v2alpha2 for ADR 0038 DKJ/govsec; v2alpha3 for PMÁP/BMÁP without startDate)."
+      "enum": ["v2alpha1", "v2alpha2", "v2alpha3", "v2alpha4"],
+      "description": "Must match the product specVersion for the referenced productId (v2alpha2 for ADR 0038 DKJ/govsec; v2alpha3 for PMÁP/BMÁP without startDate; v2alpha4 for govsec products with secondaryMarket, ADR 0059)."
     },
     "productId": {
       "type": "string",

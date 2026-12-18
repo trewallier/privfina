@@ -37,6 +37,11 @@ import {
   syncCouponScheduleEditorAfterMarket
 } from './commercial-investment-coupon-schedule-editor.js'
 import { createDiscountQuoteChartController } from './discount-quote-chart.js'
+import {
+  buildCommercialInvestmentDefaultLabel,
+  resolveCommercialFamilyShortName,
+  shouldAutofillCommercialInvestmentLabel
+} from './commercial-investment-label.js'
 
 function emptyCommercialMarketFamilyState() {
   return {
@@ -760,11 +765,38 @@ function createCommercialInvestmentMarketPanel({
     syncDiscountQuoteChart(
       familyEntry?.composerProfile === 'discount' ? quotesFile : null
     )
+    syncDefaultCommercialInvestmentLabel(series)
     syncPreview()
   }
 
   function ensureDefaultPurchaseDate(input) {
     ensureDefaultPurchaseDateValue(input, browserTodayIso())
+  }
+
+  function resolveSelectedSeriesName(seriesId) {
+    const id = String(seriesId || '').trim()
+    if (!id) return ''
+    const series =
+      commercialMarketFamilyState.series.find((entry) => entry.id === id) || null
+    return String(series?.name || '').trim()
+  }
+
+  function syncDefaultCommercialInvestmentLabel(series) {
+    const labelInput = form?.querySelector?.('#commercial-investment-label')
+    if (!labelInput) return
+    const productCode =
+      String(productInput?.value || '').trim() || defaultProductCode
+    const familyEntry = getCommercialInvestmentFamily(productCode)
+    const familyShort = resolveCommercialFamilyShortName(familyEntry?.productSpec)
+    const seriesShort = String(series?.name || '').trim()
+    const nextDefault = buildCommercialInvestmentDefaultLabel(familyShort, seriesShort)
+    if (!nextDefault) return
+    const previousDefault = String(labelInput.dataset.commercialDefaultLabel || '').trim()
+    if (!shouldAutofillCommercialInvestmentLabel(labelInput.value, previousDefault)) {
+      return
+    }
+    labelInput.value = nextDefault
+    labelInput.dataset.commercialDefaultLabel = nextDefault
   }
 
   function stampCommercialMarketIdentity(bundle) {
@@ -775,13 +807,20 @@ function createCommercialInvestmentMarketPanel({
     const productCode =
       String(productInput?.value || '').trim() || defaultProductCode
     const family = getCommercialInvestmentFamily(productCode)?.marketFamily
+    const seriesName = resolveSelectedSeriesName(seriesId)
     const config = { ...(bundle.config || {}) }
     if (seriesId && family) {
       config.marketSeriesId = seriesId
       config.marketFamily = family
+      if (seriesName) {
+        config.marketSeriesName = seriesName
+      } else {
+        delete config.marketSeriesName
+      }
     } else {
       delete config.marketSeriesId
       delete config.marketFamily
+      delete config.marketSeriesName
     }
     bundle.config = config
     return bundle

@@ -47,7 +47,9 @@ import {
   bundlesForGovsecPosition,
   govsecPositionKey,
   isPrematureSaleLeg,
-  reconcileGovsecPositionBundles
+  reconcileGovsecPositionBundles,
+  settleIsoForSaleDate,
+  stampBuyLifecycleSource
 } from './commercial-investment-position.js'
 import { parseMoneyAmount } from './money-format.js'
 
@@ -499,11 +501,11 @@ function createCommercialInvestmentComposerHost({
         : null
     let availableFaceHuf = null
     if (key) {
-      const settleHint = sale
+      const settleIso = settleIsoForSaleDate(sale, marketState?.settlementCalendar || null)
       availableFaceHuf = availableFaceForPosition(
         getInstrumentBundles?.() || [],
         key,
-        settleHint,
+        settleIso,
         marketState?.settlementCalendar || null,
         editingSellBundleId
       )
@@ -575,7 +577,10 @@ function createCommercialInvestmentComposerHost({
       const position = bundlesForGovsecPosition([...upserted.values()], key).map(
         (entry) => upserted.get(entry.id) || entry
       )
-      // Ensure current buy uses freshly generated lifecycle before reconcile.
+      // Fresh buy generation is the unsold lifecycle source; stamp before reconcile.
+      if (!isPrematureSaleLeg(bundle.config)) {
+        stampBuyLifecycleSource(bundle)
+      }
       const buyIndex = position.findIndex((entry) => entry.id === bundle.id)
       if (buyIndex >= 0) position[buyIndex] = bundle
       for (const extra of extraBundles) {
@@ -688,23 +693,21 @@ function createCommercialInvestmentComposerHost({
 
     family?.populateEdit?.(commercialInvestmentForm, config, { formatMoneyAmount })
 
-    // Prefer an existing premature-sale leg on the same offering when editing a buy.
+    // Edit opens the matching leg: sell rows edit that sale; buy rows leave sale empty to append.
     const key = govsecPositionKey(config)
     const siblings = key
       ? bundlesForGovsecPosition(getInstrumentBundles?.() || [], key)
       : []
-    const saleLeg =
-      siblings.find((entry) => isPrematureSaleLeg(entry.config) && entry.id !== id) ||
-      (isPrematureSaleLeg(config) ? bundle : null)
-    if (isPrematureSaleLeg(config)) {
-      // Editing a sell leg: keep product/series from the leg; open sell section.
+    const editingSaleLeg = isPrematureSaleLeg(config)
+    if (editingSaleLeg) {
       editingSellBundleId = id
-      editingCommercialInvestmentId = siblings.find((entry) => !isPrematureSaleLeg(entry.config))?.id || id
+      editingCommercialInvestmentId =
+        siblings.find((entry) => !isPrematureSaleLeg(entry.config))?.id || id
     } else {
-      editingSellBundleId = saleLeg?.id || null
+      editingSellBundleId = null
     }
     if (commercialInvestmentSaleDateInput && commercialFamilySupportsPrematureSale(productCode)) {
-      const saleConfig = saleLeg?.config || config
+      const saleConfig = editingSaleLeg ? config : {}
       commercialInvestmentSaleDateInput.value = saleConfig.saleDate || ''
       if (commercialInvestmentSaleFaceInput) {
         commercialInvestmentSaleFaceInput.value =
@@ -717,7 +720,7 @@ function createCommercialInvestmentComposerHost({
       }
       configurePrematureSaleSection({
         supportsSale: true,
-        forceOpen: Boolean(saleConfig.saleDate)
+        forceOpen: editingSaleLeg
       })
     }
 
@@ -795,10 +798,14 @@ function createCommercialInvestmentComposerHost({
       const key = govsecPositionKey(bundle.config)
       let availableFaceHuf = null
       if (key && saleDate) {
+        const settleIso = settleIsoForSaleDate(
+          saleDate,
+          marketState?.settlementCalendar || null
+        )
         availableFaceHuf = availableFaceForPosition(
           getInstrumentBundles?.() || [],
           key,
-          saleDate,
+          settleIso,
           marketState?.settlementCalendar || null,
           editingSellBundleId
         )

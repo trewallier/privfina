@@ -6,7 +6,9 @@ import {
   availableFaceAsOf,
   reconcileGovsecPosition,
   remainingFaceForBuyAsOf,
-  businessCalendarFromYearBlocks
+  businessCalendarFromYearBlocks,
+  resolveSaleSettleDate,
+  scaleFaceAndAccruedForSoldFace
 } from '@finance_engine/browser'
 import { isMultipleOfDenomination } from './money-format.js'
 
@@ -63,23 +65,53 @@ function originalFaceFromConfig(config) {
   return Number.isFinite(face) && face > 0 ? face : 0
 }
 
+function plainFlow(flow) {
+  return {
+    date: flow.date,
+    amount: flow.amount,
+    direction: flow.direction,
+    category: flow.category,
+    description: flow.description
+  }
+}
+
+function calendarFromFile(settlementCalendarFile) {
+  return settlementCalendarFile && Array.isArray(settlementCalendarFile.years)
+    ? businessCalendarFromYearBlocks(settlementCalendarFile.years)
+    : []
+}
+
+/**
+ * Persist the unsold full lifecycle used as reconcile input (ADR 0059).
+ * Call whenever a buy is freshly generated — never overwrite with scaled flows.
+ * @param {object} bundle
+ */
+export function stampBuyLifecycleSource(bundle) {
+  if (!bundle || isPrematureSaleLeg(bundle.config)) return bundle
+  const flows = Array.isArray(bundle.generatedFlows) ? bundle.generatedFlows : []
+  bundle.config = {
+    ...(bundle.config || {}),
+    lifecycleSourceFlows: flows.map(plainFlow)
+  }
+  return bundle
+}
+
 /**
  * @param {object} bundle
  */
 export function buyLotFromBundle(bundle) {
   const config = bundle.config || {}
-  const flows = Array.isArray(bundle.generatedFlows) ? bundle.generatedFlows : []
+  const source =
+    Array.isArray(config.lifecycleSourceFlows) && config.lifecycleSourceFlows.length > 0
+      ? config.lifecycleSourceFlows
+      : Array.isArray(bundle.generatedFlows)
+        ? bundle.generatedFlows
+        : []
   return {
     bundleId: bundle.id,
     purchaseIso: purchaseIsoFromConfig(config),
     originalFaceHuf: originalFaceFromConfig(config),
-    lifecycleFlows: flows.map((flow) => ({
-      date: flow.date,
-      amount: flow.amount,
-      direction: flow.direction,
-      category: flow.category,
-      description: flow.description
-    })),
+    lifecycleFlows: source.map(plainFlow),
     category: config.category || 'investment'
   }
 }
@@ -102,6 +134,7 @@ export function saleLegFromBundle(bundle) {
 
 /**
  * Split ADR 0058 inline sale fields on a buy into a sibling sell-leg draft.
+ * Moves the premature-sale inflow onto the sell leg; stamps buy lifecycle source.
  * Returns null when no migration is needed.
  * @param {object} buyBundle
  * @param {() => string} createId
@@ -116,7 +149,18 @@ export function migrateInlineSaleToSellLegDraft(buyBundle, createId) {
     Number(config.saleFaceHuf) > 0
       ? Number(config.saleFaceHuf)
       : originalFaceFromConfig(config)
+  const saleProceedsHuf = Number(config.saleProceedsHuf) || 0
+  const saleSettleDate = String(config.saleSettleDate || saleDate).trim()
   const sellId = typeof createId === 'function' ? createId() : `${buyBundle.id}-sale`
+
+  const buyFlows = Array.isArray(buyBundle.generatedFlows) ? [...buyBundle.generatedFlows] : []
+  const saleInflows = buyFlows.filter((flow) =>
+    /premature sale/i.test(String(flow.description || ''))
+  )
+  const remainingBuyFlows = buyFlows.filter(
+    (flow) => !/premature sale/i.test(String(flow.description || ''))
+  )
+
   const sellBundle = {
     id: sellId,
     instrumentType: 'investment',
@@ -128,16 +172,37 @@ export function migrateInlineSaleToSellLegDraft(buyBundle, createId) {
       marketSeriesName: config.marketSeriesName,
       saleDate,
       saleFaceHuf,
-      saleSettleDate: config.saleSettleDate,
-      saleProceedsHuf: config.saleProceedsHuf,
+      saleSettleDate,
+      saleProceedsHuf,
       saleBidPct: config.saleBidPct,
       salePriceModel: config.salePriceModel,
-      netProfitLossHuf: config.saleProceedsHuf,
+      netProfitLossHuf: saleProceedsHuf,
       category: config.category || 'investment',
       maturityDate: config.maturityDate || config.dueDate,
       productCode: config.productCode || config.subtype
     },
-    generatedFlows: [],
+    generatedFlows:
+      saleInflows.length > 0
+        ? saleInflows.map((flow, index) => ({
+            ...plainFlow(flow),
+            id: `${sellId}-flow-${index}`,
+            sourceInstrumentId: sellId,
+            sourceInstrumentType: 'investment'
+          }))
+        : saleProceedsHuf > 0
+          ? [
+              {
+                date: saleSettleDate,
+                amount: saleProceedsHuf,
+                direction: 'inflow',
+                category: config.category || 'investment',
+                description: PREMATURE_SALE_DESCRIPTION,
+                id: `${sellId}-flow-0`,
+                sourceInstrumentId: sellId,
+                sourceInstrumentType: 'investment'
+              }
+            ]
+          : [],
     createdAt: buyBundle.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     productId: buyBundle.productId,
@@ -153,15 +218,36 @@ export function migrateInlineSaleToSellLegDraft(buyBundle, createId) {
   delete config.saleFaceHuf
   delete config.saleAllRemainingBound
   buyBundle.config = config
-
-  // Strip premature-sale inflow from buy flows if present (lifecycle restore happens on reconcile).
-  if (Array.isArray(buyBundle.generatedFlows)) {
-    buyBundle.generatedFlows = buyBundle.generatedFlows.filter(
-      (flow) => !/premature sale/i.test(String(flow.description || ''))
-    )
-  }
+  buyBundle.generatedFlows = remainingBuyFlows
+  stampBuyLifecycleSource(buyBundle)
 
   return { buyBundle, sellBundle }
+}
+
+/**
+ * Rebind saleAllRemainingBound faces to available face as of each sale settle date.
+ * @param {object[]} buys engine buy lots
+ * @param {object[]} sells engine sale legs
+ * @param {unknown[]} calendar
+ */
+function rebindSaleAllRemainingFaces(buys, sells, calendar) {
+  const ordered = [...sells].sort((a, b) => {
+    const settleA = resolveSaleSettleDate(a.saleDate, calendar)
+    const settleB = resolveSaleSettleDate(b.saleDate, calendar)
+    if (settleA !== settleB) return settleA.localeCompare(settleB)
+    return String(a.bundleId).localeCompare(String(b.bundleId))
+  })
+  const rebound = []
+  for (const sale of ordered) {
+    if (!sale.saleAllRemainingBound) {
+      rebound.push(sale)
+      continue
+    }
+    const settleIso = resolveSaleSettleDate(sale.saleDate, calendar)
+    const face = availableFaceAsOf(buys, rebound, settleIso, calendar)
+    rebound.push({ ...sale, saleFaceHuf: face })
+  }
+  return rebound
 }
 
 /**
@@ -172,10 +258,7 @@ export function reconcileGovsecPositionBundles(
   positionBundles,
   settlementCalendarFile = null
 ) {
-  const calendar =
-    settlementCalendarFile && Array.isArray(settlementCalendarFile.years)
-      ? businessCalendarFromYearBlocks(settlementCalendarFile.years)
-      : []
+  const calendar = calendarFromFile(settlementCalendarFile)
 
   const buys = []
   const sells = []
@@ -185,6 +268,12 @@ export function reconcileGovsecPositionBundles(
     if (isPrematureSaleLeg(bundle.config)) {
       sells.push(saleLegFromBundle(bundle))
     } else {
+      if (
+        !Array.isArray(bundle.config?.lifecycleSourceFlows) ||
+        bundle.config.lifecycleSourceFlows.length === 0
+      ) {
+        stampBuyLifecycleSource(bundle)
+      }
       buys.push(buyLotFromBundle(bundle))
     }
   }
@@ -193,7 +282,12 @@ export function reconcileGovsecPositionBundles(
     return positionBundles
   }
 
-  const result = reconcileGovsecPosition({ buys, sells, settlementCalendar: calendar })
+  const reboundSells = rebindSaleAllRemainingFaces(buys, sells, calendar)
+  const result = reconcileGovsecPosition({
+    buys,
+    sells: reboundSells,
+    settlementCalendar: calendar
+  })
   for (const buyResult of result.buys) {
     const bundle = byId.get(buyResult.bundleId)
     if (!bundle) continue
@@ -213,6 +307,7 @@ export function reconcileGovsecPositionBundles(
   for (const saleResult of result.sells) {
     const bundle = byId.get(saleResult.bundleId)
     if (!bundle) continue
+    const rebound = reboundSells.find((sale) => sale.bundleId === saleResult.bundleId)
     bundle.generatedFlows = saleResult.flows.map((flow, index) => ({
       ...flow,
       id: `${bundle.id}-flow-${index}`,
@@ -221,6 +316,7 @@ export function reconcileGovsecPositionBundles(
     }))
     bundle.config = {
       ...(bundle.config || {}),
+      saleFaceHuf: rebound?.saleFaceHuf ?? bundle.config?.saleFaceHuf,
       saleSettleDate: saleResult.saleSettleDate,
       saleProceedsHuf: saleResult.saleProceedsHuf,
       netProfitLossHuf: saleResult.netProfitLossHuf
@@ -233,7 +329,7 @@ export function reconcileGovsecPositionBundles(
 /**
  * @param {object[]} allBundles
  * @param {{ marketFamily: string, marketSeriesId: string }} key
- * @param {string} asOfIso
+ * @param {string} asOfIso sale or settle ISO — prefer settle (ADR 0059)
  * @param {object|null} settlementCalendarFile
  * @param {string|null} excludeSaleBundleId
  */
@@ -244,10 +340,7 @@ export function availableFaceForPosition(
   settlementCalendarFile = null,
   excludeSaleBundleId = null
 ) {
-  const calendar =
-    settlementCalendarFile && Array.isArray(settlementCalendarFile.years)
-      ? businessCalendarFromYearBlocks(settlementCalendarFile.years)
-      : []
+  const calendar = calendarFromFile(settlementCalendarFile)
   const position = bundlesForGovsecPosition(allBundles, key)
   const buys = []
   const sells = []
@@ -263,38 +356,13 @@ export function availableFaceForPosition(
 }
 
 /**
- * Scale full-position face/accrued to a sold face fraction.
+ * Scale full-position face/accrued to a sold face fraction (engine helper).
  * @param {{ faceHuf: number, accruedHuf?: number, kamatjuttatasDatesIso?: string[] }} resolved
  * @param {number} soldFaceHuf
  * @param {number} positionFaceHuf
  */
 export function scaleEarlySaleFaceAndAccrued(resolved, soldFaceHuf, positionFaceHuf) {
-  const fullFace = Number(resolved?.faceHuf)
-  const sold = Number(soldFaceHuf)
-  const positionFace = Number(positionFaceHuf)
-  if (!Number.isFinite(fullFace) || fullFace <= 0) {
-    return { ...resolved, faceHuf: sold }
-  }
-  // Prefer sold/position when selling a portion of holdings whose resolver used full principal.
-  const basis =
-    Number.isFinite(positionFace) && positionFace > 0 ? positionFace : fullFace
-  if (!Number.isFinite(sold) || sold <= 0) {
-    return { ...resolved, faceHuf: sold }
-  }
-  // Full exit: keep resolver accrued precision (no rounding drift).
-  if (Math.abs(sold - basis) < 1e-9) {
-    return {
-      faceHuf: sold,
-      accruedHuf: Number(resolved.accruedHuf || 0),
-      kamatjuttatasDatesIso: resolved.kamatjuttatasDatesIso || []
-    }
-  }
-  const factor = Math.min(1, Math.max(0, sold / basis))
-  return {
-    faceHuf: sold,
-    accruedHuf: Math.round(Number(resolved.accruedHuf || 0) * factor),
-    kamatjuttatasDatesIso: resolved.kamatjuttatasDatesIso || []
-  }
+  return scaleFaceAndAccruedForSoldFace(resolved, soldFaceHuf, positionFaceHuf)
 }
 
 /**
@@ -311,7 +379,57 @@ export function assertSaleFaceDenomination(saleFaceHuf, denominationUnit) {
   }
 }
 
+/**
+ * Resolve HU-VIBER settle ISO for a sale date (SPA convenience).
+ * @param {string} saleDateIso
+ * @param {object|null} settlementCalendarFile
+ */
+export function settleIsoForSaleDate(saleDateIso, settlementCalendarFile = null) {
+  return resolveSaleSettleDate(saleDateIso, calendarFromFile(settlementCalendarFile))
+}
+
+/**
+ * Migrate ADR 0058 inline sales across a bag of bundles, then reconcile each offering.
+ * @param {object[]} bundles
+ * @param {() => string} createId
+ * @param {object|null} settlementCalendarFile
+ */
+export function migrateAndReconcileInlineSales(
+  bundles,
+  createId,
+  settlementCalendarFile = null
+) {
+  const next = []
+  let changed = false
+  for (const bundle of bundles || []) {
+    const draft = migrateInlineSaleToSellLegDraft(bundle, createId)
+    if (draft) {
+      next.push(draft.buyBundle, draft.sellBundle)
+      changed = true
+    } else {
+      next.push(bundle)
+    }
+  }
+  if (!changed) {
+    return { bundles: next, changed: false }
+  }
+
+  const seenKeys = new Set()
+  for (const bundle of next) {
+    const key = govsecPositionKey(bundle.config)
+    if (!key) continue
+    const systemKey = govsecPositionSystemKey(key)
+    if (seenKeys.has(systemKey)) continue
+    seenKeys.add(systemKey)
+    const position = bundlesForGovsecPosition(next, key)
+    reconcileGovsecPositionBundles(position, settlementCalendarFile)
+  }
+  return { bundles: next, changed: true }
+}
+
 export {
   availableFaceAsOf,
-  remainingFaceForBuyAsOf
+  remainingFaceForBuyAsOf,
+  resolveSaleSettleDate,
+  scaleFaceAndAccruedForSoldFace
 }

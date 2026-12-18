@@ -45,7 +45,7 @@ import { createSimpleFlowComposers } from './controller/simple-flow-composers.js
 import { createListWorkspace } from './controller/list-workspace.js'
 import { formatMoneyAmount, bindMoneyAmountInputs } from './controller/money-format.js'
 import { applyFixedRateLoanSpecToForm } from './controller/fixed-rate-loan-form.js'
-import { migrateInlineSaleToSellLegDraft } from './controller/commercial-investment-position.js'
+import { migrateAndReconcileInlineSales } from './controller/commercial-investment-position.js'
 
 function saveCashFlowList(key, value) {
   saveList(key, value)
@@ -139,17 +139,11 @@ function initController() {
     'instrument'
   )
   {
-    const migrated = []
-    let changed = false
-    for (const bundle of instrumentBundles) {
-      const draft = migrateInlineSaleToSellLegDraft(bundle, () => createFlowId('instrument'))
-      if (draft) {
-        migrated.push(draft.buyBundle, draft.sellBundle)
-        changed = true
-      } else {
-        migrated.push(bundle)
-      }
-    }
+    const { bundles: migrated, changed } = migrateAndReconcileInlineSales(
+      instrumentBundles,
+      () => createFlowId('instrument'),
+      null
+    )
     if (changed) {
       instrumentBundles = migrated
       saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)

@@ -97,6 +97,7 @@ describe('configured list premature sale display (ADR 0058)', () => {
     expect(rows).toHaveLength(2)
     expect(rows[0].amount).toBe(-1_966_624)
     expect(rows[0].direction).toBe('outflow')
+    expect(rows[0].startOrDate).toBe('2026-02-09')
     expect(rows[0].originalFaceHuf).toBe(2_000_000)
     expect(rows[0].remainingFaceHuf).toBe(0)
     expect(rows[1].amount).toBe(1_989_400)

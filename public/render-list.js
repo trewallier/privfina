@@ -61,8 +61,27 @@ function buildConfiguredRows(
 
   for (const bundle of instrumentBundles) {
     const generatedFlows = Array.isArray(bundle.generatedFlows) ? bundle.generatedFlows : []
-    const firstDate = generatedFlows.length > 0 ? generatedFlows[0].date : '-'
-    const lastDate = generatedFlows.length > 0 ? generatedFlows[generatedFlows.length - 1].date : '-'
+    const sourceFlows = Array.isArray(bundle.config?.lifecycleSourceFlows)
+      ? bundle.config.lifecycleSourceFlows
+      : []
+    const sourcePurchase = sourceFlows.find((flow) => flow?.direction === 'outflow') || null
+    const configPurchaseDate = String(
+      bundle.config?.purchaseDate ||
+        bundle.config?.settlementDate ||
+        bundle.config?.transactionDate ||
+        ''
+    ).trim()
+    let firstDate = generatedFlows.length > 0 ? generatedFlows[0].date : '-'
+    let lastDate = generatedFlows.length > 0 ? generatedFlows[generatedFlows.length - 1].date : '-'
+    if (firstDate === '-' || !firstDate) {
+      firstDate =
+        configPurchaseDate ||
+        (sourcePurchase?.date ? String(sourcePurchase.date) : '') ||
+        '-'
+    }
+    if (lastDate === '-' || !lastDate) {
+      lastDate = firstDate
+    }
     const totalAmount = signedFlowSum(generatedFlows)
     const isPeriodicInstrument =
       bundle.instrumentType === 'salary' || bundle.instrumentType === 'subscription'
@@ -95,11 +114,7 @@ function buildConfiguredRows(
     } else if (generatedFlows.length > 0) {
       periodAmount = totalAmount
     } else {
-      const source = bundle.config?.lifecycleSourceFlows
-      const purchase = Array.isArray(source)
-        ? source.find((flow) => flow?.direction === 'outflow')
-        : null
-      periodAmount = purchase ? -Math.abs(Number(purchase.amount) || 0) : totalAmount
+      periodAmount = sourcePurchase ? -Math.abs(Number(sourcePurchase.amount) || 0) : totalAmount
     }
     const saleFace = Number(bundle.config?.saleFaceHuf)
     const endOrCount = isSaleLeg

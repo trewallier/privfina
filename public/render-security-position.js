@@ -128,11 +128,11 @@ function formatLegMeta(rowData) {
   return faceHint ? `${date} · ${faceHint}` : date
 }
 
+/**
+ * Label cell for table/card meta (no signed cash — that lives in the amount column).
+ */
 function formatLegLine(rowData, { includeKindPrefix = true } = {}) {
-  const amount = formatSignedAmount(rowData.amount, rowData.direction, {
-    fractionDigits: LIST_AMOUNT_FRACTION_DIGITS
-  })
-  const body = `${formatLegMeta(rowData)} · ${amount}`
+  const body = formatLegMeta(rowData)
   if (!includeKindPrefix) return body
   return `${rowData.isSaleLeg ? 'Sell' : 'Buy'} · ${body}`
 }
@@ -212,10 +212,11 @@ function appendSecurityLegCard(container, rowData, handlers, folderExcluded) {
   line.className = `security-leg-line${folderExcluded ? ' is-folder-excluded' : ''}`
   line.dataset.id = rowData.id
   line.dataset.itemId = rowData.id
+  const meta = formatLegMeta(rowData)
   line.innerHTML = `
     <div class="security-leg-copy">
       <span class="security-leg-kind">${rowData.isSaleLeg ? 'Sell' : 'Buy'}</span>
-      <span class="security-leg-summary">${escapeHtml(formatLegMeta(rowData))}</span>
+      <span class="security-leg-summary" title="${escapeHtml(meta)}">${escapeHtml(meta)}</span>
     </div>
     <span class="security-leg-amount ${amountClass}">${escapeHtml(amount)}</span>
     ${renderLegLineActions(rowData)}
@@ -276,7 +277,7 @@ export function appendSecurityPositionCard(
     <div class="security-position-header folder-header">
       <div class="flow-card-heading">
         <span class="flow-card-type">security</span>
-        <h4 class="flow-card-title">${escapeHtml(folder.name)}</h4>
+        <h4 class="flow-card-title" title="${escapeHtml(folder.name)}">${escapeHtml(folder.name)}</h4>
       </div>
       <div class="security-position-amounts" title="Remaining face (primary) · net cash (secondary)">
         <p class="flow-card-amount security-face-amount"><span class="security-amount-label">face</span> <span class="security-amount-value">${escapeHtml(

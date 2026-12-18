@@ -1703,7 +1703,7 @@
 
       .security-position-header {
         display: flex;
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
         align-items: flex-start;
         justify-content: space-between;
         gap: 10px 12px;
@@ -1711,8 +1711,15 @@
       }
 
       .security-position-header .flow-card-heading {
-        flex: 1 1 auto;
+        flex: 1 1 10rem;
         min-width: 0;
+      }
+
+      .flow-security-card .flow-card-title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        overflow-wrap: normal;
       }
 
       .security-position-header .flow-card-amount {

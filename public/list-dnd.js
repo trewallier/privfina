@@ -164,19 +164,21 @@ function resolveFolderDropIndex(root, folderId, clientY, fallbackIndex) {
 }
 
 function refineDropTarget(target, root, clientY) {
-  if (!target || target.type !== 'folder' || target.dropSurface !== 'folder') {
-    if (!target) {
-      return target
-    }
-    const { dropSurface, ...rest } = target
-    return rest
+  if (!target) {
+    return target
+  }
+  // folder-security keeps its sibling index; folder-item keeps its membership index.
+  // Only bare folder chrome gets Y-refined among visible folder-item children.
+  if (target.type !== 'folder' || target.dropSurface !== 'folder') {
+    return target
   }
 
   const index = resolveFolderDropIndex(root, target.folderId, clientY, target.index)
   return {
     type: 'folder',
     folderId: target.folderId,
-    index
+    index,
+    dropSurface: target.dropSurface
   }
 }
 

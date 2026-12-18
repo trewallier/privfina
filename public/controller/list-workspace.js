@@ -355,13 +355,17 @@ function createListWorkspace({
         rerender()
         return
       }
-      persistListStatus(
-        moveItem(getListStatus(), payload.id, {
-          type: 'folder',
-          folderId: target.folderId,
-          index: target.index
-        })
-      )
+      // Nested security cards share the parent folderId but their dropIndex is
+      // folderChildOrder space — do not reuse it as folderItemOrder insert index.
+      const itemTarget =
+        target.dropSurface === 'folder-security'
+          ? { type: 'folder', folderId: target.folderId }
+          : {
+              type: 'folder',
+              folderId: target.folderId,
+              index: target.index
+            }
+      persistListStatus(moveItem(getListStatus(), payload.id, itemTarget))
       rerender()
       return
     }

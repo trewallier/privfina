@@ -630,27 +630,20 @@ function createCommercialInvestmentComposerHost({
   }
 
   function setProductSeriesLocked(locked) {
-    if (commercialInvestmentProductInput) {
-      commercialInvestmentProductInput.disabled = Boolean(locked)
-    }
-    if (commercialInvestmentSeriesInput) {
-      commercialInvestmentSeriesInput.disabled = Boolean(locked)
-    }
+    const disabled = Boolean(locked)
+    if (commercialInvestmentProductInput) commercialInvestmentProductInput.disabled = disabled
+    if (commercialInvestmentSeriesInput) commercialInvestmentSeriesInput.disabled = disabled
   }
 
   function resetForm() {
     editingCommercialInvestmentId = null
     editingSellBundleId = null
     setProductSeriesLocked(false)
-    if (commercialInvestmentBuySection) {
-      commercialInvestmentBuySection.open = true
-    }
+    if (commercialInvestmentBuySection) commercialInvestmentBuySection.open = true
     if (commercialInvestmentForm) {
       commercialInvestmentForm.reset()
       const labelInput = commercialInvestmentForm.querySelector('#commercial-investment-label')
-      if (labelInput) {
-        delete labelInput.dataset.commercialDefaultLabel
-      }
+      if (labelInput) delete labelInput.dataset.commercialDefaultLabel
     }
     clearCommercialInvestmentFormErrors()
     if (commercialInvestmentProductInput && commercialInvestmentProductInput.options.length > 0) {
@@ -736,7 +729,6 @@ function createCommercialInvestmentComposerHost({
 
     const buyCount = countBuyLegsForPosition(getInstrumentBundles?.() || [], key)
     setProductSeriesLocked(buyCount > 1)
-
     if (commercialInvestmentBuySection) {
       commercialInvestmentBuySection.open = !editingSaleLeg
       const buyChevron = commercialInvestmentBuySection.querySelector('.sale-section-chevron')

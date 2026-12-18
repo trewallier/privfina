@@ -71,8 +71,11 @@ describe('security position card chrome (ADR 0059)', () => {
     expect(card?.querySelector('.action-delete-security')).toBeTruthy()
     expect(card?.querySelectorAll('.security-leg-actions .action-edit')).toHaveLength(2)
     expect(card?.querySelectorAll('.security-leg-actions .action-delete')).toHaveLength(2)
-    expect(card?.textContent).toContain('Buy ·')
-    expect(card?.textContent).toContain('Sell ·')
+    expect(card?.querySelector('.security-leg-kind')?.textContent).toBe('Buy')
+    expect(card?.querySelectorAll('.security-leg-kind')[1]?.textContent).toBe('Sell')
+    expect(card?.querySelector('.security-leg-summary')?.textContent).toMatch(/^2026-11-23/)
+    expect(card?.querySelectorAll('.security-leg-summary')[1]?.textContent).toMatch(/^2026-12-01/)
+    expect(card?.dataset.dropTarget).toBe('root')
   })
 
   it('puts security actions in the sticky table action column', () => {
@@ -113,5 +116,10 @@ describe('security position card chrome (ADR 0059)', () => {
     expect(actionCol?.querySelector('.action-delete-security')).toBeTruthy()
     expect(header?.querySelector('.security-position-header .action-delete-security')).toBeNull()
     expect(actionCol?.querySelector('.action-duplicate-folder')).toBeNull()
+    expect(header?.dataset.dropTarget).toBe('root')
+    expect(tbody.querySelector('tr.security-leg-row td')?.textContent).toBe('buy')
+    expect(tbody.querySelector('tr.security-leg-row td[colspan="4"]')?.textContent).toMatch(
+      /^Buy ·/
+    )
   })
 })

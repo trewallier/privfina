@@ -271,8 +271,22 @@ function createListWorkspace({
 
     if (target.type === 'folder') {
       const targetFolder = getListStatus().folders.find((entry) => entry.id === target.folderId)
-      // Security position cards (systemKey) do not accept foreign membership drops.
+      // Security positions keep system-managed membership. Remap to a root insert
+      // beside the card (same as the root landmark on the card chrome).
       if (targetFolder?.systemKey) {
+        const folderRootIndex = getListStatus().rootOrder.findIndex(
+          (entry) => entry.kind === 'folder' && entry.id === target.folderId
+        )
+        if (folderRootIndex < 0) {
+          return
+        }
+        persistListStatus(
+          moveItem(getListStatus(), payload.id, {
+            type: 'root',
+            index: folderRootIndex
+          })
+        )
+        rerender()
         return
       }
       persistListStatus(
@@ -339,11 +353,8 @@ function createListWorkspace({
       },
       onDeleteSecurityPosition: (folderId, folderName) => {
         const childIds = [...(getListStatus().folderItemOrder[folderId] || [])]
-        if (
-          !window.confirm(
-            `Delete security “${folderName || 'position'}”? This removes all ${childIds.length} buy/sell transaction(s).`
-          )
-        ) {
+        const label = `security “${folderName || 'position'}” (${childIds.length} buy/sell transaction(s))`
+        if (!confirmDelete?.(label)) {
           return
         }
         let nextBundles = getInstrumentBundles()

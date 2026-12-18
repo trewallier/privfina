@@ -82,7 +82,7 @@ function summarizePosition(items) {
   }
 }
 
-function formatLegLine(rowData) {
+function formatLegLine(rowData, { includeKindPrefix = true } = {}) {
   if (rowData.isSaleLeg) {
     const face =
       rowData.saleFaceHuf != null
@@ -92,7 +92,8 @@ function formatLegLine(rowData) {
     const proceeds = formatSignedAmount(rowData.amount, rowData.direction, {
       fractionDigits: LIST_AMOUNT_FRACTION_DIGITS
     })
-    return `Sell · ${settle} · face ${face} · ${proceeds}`
+    const body = `${settle} · face ${face} · ${proceeds}`
+    return includeKindPrefix ? `Sell · ${body}` : body
   }
   const faceHint =
     rowData.remainingFaceHuf != null
@@ -103,7 +104,8 @@ function formatLegLine(rowData) {
   const amount = formatSignedAmount(rowData.amount, rowData.direction, {
     fractionDigits: LIST_AMOUNT_FRACTION_DIGITS
   })
-  return `Buy · ${rowData.startOrDate || '—'}${faceHint} · ${amount}`
+  const body = `${rowData.startOrDate || '—'}${faceHint} · ${amount}`
+  return includeKindPrefix ? `Buy · ${body}` : body
 }
 
 function renderSecurityActionButtons(folder, { forTable = false } = {}) {
@@ -179,7 +181,9 @@ function appendSecurityLegCard(container, rowData, handlers, folderExcluded) {
   line.innerHTML = `
     <div class="security-leg-copy">
       <span class="security-leg-kind">${rowData.isSaleLeg ? 'Sell' : 'Buy'}</span>
-      <span class="security-leg-summary">${escapeHtml(formatLegLine(rowData))}</span>
+      <span class="security-leg-summary">${escapeHtml(
+        formatLegLine(rowData, { includeKindPrefix: false })
+      )}</span>
     </div>
     ${renderLegLineActions(rowData)}
   `
@@ -208,8 +212,9 @@ export function appendSecurityPositionCard(container, folderEntry, handlers, dnd
   block.className = `flow-security-card${folderExcluded ? ' is-folder-excluded' : ''}`
   block.dataset.folderId = folder.id
   block.dataset.systemKey = folder.systemKey || ''
-  block.dataset.dropTarget = 'folder'
-  block.dataset.dropIndex = String(items.length)
+  // Root landmark only: membership is system-managed; allow root reorder / insert beside.
+  block.dataset.dropTarget = 'root'
+  block.dataset.dropIndex = String(rootIndex)
   block.dataset.rootIndex = String(rootIndex)
   block.dataset.securityPosition = '1'
 
@@ -261,8 +266,9 @@ export function appendSecurityPositionTableRows(tbody, folderEntry, handlers, dn
   header.className = `flow-security-row${folderExcluded ? ' is-folder-excluded' : ''}`
   header.dataset.folderId = folder.id
   header.dataset.systemKey = folder.systemKey || ''
-  header.dataset.dropTarget = 'folder'
-  header.dataset.dropIndex = String(items.length)
+  // Root landmark only: membership is system-managed; allow root reorder / insert beside.
+  header.dataset.dropTarget = 'root'
+  header.dataset.dropIndex = String(rootIndex)
   header.dataset.rootIndex = String(rootIndex)
   header.dataset.securityPosition = '1'
 

@@ -963,7 +963,12 @@
         z-index: 2;
         background: var(--surface);
         border-left: 1px solid var(--border);
-        /* Three 44px icon buttons + gaps; extra right pad clears .table-shell radius clip. */
+        min-width: 138px;
+      }
+
+      /* Security header has three icon buttons; extra pad clears .table-shell radius clip. */
+      tr.flow-security-row td.action-col,
+      tr.security-leg-row td.action-col {
         min-width: 168px;
         padding-right: 14px;
       }

@@ -65,8 +65,10 @@ describe('security position card chrome (ADR 0059)', () => {
     expect(card).toBeTruthy()
     expect(card?.querySelector('.flow-card-type')?.textContent).toBe('security')
     expect(card?.querySelector('.flow-card-title')?.textContent).toBe('DKJ D270331')
-    expect(card?.querySelector('.security-face-amount')?.textContent).toMatch(/1[\s\u00a0]?000[\s\u00a0]?000/)
-    expect(card?.querySelector('.security-characteristic-amount')).toBeTruthy()
+    expect(card?.querySelector('.security-face-amount .security-amount-value')?.textContent).toMatch(
+      /1[\s\u00a0]?000[\s\u00a0]?000/
+    )
+    expect(card?.querySelector('.security-characteristic-amount .security-amount-value')).toBeTruthy()
     expect(card?.querySelectorAll('.security-leg-line')).toHaveLength(2)
     expect(card?.querySelector('.action-duplicate-folder')).toBeNull()
     expect(card?.querySelector('.action-edit-security')).toBeTruthy()
@@ -76,7 +78,10 @@ describe('security position card chrome (ADR 0059)', () => {
     expect(card?.querySelector('.security-leg-kind')?.textContent).toBe('Buy')
     expect(card?.querySelectorAll('.security-leg-kind')[1]?.textContent).toBe('Sell')
     expect(card?.querySelector('.security-leg-summary')?.textContent).toMatch(/^2026-11-23/)
+    expect(card?.querySelector('.security-leg-summary')?.textContent).not.toMatch(/−|−|\+/)
+    expect(card?.querySelectorAll('.security-leg-amount')[0]?.textContent).toMatch(/25/)
     expect(card?.querySelectorAll('.security-leg-summary')[1]?.textContent).toMatch(/^2026-12-01/)
+    expect(card?.querySelectorAll('.security-leg-amount')[1]?.textContent).toMatch(/10/)
     expect(card?.dataset.dropTarget).toBe('root')
   })
 

@@ -90,30 +90,51 @@ function summarizePosition(items) {
   }
 }
 
-function formatLegLine(rowData, { includeKindPrefix = true } = {}) {
+function formatFaceHint(rowData) {
   if (rowData.isSaleLeg) {
-    const face =
-      rowData.saleFaceHuf != null
-        ? formatMoneyAmount(rowData.saleFaceHuf, { fractionDigits: LIST_AMOUNT_FRACTION_DIGITS })
-        : '?'
-    const settle = rowData.saleSettleDate || rowData.startOrDate || '—'
-    const proceeds = formatSignedAmount(rowData.amount, rowData.direction, {
+    if (rowData.saleFaceHuf == null) return 'face ?'
+    return `face ${formatMoneyAmount(rowData.saleFaceHuf, {
       fractionDigits: LIST_AMOUNT_FRACTION_DIGITS
-    })
-    const body = `${settle} · face ${face} · ${proceeds}`
-    return includeKindPrefix ? `Sell · ${body}` : body
+    })}`
   }
-  const faceHint =
-    rowData.remainingFaceHuf != null
-      ? ` · rem ${formatMoneyAmount(rowData.remainingFaceHuf, {
-          fractionDigits: LIST_AMOUNT_FRACTION_DIGITS
-        })}`
-      : ''
+  const original =
+    rowData.originalFaceHuf != null
+      ? formatMoneyAmount(rowData.originalFaceHuf, { fractionDigits: LIST_AMOUNT_FRACTION_DIGITS })
+      : null
+  const rem = rowData.remainingFaceHuf
+  if (rem != null && Number.isFinite(Number(rem))) {
+    const remN = Number(rem)
+    if (remN <= 0) {
+      return original ? `face ${original} · sold` : 'sold'
+    }
+    if (original && remN < Number(rowData.originalFaceHuf)) {
+      return `rem ${formatMoneyAmount(remN, { fractionDigits: LIST_AMOUNT_FRACTION_DIGITS })} of ${original}`
+    }
+    return `face ${formatMoneyAmount(remN, { fractionDigits: LIST_AMOUNT_FRACTION_DIGITS })}`
+  }
+  return original ? `face ${original}` : ''
+}
+
+/**
+ * Compact meta for leg lines (no money amount — amount is a separate nowrap cell).
+ */
+function formatLegMeta(rowData) {
+  if (rowData.isSaleLeg) {
+    const settle = rowData.saleSettleDate || rowData.startOrDate || '—'
+    return `${settle} · ${formatFaceHint(rowData)}`
+  }
+  const faceHint = formatFaceHint(rowData)
+  const date = rowData.startOrDate || '—'
+  return faceHint ? `${date} · ${faceHint}` : date
+}
+
+function formatLegLine(rowData, { includeKindPrefix = true } = {}) {
   const amount = formatSignedAmount(rowData.amount, rowData.direction, {
     fractionDigits: LIST_AMOUNT_FRACTION_DIGITS
   })
-  const body = `${rowData.startOrDate || '—'}${faceHint} · ${amount}`
-  return includeKindPrefix ? `Buy · ${body}` : body
+  const body = `${formatLegMeta(rowData)} · ${amount}`
+  if (!includeKindPrefix) return body
+  return `${rowData.isSaleLeg ? 'Sell' : 'Buy'} · ${body}`
 }
 
 function renderSecurityActionButtons(folder, { forTable = false } = {}) {
@@ -182,6 +203,11 @@ function bindLegLineActions(root, rowData, handlers) {
 }
 
 function appendSecurityLegCard(container, rowData, handlers, folderExcluded) {
+  const amountClass =
+    rowData.direction === 'outflow' || Number(rowData.amount) < 0 ? 'is-outflow' : 'is-inflow'
+  const amount = formatSignedAmount(rowData.amount, rowData.direction, {
+    fractionDigits: LIST_AMOUNT_FRACTION_DIGITS
+  })
   const line = document.createElement('div')
   line.className = `security-leg-line${folderExcluded ? ' is-folder-excluded' : ''}`
   line.dataset.id = rowData.id
@@ -189,10 +215,9 @@ function appendSecurityLegCard(container, rowData, handlers, folderExcluded) {
   line.innerHTML = `
     <div class="security-leg-copy">
       <span class="security-leg-kind">${rowData.isSaleLeg ? 'Sell' : 'Buy'}</span>
-      <span class="security-leg-summary">${escapeHtml(
-        formatLegLine(rowData, { includeKindPrefix: false })
-      )}</span>
+      <span class="security-leg-summary">${escapeHtml(formatLegMeta(rowData))}</span>
     </div>
+    <span class="security-leg-amount ${amountClass}">${escapeHtml(amount)}</span>
     ${renderLegLineActions(rowData)}
   `
   bindLegLineActions(line, rowData, handlers)
@@ -253,17 +278,21 @@ export function appendSecurityPositionCard(
         <span class="flow-card-type">security</span>
         <h4 class="flow-card-title">${escapeHtml(folder.name)}</h4>
       </div>
-      <div class="security-position-amounts">
-        <p class="flow-card-amount security-face-amount">${escapeHtml(faceLabel)}</p>
-        <p class="flow-card-amount security-characteristic-amount ${amountClass}">${escapeHtml(
+      <div class="security-position-amounts" title="Remaining face (primary) · net cash (secondary)">
+        <p class="flow-card-amount security-face-amount"><span class="security-amount-label">face</span> <span class="security-amount-value">${escapeHtml(
+          faceLabel
+        )}</span></p>
+        <p class="flow-card-amount security-characteristic-amount ${amountClass}"><span class="security-amount-label">net</span> <span class="security-amount-value">${escapeHtml(
           characteristic
-        )}</p>
+        )}</span></p>
       </div>
+    </div>
+    <div class="security-position-toolbar">
+      <p class="flow-card-meta">${escapeHtml(summary.dateSpan)} · ${summary.legCount} transaction${
+        summary.legCount === 1 ? '' : 's'
+      }</p>
       ${renderSecurityActionButtons(folder)}
     </div>
-    <p class="flow-card-meta">${escapeHtml(summary.dateSpan)} · ${summary.legCount} transaction${
-      summary.legCount === 1 ? '' : 's'
-    }</p>
     <div class="security-leg-list"></div>
   `
 
@@ -335,9 +364,13 @@ export function appendSecurityPositionTableRows(
       </div>
     </td>
     <td>
-      <div class="security-position-amounts">
-        <span class="security-face-amount">${escapeHtml(faceLabel)}</span>
-        <span class="security-characteristic-amount ${amountClass}">${escapeHtml(characteristic)}</span>
+      <div class="security-position-amounts" title="Remaining face · net cash">
+        <span class="security-face-amount"><span class="security-amount-label">face</span> <span class="security-amount-value">${escapeHtml(
+          faceLabel
+        )}</span></span>
+        <span class="security-characteristic-amount ${amountClass}"><span class="security-amount-label">net</span> <span class="security-amount-value">${escapeHtml(
+          characteristic
+        )}</span></span>
       </div>
     </td>
     <td>investment</td>

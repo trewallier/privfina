@@ -46,8 +46,7 @@ import { createSimpleFlowComposers } from './controller/simple-flow-composers.js
 import { createListWorkspace } from './controller/list-workspace.js'
 import { formatMoneyAmount, bindMoneyAmountInputs } from './controller/money-format.js'
 import { applyFixedRateLoanSpecToForm } from './controller/fixed-rate-loan-form.js'
-import { migrateAndReconcileInlineSales } from './controller/commercial-investment-position.js'
-import { reconcileGovsecOfferingFolders } from './controller/commercial-investment-offering-folders.js'
+import { normalizeGovsecPortfolioAfterLoad } from './controller/normalize-govsec-portfolio-after-load.js'
 
 function saveCashFlowList(key, value) {
   saveList(key, value)
@@ -140,19 +139,20 @@ function initController() {
     normalizeInstrumentBundles(rawInstrumentBundles),
     'instrument'
   )
+  let listStatus = normalizeListStatus(loadObject(LIST_STATUS_STORAGE_KEY) || emptyListStatus())
   {
-    const { bundles: migrated, changed } = migrateAndReconcileInlineSales(
+    const normalized = normalizeGovsecPortfolioAfterLoad(
       instrumentBundles,
+      listStatus,
       () => createFlowId('instrument'),
       null
     )
-    if (changed) {
-      instrumentBundles = migrated
+    instrumentBundles = normalized.bundles
+    listStatus = normalized.listStatus
+    if (normalized.changed) {
       saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
     }
   }
-  let listStatus = normalizeListStatus(loadObject(LIST_STATUS_STORAGE_KEY) || emptyListStatus())
-  listStatus = reconcileGovsecOfferingFolders(instrumentBundles, listStatus)
   saveObject(LIST_STATUS_STORAGE_KEY, listStatus)
 
   const toast = createToastController(appToast)

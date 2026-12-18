@@ -50,6 +50,7 @@ import {
   saveObject
 } from '../storage.js'
 import { buildExportDocument, parseImportDocument } from '../import-export.js'
+import { normalizeGovsecPortfolioAfterLoad } from './normalize-govsec-portfolio-after-load.js'
 
 function createListWorkspace({
   rows,
@@ -631,22 +632,27 @@ function createListWorkspace({
           const raw = await file.text()
           const parsed = JSON.parse(raw)
           const imported = parseImportDocument(parsed)
+          const normalized = normalizeGovsecPortfolioAfterLoad(
+            imported.instrumentBundles,
+            normalizeListStatus(imported.listStatus || emptyListStatus()),
+            () => createFlowId('instrument'),
+            null
+          )
 
           setOneTimeFlows(imported.oneTimeFlows, { replace: true })
           setRecurringFlows(imported.recurringFlows, { replace: true })
-          setInstrumentBundles(imported.instrumentBundles, { replace: true })
+          setInstrumentBundles(normalized.bundles, { replace: true })
           clearIncludeSession()
-          const nextStatus = normalizeListStatus(imported.listStatus || emptyListStatus())
-          persistListStatus(nextStatus)
+          persistListStatus(normalized.listStatus)
           saveCashFlowList(ONE_TIME_STORAGE_KEY, imported.oneTimeFlows)
           saveCashFlowList(RECURRING_STORAGE_KEY, imported.recurringFlows)
-          saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, imported.instrumentBundles)
+          saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, normalized.bundles)
           localStorage.setItem(STORAGE_SCHEMA_VERSION_KEY, String(imported.schemaVersion))
 
           const importedRange = suggestRange([
             ...imported.oneTimeFlows.map((entry) => ({ date: entry.date })),
             ...imported.recurringFlows.map((entry) => ({ date: entry.startDate })),
-            ...imported.instrumentBundles.flatMap((bundle) =>
+            ...normalized.bundles.flatMap((bundle) =>
               (bundle.generatedFlows || []).map((flow) => ({
                 date: flow.date
               }))
@@ -657,7 +663,7 @@ function createListWorkspace({
 
           const extra = imported.warnings.length > 0 ? ` ${imported.warnings.join(' ')}` : ''
           setStorageStatus?.(
-            `Imported ${imported.oneTimeFlows.length} one-time, ${imported.recurringFlows.length} recurring, and ${imported.instrumentBundles.length} instrument bundles (schema v${imported.schemaVersion}).${extra}`,
+            `Imported ${imported.oneTimeFlows.length} one-time, ${imported.recurringFlows.length} recurring, and ${normalized.bundles.length} instrument bundles (schema v${imported.schemaVersion}).${extra}`,
             imported.warnings.length > 0 ? 'warning' : 'success'
           )
           rerender()

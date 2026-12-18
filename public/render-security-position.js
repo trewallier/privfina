@@ -224,21 +224,25 @@ export function appendSecurityPositionCard(
   const characteristic = formatSignedAmount(summary.amount, summary.direction, {
     fractionDigits: LIST_AMOUNT_FRACTION_DIGITS
   })
-  const folderExcluded = folder.included === false
+  const folderExcluded = Boolean(meta.folderExcluded) || folder.included === false
   const nestedClass = meta.nested ? ' is-nested' : ''
 
   const block = document.createElement('section')
   block.className = `flow-security-card${nestedClass}${folderExcluded ? ' is-folder-excluded' : ''}`
-  block.dataset.folderId = folder.id
   block.dataset.systemKey = folder.systemKey || ''
+  block.dataset.securityFolderId = folder.id
   // Membership is system-managed. Root securities are root landmarks; nested securities
-  // rely on the parent user-folder drop target (no membership drops onto the card).
-  if (!meta.parentFolderId) {
+  // advertise the parent user folder so item drops land in the parent and sibling
+  // securities can reorder via insert-before among folderChildOrder.
+  if (meta.parentFolderId) {
+    block.dataset.dropTarget = 'folder-security'
+    block.dataset.folderId = meta.parentFolderId
+    block.dataset.parentFolderId = meta.parentFolderId
+    block.dataset.dropIndex = String(Number.isInteger(meta.index) ? meta.index : 0)
+  } else {
+    block.dataset.folderId = folder.id
     block.dataset.dropTarget = 'root'
     block.dataset.dropIndex = String(rootIndex)
-  }
-  if (meta.parentFolderId) {
-    block.dataset.parentFolderId = meta.parentFolderId
   }
   block.dataset.rootIndex = String(rootIndex)
   block.dataset.securityPosition = '1'
@@ -300,19 +304,24 @@ export function appendSecurityPositionTableRows(
   const characteristic = formatSignedAmount(summary.amount, summary.direction, {
     fractionDigits: LIST_AMOUNT_FRACTION_DIGITS
   })
-  const folderExcluded = folder.included === false
+  const folderExcluded = Boolean(meta.folderExcluded) || folder.included === false
   const nestedClass = meta.nested ? ' is-nested' : ''
+  const amountClass =
+    summary.direction === 'outflow' || summary.amount < 0 ? 'is-outflow' : 'is-inflow'
 
   const header = document.createElement('tr')
   header.className = `flow-security-row${nestedClass}${folderExcluded ? ' is-folder-excluded' : ''}`
-  header.dataset.folderId = folder.id
   header.dataset.systemKey = folder.systemKey || ''
-  if (!meta.parentFolderId) {
+  header.dataset.securityFolderId = folder.id
+  if (meta.parentFolderId) {
+    header.dataset.dropTarget = 'folder-security'
+    header.dataset.folderId = meta.parentFolderId
+    header.dataset.parentFolderId = meta.parentFolderId
+    header.dataset.dropIndex = String(Number.isInteger(meta.index) ? meta.index : 0)
+  } else {
+    header.dataset.folderId = folder.id
     header.dataset.dropTarget = 'root'
     header.dataset.dropIndex = String(rootIndex)
-  }
-  if (meta.parentFolderId) {
-    header.dataset.parentFolderId = meta.parentFolderId
   }
   header.dataset.rootIndex = String(rootIndex)
   header.dataset.securityPosition = '1'
@@ -328,7 +337,7 @@ export function appendSecurityPositionTableRows(
     <td>
       <div class="security-position-amounts">
         <span class="security-face-amount">${escapeHtml(faceLabel)}</span>
-        <span class="security-characteristic-amount">${escapeHtml(characteristic)}</span>
+        <span class="security-characteristic-amount ${amountClass}">${escapeHtml(characteristic)}</span>
       </div>
     </td>
     <td>investment</td>

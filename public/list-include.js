@@ -1,32 +1,52 @@
 /**
  * Session include gates for configured-list chart filtering.
- * Item eyes and folder eyes are independent; nested items need both on.
+ * Item eyes and folder eyes are independent; nested items need every ancestor folder on.
  */
 
 /**
  * @param {boolean} itemIncluded
  * @param {string | null | undefined} folderId
  * @param {(folderId: string) => boolean} isFolderIncluded
+ * @param {(folderId: string) => string | null} [findParentFolderId]
  */
-function isEffectivelyIncluded(itemIncluded, folderId, isFolderIncluded) {
+function isEffectivelyIncluded(itemIncluded, folderId, isFolderIncluded, findParentFolderId) {
   if (!itemIncluded) {
     return false
   }
   if (!folderId) {
     return true
   }
-  return typeof isFolderIncluded === 'function' ? Boolean(isFolderIncluded(folderId)) : true
+  if (typeof isFolderIncluded !== 'function') {
+    return true
+  }
+  let current = folderId
+  const seen = new Set()
+  while (current) {
+    if (seen.has(current)) break
+    seen.add(current)
+    if (!isFolderIncluded(current)) {
+      return false
+    }
+    current =
+      typeof findParentFolderId === 'function' ? findParentFolderId(current) || null : null
+  }
+  return true
 }
 
 /**
  * Session-only include sets for flows and folders (not exported / not in listStatus).
- * @param {{ findFolderIdForItem?: (itemId: string) => string | null }} [options]
+ * @param {{
+ *   findFolderIdForItem?: (itemId: string) => string | null,
+ *   findParentFolderId?: (folderId: string) => string | null
+ * }} [options]
  */
 function createIncludeSession(options = {}) {
   const excludedFlowIds = new Set()
   const excludedFolderIds = new Set()
   const findFolderIdForItem =
     typeof options.findFolderIdForItem === 'function' ? options.findFolderIdForItem : () => null
+  const findParentFolderId =
+    typeof options.findParentFolderId === 'function' ? options.findParentFolderId : () => null
 
   function isFlowIncluded(id) {
     return !excludedFlowIds.has(id)
@@ -62,7 +82,12 @@ function createIncludeSession(options = {}) {
   }
 
   function isItemEffectivelyIncluded(id) {
-    return isEffectivelyIncluded(isFlowIncluded(id), findFolderIdForItem(id), isFolderIncluded)
+    return isEffectivelyIncluded(
+      isFlowIncluded(id),
+      findFolderIdForItem(id),
+      isFolderIncluded,
+      findParentFolderId
+    )
   }
 
   return {

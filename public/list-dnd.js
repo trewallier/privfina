@@ -88,7 +88,8 @@ function readDropTarget(element) {
   }
 
   const type = node.dataset.dropTarget
-  if (type === 'folder' || type === 'folder-item') {
+  // folder-security: nested systemKey card — keep sibling index (no Y refine among items).
+  if (type === 'folder' || type === 'folder-item' || type === 'folder-security') {
     return {
       type: 'folder',
       folderId: node.dataset.folderId,

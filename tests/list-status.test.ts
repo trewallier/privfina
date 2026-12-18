@@ -144,6 +144,24 @@ describe('list-status', () => {
     expect(status.rootOrder[0]).toEqual({ kind: 'folder', id: securityId })
   })
 
+  it('reorders nested securities with insert-before among folderChildOrder', () => {
+    let status = reconcileListStatus(emptyListStatus(), [])
+    status = createFolder(status, 'Állampapír')
+    const userFolderId = status.folders[0].id
+    status = createFolder(status, 'MÁK A', { systemKey: 'govsec:ktv:a' })
+    status = createFolder(status, 'MÁK B', { systemKey: 'govsec:ktv:b' })
+    status = createFolder(status, 'MÁK C', { systemKey: 'govsec:ktv:c' })
+    const [secA, secB, secC] = status.folders.slice(1).map((folder) => folder.id)
+
+    status = moveFolderToParent(status, secA, userFolderId)
+    status = moveFolderToParent(status, secB, userFolderId)
+    status = moveFolderToParent(status, secC, userFolderId)
+    expect(status.folderChildOrder[userFolderId]).toEqual([secA, secB, secC])
+
+    status = moveFolderToParent(status, secA, userFolderId, 2)
+    expect(status.folderChildOrder[userFolderId]).toEqual([secB, secA, secC])
+  })
+
   it('places duplicated items and folders immediately below the source', () => {
     let status = reconcileListStatus(emptyListStatus(), ['a', 'b', 'c'])
     status = placeItemAfter(status, 'dup', 'a')

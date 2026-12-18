@@ -29,6 +29,7 @@ describe('commercial investment default labels', () => {
   it('prefers selector short names over ÁKK series ids', () => {
     expect(seriesShortNameForLabel({ id: 'A270422B20', name: '2027/B' })).toBe('2027/B')
     expect(seriesShortNameForLabel('', 'A270422B20')).toBe('')
+    expect(seriesShortNameForLabel({ id: 'A270422B20', name: 'A270422B20' })).toBe('')
     expect(seriesShortNameForLabel({ id: 'D270331', name: 'D270331' })).toBe('D270331')
     expect(buildCommercialInvestmentDefaultLabel('MÁK', 'A270422B20')).toBe('MÁK')
   })

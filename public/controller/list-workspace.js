@@ -147,7 +147,11 @@ function createListWorkspace({
   }
 
   const includeSession = createIncludeSession({
-    findFolderIdForItem: (itemId) => findItemLocation(getListStatus(), itemId)?.folderId || null
+    findFolderIdForItem: (itemId) => findItemLocation(getListStatus(), itemId)?.folderId || null,
+    findParentFolderId: (folderId) => {
+      const folder = getListStatus().folders.find((entry) => entry.id === folderId)
+      return folder?.parentFolderId || null
+    }
   })
   const {
     isFlowIncluded,
@@ -252,11 +256,19 @@ function createListWorkspace({
             (entry) => entry.id === target.folderId
           )
           if (targetFolder && !targetFolder.systemKey) {
-            persistListStatus(moveFolderToParent(getListStatus(), payload.id, target.folderId))
+            // Nested security cards advertise the parent user folder + sibling index.
+            persistListStatus(
+              moveFolderToParent(
+                getListStatus(),
+                payload.id,
+                target.folderId,
+                Number.isInteger(target.index) ? target.index : null
+              )
+            )
             rerender()
             return
           }
-          // Dropping onto another security: keep beside it at the same level.
+          // Dropping onto another security card surface that still exposes its own id.
           if (targetFolder?.systemKey) {
             const parentId = targetFolder.parentFolderId || null
             if (parentId) {

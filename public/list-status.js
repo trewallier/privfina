@@ -418,6 +418,14 @@ function moveFolderToParent(listStatus, folderId, parentFolderId, toIndex = null
   }
 
   let nextFolderChildOrder = { ...(status.folderChildOrder || {}) }
+  const previousParentId = folder.parentFolderId || null
+  const previousSiblingIndex = previousParentId
+    ? (nextFolderChildOrder[previousParentId] || []).indexOf(folderId)
+    : -1
+  const previousRootIndex = status.rootOrder.findIndex(
+    (entry) => entry.kind === 'folder' && entry.id === folderId
+  )
+
   // Remove from any current parent child list.
   for (const [pid, childIds] of Object.entries(nextFolderChildOrder)) {
     nextFolderChildOrder[pid] = childIds.filter((id) => id !== folderId)
@@ -440,6 +448,15 @@ function moveFolderToParent(listStatus, folderId, parentFolderId, toIndex = null
     const siblings = [...(nextFolderChildOrder[parentId] || [])]
     let index =
       Number.isInteger(toIndex) && toIndex >= 0 ? Math.min(toIndex, siblings.length) : siblings.length
+    // Same-parent reorder: insert-before index was measured before removal.
+    if (
+      previousParentId === parentId &&
+      previousSiblingIndex >= 0 &&
+      Number.isInteger(toIndex) &&
+      previousSiblingIndex < toIndex
+    ) {
+      index = Math.max(0, index - 1)
+    }
     siblings.splice(index, 0, folderId)
     nextFolderChildOrder[parentId] = siblings
   } else {
@@ -447,6 +464,9 @@ function moveFolderToParent(listStatus, folderId, parentFolderId, toIndex = null
       Number.isInteger(toIndex) && toIndex >= 0
         ? Math.min(toIndex, nextRootOrder.length)
         : nextRootOrder.length
+    if (previousRootIndex >= 0 && Number.isInteger(toIndex) && previousRootIndex < toIndex) {
+      index = Math.max(0, index - 1)
+    }
     nextRootOrder.splice(index, 0, { kind: 'folder', id: folderId })
   }
 

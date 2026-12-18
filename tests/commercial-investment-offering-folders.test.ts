@@ -61,4 +61,30 @@ describe('govsec offering auto-folders (ADR 0059)', () => {
       })
     ).toBe(2)
   })
+
+  it('prunes empty auto-folders when no offering legs remain', () => {
+    const seeded = reconcileGovsecOfferingFolders(
+      [
+        {
+          id: 'buy-1',
+          instrumentType: 'investment',
+          config: {
+            marketFamily: 'pmap',
+            marketSeriesId: 'A270324I22',
+            marketSeriesName: '2027/I',
+            principal: 100_000
+          }
+        }
+      ],
+      emptyListStatus()
+    )
+    expect(seeded.folders.some((entry) => entry.systemKey === 'govsec:pmap:A270324I22')).toBe(
+      true
+    )
+
+    const pruned = reconcileGovsecOfferingFolders([], seeded)
+    expect(pruned.folders.some((entry) => entry.systemKey === 'govsec:pmap:A270324I22')).toBe(
+      false
+    )
+  })
 })

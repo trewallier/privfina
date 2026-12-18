@@ -3,6 +3,7 @@
  */
 import {
   createFolder,
+  deleteFolder,
   findItemLocation,
   moveItem,
   normalizeListStatus
@@ -65,6 +66,13 @@ export function reconcileGovsecOfferingFolders(instrumentBundles, listStatus) {
         folderId: folder.id,
         index: (status.folderItemOrder[folder.id] || []).length
       })
+    }
+  }
+
+  // Drop empty auto-folders whose offering no longer has any legs.
+  for (const folder of [...status.folders]) {
+    if (folder.systemKey && !byKey.has(folder.systemKey)) {
+      status = deleteFolder(status, folder.id)
     }
   }
 

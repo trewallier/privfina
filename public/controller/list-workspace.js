@@ -51,6 +51,12 @@ import {
 } from '../storage.js'
 import { buildExportDocument, parseImportDocument } from '../import-export.js'
 import { normalizeGovsecPortfolioAfterLoad } from './normalize-govsec-portfolio-after-load.js'
+import {
+  bundlesForGovsecPosition,
+  govsecPositionKey,
+  reconcileGovsecPositionBundles
+} from './commercial-investment-position.js'
+import { reconcileGovsecOfferingFolders } from './commercial-investment-offering-folders.js'
 
 function createListWorkspace({
   rows,
@@ -372,10 +378,22 @@ function createListWorkspace({
           return
         }
 
+        const removed = getInstrumentBundles().find((bundle) => bundle.id === id)
         const next = removeFlowById(getInstrumentBundles(), id)
+        let nextStatus = removeItemFromStatus(getListStatus(), id)
+        if (removed?.instrumentType === 'investment') {
+          const key = govsecPositionKey(removed.config)
+          if (key) {
+            const siblings = bundlesForGovsecPosition(next, key)
+            if (siblings.length > 0) {
+              reconcileGovsecPositionBundles(siblings, null)
+            }
+          }
+          nextStatus = reconcileGovsecOfferingFolders(next, nextStatus)
+        }
         setInstrumentBundles(next, { replace: true })
         forgetFlow(id)
-        persistListStatus(removeItemFromStatus(getListStatus(), id))
+        persistListStatus(nextStatus)
         saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, next)
 
         if (isEditingSalary?.(id)) {

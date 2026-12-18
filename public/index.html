@@ -3242,7 +3242,23 @@
                           <input id="commercial-investment-sale-date" name="saleDate" type="date" />
                           <div id="commercial-investment-sale-date-help" class="field-help" hidden>
                             <button type="button" class="field-help-close" data-help-close="commercial-investment-sale-date-help" aria-label="Close">x</button>
-                            <p>Optional secondary-market exit before maturity. Settlement uses the next HU-VIBER business day when the picked day is closed. Cash flows after settle are removed and replaced by one sale inflow at the applicable bid (MÁP Plusz uses nettó 100% in the post-kamatjuttatás window). Not available for Babakötvény.</p>
+                            <p>Optional secondary-market exit before maturity. Settlement uses the next HU-VIBER business day when the picked day is closed. Sold face may be a denomination-aligned partial of the offering position; remaining face keeps later coupons/principal. Not available for Babakötvény.</p>
+                          </div>
+                        </label>
+                        <label id="commercial-investment-sale-face-wrap">
+                          <span class="label-title"><span class="field-label">Face value sold</span> <button type="button" class="info-chip" data-help-button="commercial-investment-sale-face-help" aria-label="Face value sold help">i</button></span>
+                          <input id="commercial-investment-sale-face" name="saleFaceHuf" class="money-amount" type="text" inputmode="decimal" />
+                          <div id="commercial-investment-sale-face-help" class="field-help" hidden>
+                            <button type="button" class="field-help-close" data-help-close="commercial-investment-sale-face-help" aria-label="Close">x</button>
+                            <p>Face amount to sell (must be a multiple of the product denomination). May span multiple buys of this offering up to the available balance as of settle.</p>
+                          </div>
+                        </label>
+                        <label id="commercial-investment-sale-all-wrap" class="checkbox-inline">
+                          <span class="label-title"><span class="field-label">Sell all remaining</span> <button type="button" class="info-chip" data-help-button="commercial-investment-sale-all-help" aria-label="Sell all remaining help">i</button></span>
+                          <input id="commercial-investment-sale-all" name="saleAllRemainingBound" type="checkbox" />
+                          <div id="commercial-investment-sale-all-help" class="field-help" hidden>
+                            <button type="button" class="field-help-close" data-help-close="commercial-investment-sale-all-help" aria-label="Close">x</button>
+                            <p>Bind sold face to the available offering balance as of the settle date. Recomputes when earlier buys or sells change.</p>
                           </div>
                         </label>
                         <label id="commercial-investment-sale-settle-preview-wrap">
@@ -3258,7 +3274,7 @@
                           <input id="commercial-investment-sale-price-preview" class="money-amount" type="text" readonly />
                           <div id="commercial-investment-sale-price-preview-help" class="field-help" hidden>
                             <button type="button" class="field-help-close" data-help-close="commercial-investment-sale-price-preview-help" aria-label="Close">x</button>
-                            <p>Calculated sale proceeds on the settlement date from published bid (or MÁP Plusz nettó 100% inside the post-kamatjuttatás window), including accrued where the product buy model is dirty.</p>
+                            <p>Calculated sale proceeds on the settlement date from published bid (or MÁP Plusz nettó 100% inside the post-kamatjuttatás window), including accrued where the product buy model is dirty. Output only — sold face is the input.</p>
                           </div>
                         </label>
                       </div>

@@ -69,6 +69,13 @@ function prepaymentFeesForCommercialLoan(productCode) {
  * @param {Record<string, unknown>} config
  */
 function resolveInvestmentFaceHuf(config) {
+  if (String(config?.legKind || '') === 'premature-sale') {
+    return null
+  }
+  const remaining = Number(config?.remainingFaceHuf)
+  if (Number.isFinite(remaining) && remaining >= 0) {
+    return remaining > 0 ? remaining : null
+  }
   const face = Number(config?.principal)
   return Number.isFinite(face) && face > 0 ? face : null
 }
@@ -233,15 +240,19 @@ export function buildPositionValueItems({
             : quoteFilesByBundleId?.[bundle.id]
         const faceHuf = resolveInvestmentFaceHuf(config)
         const maturityIso = String(config.dueDate || config.maturityDate || '').trim() || null
+        const remainingFace = resolveInvestmentFaceHuf(config)
+        // Stop marks when remaining face is 0; do not treat partial sells as full exit via saleSettleDate on buys.
         const saleSettleDate =
-          String(config.saleSettleDate || config.saleDate || '').trim() || null
+          remainingFace == null
+            ? String(config.saleSettleDate || config.saleDate || '').trim() || null
+            : null
         items.push({
           id: bundle.id,
           kind: 'commercial-investment',
           cashFlows,
           getInvestmentMarkHuf: createInvestmentMarkInjector({
             quotesFile: quoteFiles || null,
-            faceHuf,
+            faceHuf: remainingFace ?? faceHuf,
             maturityIso,
             cashFlows,
             saleSettleDate

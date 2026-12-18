@@ -7,6 +7,7 @@ import {
   buildPositionValueSeries,
   mergePositionValueIntoCumulativeSeries
 } from '@finance_engine/instruments/position_value'
+import { hasPrematureSaleThrough } from '@finance_engine/browser'
 import { expandRecurringFlowsCached } from '../flows.js'
 import { sharedEvalResultCache } from '../eval-cache.js'
 import { getCommercialLoanCommercialBlocks } from './commercial-loan-commercial-blocks.js'
@@ -103,6 +104,13 @@ export function hasTerminalRedemptionThrough(cashFlows, asOfIso, faceHuf) {
 }
 
 /**
+ * ADR 0058: thin re-export of engine `hasPrematureSaleThrough` for chart callers.
+ */
+export function hasPrematureSaleExitThrough(cashFlows, asOfIso, saleSettleDate = null) {
+  return hasPrematureSaleThrough(cashFlows || [], asOfIso, saleSettleDate)
+}
+
+/**
  * @param {{
  *   quotesFile?: { cols?: string[], rows?: unknown[][] }|null,
  *   faceHuf?: number|null,
@@ -115,13 +123,17 @@ export function createInvestmentMarkInjector({
   quotesFile = null,
   faceHuf = null,
   maturityIso = null,
-  cashFlows = null
+  cashFlows = null,
+  saleSettleDate = null
 } = {}) {
   return (asOfIso) => {
     if (!asOfIso || faceHuf == null || !Number.isFinite(faceHuf)) {
       return null
     }
     if (maturityIso && String(asOfIso) >= String(maturityIso)) {
+      return null
+    }
+    if (hasPrematureSaleExitThrough(cashFlows, asOfIso, saleSettleDate)) {
       return null
     }
     if (hasTerminalRedemptionThrough(cashFlows, asOfIso, faceHuf)) {
@@ -221,6 +233,8 @@ export function buildPositionValueItems({
             : quoteFilesByBundleId?.[bundle.id]
         const faceHuf = resolveInvestmentFaceHuf(config)
         const maturityIso = String(config.dueDate || config.maturityDate || '').trim() || null
+        const saleSettleDate =
+          String(config.saleSettleDate || config.saleDate || '').trim() || null
         items.push({
           id: bundle.id,
           kind: 'commercial-investment',
@@ -229,7 +243,8 @@ export function buildPositionValueItems({
             quotesFile: quoteFiles || null,
             faceHuf,
             maturityIso,
-            cashFlows
+            cashFlows,
+            saleSettleDate
           })
         })
         continue

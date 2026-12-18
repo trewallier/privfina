@@ -1500,6 +1500,47 @@
         letter-spacing: 0.04em;
       }
 
+      details.commercial-investment-sale-section {
+        margin: 12px 0 4px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface);
+        overflow: clip;
+      }
+
+      details.commercial-investment-sale-section > summary {
+        list-style: none;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 10px 12px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        user-select: none;
+      }
+
+      details.commercial-investment-sale-section > summary::-webkit-details-marker {
+        display: none;
+      }
+
+      details.commercial-investment-sale-section > summary .sale-section-chevron {
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+
+      details.commercial-investment-sale-section[open] > summary {
+        border-bottom: 1px solid var(--border);
+      }
+
+      details.commercial-investment-sale-section .sale-section-body {
+        padding: 10px 12px 12px;
+      }
+
       .flow-card-list {
         display: none;
         margin-top: 8px;
@@ -3188,6 +3229,43 @@
                       </div>
                     </label>
                   </div>
+
+                  <details id="commercial-investment-sale-section" class="commercial-investment-sale-section" hidden>
+                    <summary>
+                      <span class="sale-section-title">Premature sell</span>
+                      <span class="sale-section-chevron" aria-hidden="true">▶</span>
+                    </summary>
+                    <div class="sale-section-body">
+                      <div id="commercial-investment-sale-row" class="row">
+                        <label id="commercial-investment-sale-date-wrap">
+                          <span class="label-title"><span class="field-label">Premature sell date</span> <button type="button" class="info-chip" data-help-button="commercial-investment-sale-date-help" aria-label="Premature sell date help">i</button></span>
+                          <input id="commercial-investment-sale-date" name="saleDate" type="date" />
+                          <div id="commercial-investment-sale-date-help" class="field-help" hidden>
+                            <button type="button" class="field-help-close" data-help-close="commercial-investment-sale-date-help" aria-label="Close">x</button>
+                            <p>Optional secondary-market exit before maturity. Settlement uses the next HU-VIBER business day when the picked day is closed. Cash flows after settle are removed and replaced by one sale inflow at the applicable bid (MÁP Plusz uses nettó 100% in the post-kamatjuttatás window). Not available for Babakötvény.</p>
+                          </div>
+                        </label>
+                        <label id="commercial-investment-sale-settle-preview-wrap">
+                          <span class="label-title"><span class="field-label">Settlement date</span> <button type="button" class="info-chip" data-help-button="commercial-investment-sale-settle-preview-help" aria-label="Settlement date help">i</button></span>
+                          <input id="commercial-investment-sale-settle-preview" type="text" readonly />
+                          <div id="commercial-investment-sale-settle-preview-help" class="field-help" hidden>
+                            <button type="button" class="field-help-close" data-help-close="commercial-investment-sale-settle-preview-help" aria-label="Close">x</button>
+                            <p>Calculated HU-VIBER settlement date (following roll when the sell date is not a business day).</p>
+                          </div>
+                        </label>
+                        <label id="commercial-investment-sale-price-preview-wrap">
+                          <span class="label-title"><span class="field-label">Sell price</span> <button type="button" class="info-chip" data-help-button="commercial-investment-sale-price-preview-help" aria-label="Sell price help">i</button></span>
+                          <input id="commercial-investment-sale-price-preview" class="money-amount" type="text" readonly />
+                          <div id="commercial-investment-sale-price-preview-help" class="field-help" hidden>
+                            <button type="button" class="field-help-close" data-help-close="commercial-investment-sale-price-preview-help" aria-label="Close">x</button>
+                            <p>Calculated sale proceeds on the settlement date from published bid (or MÁP Plusz nettó 100% inside the post-kamatjuttatás window), including accrued where the product buy model is dirty.</p>
+                          </div>
+                        </label>
+                      </div>
+                      <p id="commercial-investment-sale-hint" class="field-help-static" hidden></p>
+                    </div>
+                  </details>
+
                   <div id="commercial-investment-form-status" aria-live="polite" hidden></div>
                   <div class="actions">
                     <button id="commercial-investment-submit" class="primary" type="submit">Add Commercial Investment</button>

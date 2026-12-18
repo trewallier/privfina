@@ -135,6 +135,7 @@ assumptions:
   - When a couponSchedule is supplied (including from published market coupons autofill), periods without a published rate (and schedule gaps) do not invent cash flows; without a schedule the path holds the flat yearly rate through maturity.
   - Principal is repaid at maturity in one amount (redemption equals principal).
   - The issuer does not redeem PMAP before maturity.
+  - "Premature investor sale (ADR 0058): optional commercial saleDate; settle on that day if HU-VIBER business day else the next; truncate later flows; dirty sale inflow = face × published bid/100 + engine accrued as of settle (never invent a bid)."
   - Primary-market acquisition is limited to natural persons.
   - Collateral-purpose transfer is out of scope and restricted by the official product rules.
   - Using `refs/inflation.json` plus a published premium for verification remains future optional work.

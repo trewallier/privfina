@@ -122,6 +122,7 @@ assumptions:
   - Annualized yield uses finance_engine day-count helpers; dayCountConvention selects the year denominator (default 360).
   - The issuer does not redeem DKJ before maturity.
   - Secondary-market pricing and series-level auction data come from published market JSON when available.
+  - "Premature investor sale (ADR 0058): optional commercial saleDate; settle on that day if HU-VIBER business day else the next; truncate later flows; one sale inflow = face × published bid/100 on settle (never invent a bid)."
   - Breaking input contract vs pre-ADR-0038 shapes is stamped as specVersion v2alpha2.
 
 ui:

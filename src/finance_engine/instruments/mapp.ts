@@ -291,6 +291,75 @@ function periodRatePctForPayment(args: {
 }
 
 /**
+ * Intermediate kamatjuttatás payment dates (exclude maturity kamatfizetés).
+ * Used for ADR 0058 net-par sale windows — series/market rule, so do **not**
+ * filter by purchaseDate (mid-window purchases still sit in the active window).
+ */
+export function listMappIntermediateKamatjuttatasDatesIso(specInputs: MappSpecInputs): string[] {
+  const maturityDateIso = requireIso(specInputs.maturityDate, 'maturityDate')
+  // purchaseDate is required on the spec for other paths; validate but ignore for windows.
+  requireIso(specInputs.purchaseDate, 'purchaseDate')
+  const paymentDates = listMappPaymentDatesIso(specInputs)
+  return paymentDates.filter((paymentIso, index) => {
+    const isMaturityPayment = paymentIso === maturityDateIso || index === paymentDates.length - 1
+    return !(isMaturityPayment && paymentIso >= maturityDateIso)
+  })
+}
+
+/**
+ * Compounded face after in-kind kamatjuttatás payments on or before `asOfIso`
+ * (ADR 0058 premature-sale pricing). Does not apply the maturity HUF coupon.
+ */
+export function resolveMappCompoundedFaceAsOf(
+  specInputs: MappSpecInputs,
+  asOfIso: string,
+  annualCouponRatePct?: number
+): number {
+  const issueDateIso = requireIso(specInputs.issueDate, 'issueDate')
+  const maturityDateIso = requireIso(specInputs.maturityDate, 'maturityDate')
+  const purchaseDateIso = requireIso(specInputs.purchaseDate, 'purchaseDate')
+  requireIso(asOfIso, 'asOfIso')
+  const frequencyMonths = normalizeMappCouponFrequencyMonths(specInputs.couponFrequencyMonths)
+  const firstCouponDateIso = resolveFirstCouponDateIso(specInputs, frequencyMonths)
+  let face = ensureNonNegativeNumber(specInputs.principal, 'principal')
+  const schedule = Array.isArray(specInputs.couponSchedule) ? specInputs.couponSchedule : []
+  const scheduleActive = schedule.length > 0
+  const fallbackAnnual =
+    annualCouponRatePct != null
+      ? ensureNonNegativeNumber(annualCouponRatePct, 'annualCouponRatePct')
+      : deriveMappRateOutputs(specInputs).annualCouponRatePct
+
+  const paymentDates = listMappPaymentDatesIso(specInputs)
+  for (let i = 0; i < paymentDates.length; i += 1) {
+    const paymentIso = paymentDates[i]
+    if (paymentIso < purchaseDateIso) continue
+    if (paymentIso > asOfIso) break
+
+    const gp = periodRatePctForPayment({
+      paymentIso,
+      isFirstPayment: paymentIso === firstCouponDateIso,
+      annualRatePct: fallbackAnnual,
+      issueDateIso,
+      firstCouponDateIso,
+      frequencyMonths,
+      schedule,
+      scheduleActive,
+      fallbackAnnualRatePct: fallbackAnnual
+    })
+    if (gp == null) continue
+
+    const couponAmount = (face * gp) / 100
+    const isMaturityPayment = paymentIso === maturityDateIso || i === paymentDates.length - 1
+    if (isMaturityPayment && paymentIso >= maturityDateIso) {
+      break
+    }
+    face += couponAmount
+  }
+
+  return face
+}
+
+/**
  * Customer cash flows: purchase outflow; intermediate kamatjuttatás compounds
  * face with no HUF inflow; maturity pays HUF coupon on compounded face + redemption.
  */

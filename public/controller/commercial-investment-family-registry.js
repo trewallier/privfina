@@ -83,6 +83,14 @@ import {
   populateCouponBearingEditFields
 } from './commercial-investment-coupon-profile.js'
 import { formatMoneyAmount as formatMoneyAmountDefault } from './money-format.js'
+import {
+  resolveBmapEarlySaleFaceAndAccrued,
+  resolveDkjEarlySaleFaceAndAccrued,
+  resolveFixmapEarlySaleFaceAndAccrued,
+  resolveKtvEarlySaleFaceAndAccrued,
+  resolveMappEarlySaleFaceAndAccrued,
+  resolvePmapEarlySaleFaceAndAccrued
+} from './commercial-investment-early-sale-face.js'
 
 const WHOLE_FORINT = Object.freeze({ fractionDigits: 0 })
 
@@ -113,6 +121,9 @@ registerCommercialInvestmentFamily({
   composerProfile: 'discount',
   hostWrapId: 'investment-dkj-wrap',
   migrationStatus: 'fully-spec-backed',
+  supportsPrematureSale: true,
+  earlySalePriceModel: 'clean-bid',
+  resolveEarlySaleFaceAndAccrued: resolveDkjEarlySaleFaceAndAccrued,
   discountYieldPreview: true,
   discountCurrentValuePreview: true,
   inflationSchedulePreview: false,
@@ -221,6 +232,9 @@ function registerCouponBearingFamily({
   migrationStatus = 'fully-spec-backed',
   /** @type {'fixed'|'stepped'|'reset'} */
   couponRateSemantics = 'fixed',
+  supportsPrematureSale = true,
+  earlySalePriceModel = 'dirty-bid-plus-accrued',
+  resolveEarlySaleFaceAndAccrued = null,
   productSpec,
   applySpecToForm,
   setFieldVisibility,
@@ -238,6 +252,9 @@ function registerCouponBearingFamily({
     composerProfile: 'coupon-bearing',
     hostWrapId: `investment-${prefix}-wrap`,
     migrationStatus,
+    supportsPrematureSale,
+    earlySalePriceModel,
+    resolveEarlySaleFaceAndAccrued,
     discountYieldPreview,
     discountCurrentValuePreview,
     inflationSchedulePreview,
@@ -275,6 +292,7 @@ registerCouponBearingFamily({
   productCode: 'pmap',
   inflationSchedulePreview: true,
   couponRateSemantics: 'reset',
+  resolveEarlySaleFaceAndAccrued: resolvePmapEarlySaleFaceAndAccrued,
   productSpec: PMAP_PRODUCT_SPEC,
   applySpecToForm({ form, box, setAmountDefaultIfEmpty = false } = {}) {
     applyPmapSpecToForm({
@@ -300,6 +318,7 @@ registerCouponBearingFamily({
 registerCouponBearingFamily({
   productCode: 'bmap',
   couponRateSemantics: 'reset',
+  resolveEarlySaleFaceAndAccrued: resolveBmapEarlySaleFaceAndAccrued,
   productSpec: BMAP_PRODUCT_SPEC,
   applySpecToForm({ form, box, setAmountDefaultIfEmpty = false } = {}) {
     applyBmapSpecToForm({
@@ -334,6 +353,7 @@ registerCouponBearingFamily({
   productCode: 'fixmap',
   inflationSchedulePreview: true,
   couponRateSemantics: 'stepped',
+  resolveEarlySaleFaceAndAccrued: resolveFixmapEarlySaleFaceAndAccrued,
   productSpec: FIXMAP_PRODUCT_SPEC,
   applySpecToForm({ form, box, setAmountDefaultIfEmpty = false } = {}) {
     applyFixmapSpecToForm({
@@ -360,6 +380,8 @@ registerCouponBearingFamily({
   inflationSchedulePreview: true,
   couponRateSemantics: 'stepped',
   migrationStatus: 'fully-spec-backed',
+  earlySalePriceModel: 'mapp-window-or-dirty-bid',
+  resolveEarlySaleFaceAndAccrued: resolveMappEarlySaleFaceAndAccrued,
   productSpec: MAPP_PRODUCT_SPEC,
   marketableRequiredFields: Object.freeze([
     ...COUPON_BEARING_MARKETABLE_REQUIRED_FIELDS,
@@ -389,6 +411,7 @@ registerCouponBearingFamily({
   productCode: 'baba',
   inflationSchedulePreview: true,
   migrationStatus: 'fully-spec-backed',
+  supportsPrematureSale: false,
   productSpec: BABA_PRODUCT_SPEC,
   applySpecToForm({ form, box, setAmountDefaultIfEmpty = false } = {}) {
     applyBabaSpecToForm({
@@ -414,6 +437,7 @@ registerCouponBearingFamily({
   productCode: 'ktv',
   inflationSchedulePreview: true,
   migrationStatus: 'fully-spec-backed',
+  resolveEarlySaleFaceAndAccrued: resolveKtvEarlySaleFaceAndAccrued,
   productSpec: KTV_PRODUCT_SPEC,
   marketableRequiredFields: Object.freeze([
     ...COUPON_BEARING_MARKETABLE_REQUIRED_FIELDS,

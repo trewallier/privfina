@@ -10,10 +10,14 @@ This specification models MÁP Plusz from the ÁKK Ismertető / nyilvános aján
 
 This iteration excludes:
 - Series-level registry authorship (market-data ingest owns published series)
-- Secondary-market operations beyond consuming published quotes
-- Kamatjuttatást Követő Vételi Időszak / early investor sale windows and issuer early call
+- Issuer early call
+- Collateral-purpose transfer
 - Tax or withholding treatment
 - Fabricating year-partitioned coupon bands from kamatok min–max display rows alone (ADR 0053: ISSUE PDF **Éves kamat** ladder is the commercial coupon source of truth when transcribed; kamatok dual rows do not win over that ladder)
+
+## Premature sale (ADR 0058)
+
+Commercial composer may set an optional premature sell date. Settlement rolls to the next HU-VIBER business day when needed. Inside each post-kamatjuttatás **Kamatjuttatást Követő Vételi Időszak** (5 munkanap; Saturday-as-workday excluded), sale proceeds are **nettó 100%** (compounded face + accrued). Outside that window, dirty proceeds use published WebKincstár **bid** on the compounded face plus accrued.
 
 ## Worked Examples
 
@@ -21,3 +25,5 @@ The examples in this folder are executable acceptance criteria for the specifica
 
 - `nominal-case` / `stepped-coupon-case` / `mid-period-after-coupon-case` — newer annual-pay shape aligned to 2031/M6 dates
 - `semi-annual-legacy-case` — older semi-annual cadence (`couponFrequencyMonths: 6`)
+
+Premature-sale nettó-100% vs outside-window dirty proceeds are locked by engine/adapter goldens (`tests/early-sale.test.ts`, `tests/commercial-investment-early-sale.test.ts`) rather than a YAML example in this folder — see ADR 0058 and the assumptions on `product.yaml`.

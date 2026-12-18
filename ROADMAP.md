@@ -242,6 +242,22 @@ Out of scope for §5g
 - Multi-account model (§5c).
 - Changing the meaning of the existing total-amount series.
 
+#### 5h) Commercial investment premature sell (ADR 0058)
+Goal: let users configure an optional premature sell date on commercial government securities so cash flows and list net P/L match a secondary-market exit (including MÁPP’s post-kamatjuttatás nettó-100% window).
+
+Constraints
+- Commercial govsec only (DKJ / PMÁP / BMÁP / FixMÁP / MÁPP / MÁK); exclude Babakötvény and home-savings; do not execute simplified pedagogical `saleDate`/`saleValue`.
+- Specs + ADR first; math in `src/finance_engine/` (no product-code branches in core generators).
+- Never invent WebKincstár bids; settle via HU-VIBER following roll.
+
+Plan slices
+- [x] Product YAML / ROADMAP / spec / DESIGN + ADR 0058 (MÁPP 5-munkanap net-par window rules).
+- [x] Engine: settle roll, flow truncation, parameterized proceeds, MÁPP window + compounded face; unit tests.
+- [x] Commercial composer sale-date UI + save-time apply; configured-list sell date + net P/L; position-value stop after sale inflow.
+
+Out of scope for §5h
+- Tax/withholding on sale; issuer early call; collateral-purpose transfer; Babakötvény buyback; home-savings early-sell product math.
+
 ### 6) Platform, Data Integrations, And Operations
 - [x] v1: external data fetch adapter — browser loads GitHub-hosted published market JSON via §6b SPA loader (ADR 0034); not live ÁKK
 
@@ -699,7 +715,7 @@ Plan slices (implement in order; each slice should stay PR-sized)
 - [x] Acceptance: check off §6n; live `workflow_dispatch` cutover note (tip calendar lists six reports).
 
 Out of scope for §6n
-- Historical backfill (§6m); SPA composer changes; synthesizing 100+accrued asks; early-sell/`bid` product math.
+- Historical backfill (§6m); SPA composer changes; synthesizing 100+accrued asks; early-sell/`bid` product math (premature-sale cash flows live under §5h / ADR 0058).
 
 #### 6o) MNB BUBOR refs — bubor2.xls (ADR 0045)
 Goal: publish official BUBOR fixings from MNB `bubor2.xls` into `data/market/v2/refs/bubor.json` in the **same** scheduled Actions run as KSH inflation, with **full history on first tip** and append-only merges thereafter (hard fail on historical revisions), so later slices can drive FLOAT / index consumers without inventing coupon rates (ADR 0044).

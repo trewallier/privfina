@@ -17,7 +17,7 @@ referenceIndex: absent
 offeringPriceModel: par-plus-accrued-interest
 earlyRedemptionByIssuer: false
 investorEligibility: Primary-market acquisition is limited to natural persons.
-transferRestrictions: Collateral-purpose transfer and early investor redemption are out of scope for this iteration and restricted by official MÁP Plusz product rules.
+transferRestrictions: Collateral-purpose transfer remains out of scope. Investor secondary sale (premature sell) is modeled per ADR 0058 — market bid outside the post-kamatjuttatás net-par window; nettó 100% (compounded face + accrued) inside that window.
 
 inputs:
   - name: principal
@@ -143,7 +143,9 @@ assumptions:
   - issueDate is the sole series/holding anchor when coupon schedule / firstCouponDate are absent.
   - The first coupon period may be longer or shorter than one regular frequency period.
   - When a couponSchedule is supplied (including from published market coupons autofill), periods without a published rate (and schedule gaps) do not invent cash flows; without a schedule the path holds the flat yearly rate through maturity.
-  - Early investor secondary sale windows (including Kamatjuttatást Követő Vételi Időszak at net 100%) and issuer early call are out of scope for this iteration.
+  - "Premature investor sale (ADR 0058): optional commercial saleDate; settle on that day if HU-VIBER business day else the next business day; truncate later HUF flows; one sale inflow at settle. Face for pricing is the compounded principal after in-kind kamatjuttatás through settle."
+  - "Kamatjuttatást Követő Vételi Időszak: the 5 munkanap immediately after each intermediate kamatjuttatás (HU-VIBER business days; Saturday-as-workday excluded from the count). Deals settled in that window use nettó 100% — dirty proceeds = compounded face + accrued as of settle (Ismertető ACT/ACT). Outside the window, dirty proceeds = compoundedFace × published WebKincstár bid/100 + accrued. Never invent a bid."
+  - Issuer early call remains out of scope for this iteration.
   - Primary-market acquisition is limited to natural persons.
   - Collateral-purpose transfer is out of scope and restricted by the official product rules.
   - Nyomdai MÁP Plusz shares this family code (mapp); market routing already folds nyomdai variants into mapp.

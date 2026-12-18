@@ -4,6 +4,7 @@ import { resolve } from 'path'
 import {
   buildPositionValueItems,
   createInvestmentMarkInjector,
+  hasPrematureSaleExitThrough,
   hasTerminalRedemptionThrough,
   mergePositionValueSeries
 } from '../public/controller/position-value-chart.js'
@@ -28,6 +29,32 @@ describe('position-value chart adapter', () => {
     expect(findQuoteOnOrBefore(quotesFixture, '2026-11-01')?.date).toBe('2026-10-31')
     expect(mark('2026-12-23')).toBeNull()
     expect(mark('2026-10-30')).toBeNull()
+  })
+
+  it('skips marks after a premature sale settle even when proceeds ≠ face', () => {
+    const cashFlows = [
+      {
+        date: '2026-10-01',
+        amount: 990_000,
+        direction: CashFlowDirection.Outflow
+      },
+      {
+        date: '2026-11-10',
+        amount: 995_000,
+        direction: CashFlowDirection.Inflow,
+        description: 'Premature sale'
+      }
+    ]
+    expect(hasPrematureSaleExitThrough(cashFlows, '2026-11-10')).toBe(true)
+    const mark = createInvestmentMarkInjector({
+      quotesFile: quotesFixture,
+      faceHuf: 1_000_000,
+      maturityIso: '2026-12-23',
+      cashFlows,
+      saleSettleDate: '2026-11-10'
+    })
+    expect(mark('2026-11-02')).toBeCloseTo(991_502, 0)
+    expect(mark('2026-11-10')).toBeNull()
   })
 
   it('skips marks after a terminal face redemption inflow even without maturityIso', () => {

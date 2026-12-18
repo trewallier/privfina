@@ -3,11 +3,19 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { CashFlowDirection } from '../src/finance_engine/models'
 import {
+  deriveMappAccruedInterestAmount,
+  derivePmapAccruedInterestAmount,
+  resolveMappCompoundedFaceAsOf,
+  resolveSaleProceedsHuf
+} from '../src/finance_engine/browser'
+import { businessCalendarFromYearBlocks } from '../src/finance_engine/date_utils'
+import {
   applyCommercialPrematureSaleToBundle,
   assertPrematureSaleDateBounds,
   commercialFamilySupportsPrematureSale,
   resolveCommercialPrematureSalePreview
 } from '../public/controller/commercial-investment-early-sale.js'
+import { getCommercialInvestmentFamily } from '../public/controller/commercial-investment-family-registry.js'
 
 const quotesFixture = JSON.parse(
   readFileSync(
@@ -15,6 +23,12 @@ const quotesFixture = JSON.parse(
     'utf8'
   )
 )
+
+const CAL_2027_FILE = {
+  years: [{ year: 2027, closed: ['2027-03-01'], open: [] }]
+}
+
+const CAL_2027 = businessCalendarFromYearBlocks(CAL_2027_FILE.years)
 
 describe('commercial investment early sale (ADR 0058)', () => {
   it('supports transferable families and rejects Babakötvény', () => {
@@ -146,5 +160,118 @@ describe('commercial investment early sale (ADR 0058)', () => {
     expect(preview.saleSettleDate).toBe(saleDate)
     expect(preview.saleProceedsHuf).toBeCloseTo((1_000_000 * bid) / 100, 5)
     expect(preview.hint).toBeNull()
+  })
+
+  it('prices MÁPP mid-window purchase at nettó 100% without a bid', () => {
+    const formData = new FormData()
+    formData.set('principal', '100000')
+    formData.set('annualCouponRatePct', '6')
+    formData.set('purchaseDate', '2027-03-04')
+    formData.set('issueDate', '2026-02-27')
+    formData.set('maturityDate', '2031-02-27')
+    formData.set('firstCouponDate', '2027-02-27')
+    formData.set('couponFrequencyMonths', '12')
+    formData.set('dayCountConvention', 'ACT/ACT')
+
+    const settleIso = '2027-03-05'
+    const family = getCommercialInvestmentFamily('mapp')
+    const specInputs = family.mapFormDataToSpecInputs(formData)
+    const { faceHuf, accruedHuf } = family.resolveEarlySaleFaceAndAccrued(specInputs, settleIso)
+    expect(faceHuf).toBe(resolveMappCompoundedFaceAsOf(specInputs, settleIso))
+    expect(accruedHuf).toBe(
+      deriveMappAccruedInterestAmount({
+        ...specInputs,
+        principal: faceHuf,
+        purchaseDate: settleIso
+      })
+    )
+
+    const preview = resolveCommercialPrematureSalePreview({
+      formData,
+      productCode: 'mapp',
+      saleDate: settleIso,
+      quotesFile: null,
+      settlementCalendarFile: CAL_2027_FILE
+    })
+    expect(preview.hint).toBeNull()
+    expect(preview.saleSettleDate).toBe(settleIso)
+    expect(preview.saleProceedsHuf).toBeCloseTo(faceHuf + accruedHuf, 5)
+    expect(preview.saleBidPct).toBeNull()
+  })
+
+  it('prices MÁPP outside the net-par window with dirty bid on compounded face', () => {
+    const formData = new FormData()
+    formData.set('principal', '100000')
+    formData.set('annualCouponRatePct', '6')
+    formData.set('purchaseDate', '2026-02-27')
+    formData.set('issueDate', '2026-02-27')
+    formData.set('maturityDate', '2031-02-27')
+    formData.set('firstCouponDate', '2027-02-27')
+    formData.set('couponFrequencyMonths', '12')
+    formData.set('dayCountConvention', 'ACT/ACT')
+
+    const settleIso = '2027-06-15'
+    const bidPct = 99.25
+    const quotesFile = {
+      cols: ['d', 'bid', 'ask', 'by', 'ay', 'ai'],
+      rows: [[settleIso, bidPct, null, null, null, 0]]
+    }
+    const family = getCommercialInvestmentFamily('mapp')
+    const specInputs = family.mapFormDataToSpecInputs(formData)
+    const { faceHuf, accruedHuf } = family.resolveEarlySaleFaceAndAccrued(specInputs, settleIso)
+    const expected = resolveSaleProceedsHuf({
+      faceHuf,
+      bidPct,
+      accruedHuf,
+      priceModel: 'mapp-window-or-dirty-bid',
+      settleIso,
+      kamatjuttatasDatesIso: family.resolveEarlySaleFaceAndAccrued(specInputs, settleIso)
+        .kamatjuttatasDatesIso,
+      settlementCalendar: CAL_2027
+    })
+
+    const preview = resolveCommercialPrematureSalePreview({
+      formData,
+      productCode: 'mapp',
+      saleDate: settleIso,
+      quotesFile,
+      settlementCalendarFile: CAL_2027_FILE
+    })
+    expect(preview.hint).toBeNull()
+    expect(preview.saleProceedsHuf).toBeCloseTo(expected, 5)
+    expect(preview.saleProceedsHuf).toBeCloseTo((faceHuf * bidPct) / 100 + accruedHuf, 5)
+  })
+
+  it('prices PMÁP premature sale as dirty bid plus accrued', () => {
+    const formData = new FormData()
+    formData.set('principal', '1000000')
+    formData.set('annualCouponRatePct', '4.9')
+    formData.set('purchaseDate', '2026-05-23')
+    formData.set('issueDate', '2026-05-23')
+    formData.set('maturityDate', '2036-05-23')
+    formData.set('firstCouponDate', '2026-11-23')
+    formData.set('dayCountConvention', 'ACT/ACT')
+
+    const settleIso = '2026-08-19'
+    const bidPct = 101.5
+    const quotesFile = {
+      cols: ['d', 'bid', 'ask', 'by', 'ay', 'ai'],
+      rows: [[settleIso, bidPct, null, null, null, 0]]
+    }
+    const family = getCommercialInvestmentFamily('pmap')
+    const specInputs = family.mapFormDataToSpecInputs(formData)
+    const accruedHuf = derivePmapAccruedInterestAmount({
+      ...specInputs,
+      purchaseDate: settleIso
+    })
+    const preview = resolveCommercialPrematureSalePreview({
+      formData,
+      productCode: 'pmap',
+      saleDate: settleIso,
+      quotesFile
+    })
+    expect(preview.hint).toBeNull()
+    expect(preview.saleSettleDate).toBe(settleIso)
+    expect(preview.saleProceedsHuf).toBeCloseTo((1_000_000 * bidPct) / 100 + accruedHuf, 5)
   })
 })

@@ -292,14 +292,15 @@ function periodRatePctForPayment(args: {
 
 /**
  * Intermediate kamatjuttatás payment dates (exclude maturity kamatfizetés).
- * Used for ADR 0058 net-par sale windows.
+ * Used for ADR 0058 net-par sale windows — series/market rule, so do **not**
+ * filter by purchaseDate (mid-window purchases still sit in the active window).
  */
 export function listMappIntermediateKamatjuttatasDatesIso(specInputs: MappSpecInputs): string[] {
   const maturityDateIso = requireIso(specInputs.maturityDate, 'maturityDate')
-  const purchaseDateIso = requireIso(specInputs.purchaseDate, 'purchaseDate')
+  // purchaseDate is required on the spec for other paths; validate but ignore for windows.
+  requireIso(specInputs.purchaseDate, 'purchaseDate')
   const paymentDates = listMappPaymentDatesIso(specInputs)
   return paymentDates.filter((paymentIso, index) => {
-    if (paymentIso < purchaseDateIso) return false
     const isMaturityPayment = paymentIso === maturityDateIso || index === paymentDates.length - 1
     return !(isMaturityPayment && paymentIso >= maturityDateIso)
   })

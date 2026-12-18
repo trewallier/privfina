@@ -7,6 +7,7 @@ import {
   buildPositionValueSeries,
   mergePositionValueIntoCumulativeSeries
 } from '@finance_engine/instruments/position_value'
+import { hasPrematureSaleThrough } from '@finance_engine/browser'
 import { expandRecurringFlowsCached } from '../flows.js'
 import { sharedEvalResultCache } from '../eval-cache.js'
 import { getCommercialLoanCommercialBlocks } from './commercial-loan-commercial-blocks.js'
@@ -103,22 +104,10 @@ export function hasTerminalRedemptionThrough(cashFlows, asOfIso, faceHuf) {
 }
 
 /**
- * ADR 0058: stop bid marks once a premature-sale inflow (or config settle) is through.
+ * ADR 0058: thin re-export of engine `hasPrematureSaleThrough` for chart callers.
  */
 export function hasPrematureSaleExitThrough(cashFlows, asOfIso, saleSettleDate = null) {
-  if (!asOfIso) return false
-  if (saleSettleDate && String(saleSettleDate) <= String(asOfIso)) {
-    return true
-  }
-  if (!Array.isArray(cashFlows)) return false
-  for (const flow of cashFlows) {
-    if (!flow?.date || String(flow.date) > String(asOfIso)) continue
-    if (!isInflowDirection(flow.direction)) continue
-    if (/premature sale/i.test(String(flow.description || ''))) {
-      return true
-    }
-  }
-  return false
+  return hasPrematureSaleThrough(cashFlows || [], asOfIso, saleSettleDate)
 }
 
 /**

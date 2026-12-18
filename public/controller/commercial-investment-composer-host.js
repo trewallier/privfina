@@ -120,7 +120,6 @@ function createCommercialInvestmentComposerHost({
   const commercialInvestmentSaleSection = document.getElementById(
     'commercial-investment-sale-section'
   )
-  const commercialInvestmentSaleRow = document.getElementById('commercial-investment-sale-row')
   const commercialInvestmentSaleDateInput = document.getElementById(
     'commercial-investment-sale-date'
   )

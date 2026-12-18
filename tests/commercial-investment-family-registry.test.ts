@@ -70,6 +70,15 @@ describe('commercial investment family registry (ADR 0040)', () => {
     expect(getCommercialInvestmentFamily('mapp')?.earlySalePriceModel).toBe(
       'mapp-window-or-dirty-bid'
     )
+    expect(typeof getCommercialInvestmentFamily('mapp')?.resolveEarlySaleFaceAndAccrued).toBe(
+      'function'
+    )
+    expect(typeof getCommercialInvestmentFamily('pmap')?.resolveEarlySaleFaceAndAccrued).toBe(
+      'function'
+    )
+    expect(typeof getCommercialInvestmentFamily('dkj')?.resolveEarlySaleFaceAndAccrued).toBe(
+      'function'
+    )
     expect(getCommercialInvestmentFamily('ktv')?.earlySalePriceModel).toBe(
       'dirty-bid-plus-accrued'
     )

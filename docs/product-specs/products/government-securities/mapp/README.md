@@ -25,3 +25,5 @@ The examples in this folder are executable acceptance criteria for the specifica
 
 - `nominal-case` / `stepped-coupon-case` / `mid-period-after-coupon-case` — newer annual-pay shape aligned to 2031/M6 dates
 - `semi-annual-legacy-case` — older semi-annual cadence (`couponFrequencyMonths: 6`)
+
+Premature-sale nettó-100% vs outside-window dirty proceeds are locked by engine/adapter goldens (`tests/early-sale.test.ts`, `tests/commercial-investment-early-sale.test.ts`) rather than a YAML example in this folder — see ADR 0058 and the assumptions on `product.yaml`.

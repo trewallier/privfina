@@ -15,7 +15,7 @@ Decision
   1. `saleSettleDate = rollBusinessDay(saleDate, 'following', HU-VIBER)` (no-op when already a settlement business day).
   2. Keep flows with `date < saleSettleDate` only.
   3. Append one **inflow** on `saleSettleDate` for resolved sale proceeds.
-- Eligible pick dates: strictly after purchase/settlement, strictly before maturity; require a published **bid** on the settle day unless the settle day falls in a MÁPP net-par window (bid optional there). Prefer WebKincstár `priced` days when the price calendar is loaded; never invent quotes.
+- Eligible pick dates: strictly after purchase/settlement, strictly before maturity; require a published **bid** on the settle day unless the settle day falls in a MÁPP net-par window (bid optional there). Never invent quotes. Soft UX clamp/hint to WebKincstár `priced` days via the price calendar is deferred — shipped behavior is exact settle-day bid (or MÁPP window) only.
 - Sale proceeds (no structured `%` fee tables in YAML — price rules are the “fees”):
   - **DKJ:** `face × bid / 100`.
   - **PMÁP / BMÁP / FixMÁP:** `face × bid / 100` + engine accrued as of settle (dirty; `offeringPriceModel: par-plus-accrued-interest`).

@@ -184,6 +184,16 @@ describe('resolveMappCompoundedFaceAsOf', () => {
     expect(intermediate[0]).toBe('2027-02-27')
     expect(intermediate).not.toContain('2031-02-27')
   })
+
+  it('keeps pre-purchase kamatjuttatás dates for mid-window purchase net-par checks', () => {
+    const midWindowPurchase = {
+      ...spec,
+      purchaseDate: '2027-03-04'
+    }
+    const intermediate = listMappIntermediateKamatjuttatasDatesIso(midWindowPurchase)
+    expect(intermediate).toContain('2027-02-27')
+    expect(isInMappNetParWindow('2027-03-05', intermediate, CAL_2027)).toBe(true)
+  })
 })
 
 describe('hasPrematureSaleThrough', () => {

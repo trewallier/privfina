@@ -5,13 +5,6 @@
 import {
   applyPrematureSaleToCashFlows,
   businessCalendarFromYearBlocks,
-  deriveBmapAccruedInterestAmount,
-  deriveFixmapAccruedInterestAmount,
-  deriveKtvAccruedInterestAmount,
-  deriveMappAccruedInterestAmount,
-  derivePmapAccruedInterestAmount,
-  listMappIntermediateKamatjuttatasDatesIso,
-  resolveMappCompoundedFaceAsOf,
   resolveSaleProceedsHuf,
   resolveSaleSettleDate
 } from '@finance_engine/browser'
@@ -36,47 +29,15 @@ function resolveBidPctForSettle(quotesFile, settleIso) {
   return null
 }
 
-function resolveFaceAndAccrued({
-  productCode,
-  formData,
-  settleIso,
-  family
-}) {
+function resolveFaceAndAccrued({ formData, settleIso, family }) {
   const map = family?.mapFormDataToSpecInputs
   if (typeof map !== 'function') {
     throw new Error('Commercial investment family cannot map form inputs for premature sale.')
   }
-  const specInputs = map(formData)
-
-  if (productCode === 'dkj') {
-    const face = Number(specInputs.faceValue ?? specInputs.principal)
-    return { faceHuf: face, accruedHuf: 0, kamatjuttatasDatesIso: [] }
+  if (typeof family.resolveEarlySaleFaceAndAccrued !== 'function') {
+    throw new Error('Commercial investment family cannot resolve premature-sale face/accrued.')
   }
-
-  if (productCode === 'mapp') {
-    const faceHuf = resolveMappCompoundedFaceAsOf(specInputs, settleIso)
-    const accruedSpec = { ...specInputs, principal: faceHuf, purchaseDate: settleIso }
-    const accruedHuf = deriveMappAccruedInterestAmount(accruedSpec)
-    return {
-      faceHuf,
-      accruedHuf,
-      kamatjuttatasDatesIso: listMappIntermediateKamatjuttatasDatesIso(specInputs)
-    }
-  }
-
-  const faceHuf = Number(specInputs.principal)
-  const asOfInputs = { ...specInputs, purchaseDate: settleIso }
-  let accruedHuf = 0
-  if (productCode === 'pmap') {
-    accruedHuf = derivePmapAccruedInterestAmount(asOfInputs)
-  } else if (productCode === 'bmap') {
-    accruedHuf = deriveBmapAccruedInterestAmount(asOfInputs)
-  } else if (productCode === 'fixmap') {
-    accruedHuf = deriveFixmapAccruedInterestAmount(asOfInputs)
-  } else if (productCode === 'ktv') {
-    accruedHuf = deriveKtvAccruedInterestAmount(asOfInputs)
-  }
-  return { faceHuf, accruedHuf, kamatjuttatasDatesIso: [] }
+  return family.resolveEarlySaleFaceAndAccrued(map(formData), settleIso)
 }
 
 function purchaseOrSettlementIso(formData, family) {
@@ -178,7 +139,6 @@ export function resolveCommercialPrematureSalePreview({
 
   try {
     const { faceHuf, accruedHuf, kamatjuttatasDatesIso } = resolveFaceAndAccrued({
-      productCode,
       formData,
       settleIso,
       family

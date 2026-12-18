@@ -42,4 +42,65 @@ describe('configured list premature sale display (ADR 0058)', () => {
     expect(rows[0].amount).toBe(1_502)
     expect(rows[0].direction).toBe('inflow')
   })
+
+  it('keeps buy purchase cost when ADR 0059 full exit empties generated flows', () => {
+    const rows = buildConfiguredRows(
+      [],
+      [],
+      [
+        {
+          id: 'buy-1',
+          instrumentType: 'investment',
+          label: 'DKJ',
+          config: {
+            principal: 2_000_000,
+            remainingFaceHuf: 0,
+            saleSettleDate: '2026-04-29',
+            netProfitLossHuf: 0,
+            lifecycleSourceFlows: [
+              {
+                date: '2026-02-09',
+                amount: 1_966_624,
+                direction: 'outflow'
+              },
+              {
+                date: '2026-05-27',
+                amount: 2_000_000,
+                direction: 'inflow'
+              }
+            ]
+          },
+          generatedFlows: []
+        },
+        {
+          id: 'sell-1',
+          instrumentType: 'investment',
+          label: 'DKJ sale',
+          config: {
+            legKind: 'premature-sale',
+            saleSettleDate: '2026-04-29',
+            saleFaceHuf: 2_000_000,
+            saleProceedsHuf: 1_989_400
+          },
+          generatedFlows: [
+            {
+              date: '2026-04-29',
+              amount: 1_989_400,
+              direction: 'inflow'
+            }
+          ]
+        }
+      ],
+      () => true
+    )
+
+    expect(rows).toHaveLength(2)
+    expect(rows[0].amount).toBe(-1_966_624)
+    expect(rows[0].direction).toBe('outflow')
+    expect(rows[0].startOrDate).toBe('2026-02-09')
+    expect(rows[0].originalFaceHuf).toBe(2_000_000)
+    expect(rows[0].remainingFaceHuf).toBe(0)
+    expect(rows[1].amount).toBe(1_989_400)
+    expect(rows[1].isSaleLeg).toBe(true)
+  })
 })

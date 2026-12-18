@@ -61,8 +61,27 @@ function buildConfiguredRows(
 
   for (const bundle of instrumentBundles) {
     const generatedFlows = Array.isArray(bundle.generatedFlows) ? bundle.generatedFlows : []
-    const firstDate = generatedFlows.length > 0 ? generatedFlows[0].date : '-'
-    const lastDate = generatedFlows.length > 0 ? generatedFlows[generatedFlows.length - 1].date : '-'
+    const sourceFlows = Array.isArray(bundle.config?.lifecycleSourceFlows)
+      ? bundle.config.lifecycleSourceFlows
+      : []
+    const sourcePurchase = sourceFlows.find((flow) => flow?.direction === 'outflow') || null
+    const configPurchaseDate = String(
+      bundle.config?.purchaseDate ||
+        bundle.config?.settlementDate ||
+        bundle.config?.transactionDate ||
+        ''
+    ).trim()
+    let firstDate = generatedFlows.length > 0 ? generatedFlows[0].date : '-'
+    let lastDate = generatedFlows.length > 0 ? generatedFlows[generatedFlows.length - 1].date : '-'
+    if (firstDate === '-' || !firstDate) {
+      firstDate =
+        configPurchaseDate ||
+        (sourcePurchase?.date ? String(sourcePurchase.date) : '') ||
+        '-'
+    }
+    if (lastDate === '-' || !lastDate) {
+      lastDate = firstDate
+    }
     const totalAmount = signedFlowSum(generatedFlows)
     const isPeriodicInstrument =
       bundle.instrumentType === 'salary' || bundle.instrumentType === 'subscription'
@@ -71,6 +90,7 @@ function buildConfiguredRows(
       bundle.config?.saleSettleDate || bundle.config?.saleDate || null
     const remainingFace =
       bundle.config?.remainingFaceHuf != null ? Number(bundle.config.remainingFaceHuf) : null
+    const originalFace = Number(bundle.config?.principal ?? bundle.config?.faceValue)
     const prematureSold =
       Boolean(saleSettleDate) &&
       bundle.instrumentType === 'investment' &&
@@ -78,13 +98,24 @@ function buildConfiguredRows(
         (remainingFace != null && remainingFace <= 0) ||
         // Legacy ADR 0058 inline whole-sale on the buy bundle.
         (!isSaleLeg && remainingFace == null && Boolean(bundle.config?.saleSettleDate || bundle.config?.saleDate)))
-    const periodAmount = isPeriodicInstrument
-      ? Number(bundle.config?.amount) || Number(generatedFlows[0]?.amount) || 0
-      : isSaleLeg && bundle.config?.saleProceedsHuf != null
-        ? Number(bundle.config.saleProceedsHuf)
-        : prematureSold && bundle.config?.netProfitLossHuf != null
-          ? Number(bundle.config.netProfitLossHuf)
-          : totalAmount
+    // ADR 0058 whole-bundle sale (no rem-face stamp): characteristic = stored net P/L.
+    // ADR 0059 buy/sell legs: buy uses remaining schedule sum (or purchase cost if emptied);
+    // never substitute buy netProfitLossHuf — that is remaining-lifecycle residue and reads as 0
+    // after a full exit while the sell leg already carries proceeds.
+    const legacyWholeBundleSold =
+      prematureSold && !isSaleLeg && remainingFace == null && bundle.config?.netProfitLossHuf != null
+    let periodAmount
+    if (isPeriodicInstrument) {
+      periodAmount = Number(bundle.config?.amount) || Number(generatedFlows[0]?.amount) || 0
+    } else if (isSaleLeg && bundle.config?.saleProceedsHuf != null) {
+      periodAmount = Number(bundle.config.saleProceedsHuf)
+    } else if (legacyWholeBundleSold) {
+      periodAmount = Number(bundle.config.netProfitLossHuf)
+    } else if (generatedFlows.length > 0) {
+      periodAmount = totalAmount
+    } else {
+      periodAmount = sourcePurchase ? -Math.abs(Number(sourcePurchase.amount) || 0) : totalAmount
+    }
     const saleFace = Number(bundle.config?.saleFaceHuf)
     const endOrCount = isSaleLeg
       ? `Sold ${saleSettleDate || '-'} · face ${
@@ -106,7 +137,7 @@ function buildConfiguredRows(
         bundle.instrumentType === 'salary'
           ? bundle.config?.scheduleMode || 'custom-monthly-working-day'
           : bundle.config?.period || '-',
-      direction: isSaleLeg || prematureSold
+      direction: isSaleLeg || prematureSold || legacyWholeBundleSold || Number(periodAmount) < 0
         ? Number(periodAmount) < 0
           ? 'outflow'
           : 'inflow'
@@ -119,7 +150,8 @@ function buildConfiguredRows(
       isSaleLeg,
       saleSettleDate: saleSettleDate || undefined,
       saleFaceHuf: Number.isFinite(saleFace) ? saleFace : undefined,
-      remainingFaceHuf: remainingFace
+      remainingFaceHuf: remainingFace,
+      originalFaceHuf: Number.isFinite(originalFace) && originalFace > 0 ? originalFace : undefined
     })
   }
 

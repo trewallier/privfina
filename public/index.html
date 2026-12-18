@@ -1704,14 +1704,22 @@
       .security-position-header {
         display: flex;
         flex-wrap: wrap;
-        align-items: center;
-        gap: 8px 12px;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px 12px;
         min-width: 0;
       }
 
       .security-position-header .flow-card-heading {
-        flex: 1 1 auto;
+        flex: 1 1 10rem;
         min-width: 0;
+      }
+
+      .flow-security-card .flow-card-title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        overflow-wrap: normal;
       }
 
       .security-position-header .flow-card-amount {
@@ -1723,6 +1731,29 @@
         justify-items: end;
         gap: 2px;
         margin: 0;
+        flex: 0 0 auto;
+      }
+
+      .security-face-amount,
+      .security-characteristic-amount {
+        display: flex;
+        align-items: baseline;
+        justify-content: flex-end;
+        gap: 0.35rem;
+        white-space: nowrap;
+      }
+
+      .security-amount-label {
+        font-size: 0.68rem;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .security-amount-value {
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
       }
 
       .security-face-amount {
@@ -1734,20 +1765,42 @@
       .security-characteristic-amount {
         font-size: 0.85rem;
         font-weight: 600;
-        opacity: 0.85;
+        opacity: 0.9;
+      }
+
+      .security-position-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 10px;
+        min-width: 0;
+      }
+
+      .security-position-toolbar .flow-card-meta {
+        margin: 0;
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      .security-position-toolbar .security-position-actions {
+        flex: 0 0 auto;
       }
 
       td .security-position-amounts {
         justify-items: start;
       }
 
+      td .security-face-amount,
+      td .security-characteristic-amount {
+        justify-content: flex-start;
+      }
+
       td .security-face-amount {
-        display: block;
         font-size: 0.95rem;
       }
 
       td .security-characteristic-amount {
-        display: block;
         font-size: 0.8rem;
         color: var(--muted);
       }
@@ -1763,11 +1816,11 @@
       }
 
       .security-leg-line {
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
         align-items: center;
-        justify-content: space-between;
-        gap: 6px 10px;
+        column-gap: 10px;
+        row-gap: 6px;
         padding: 6px 8px;
         border-radius: 8px;
         background: var(--table-head);
@@ -1779,7 +1832,6 @@
         display: grid;
         gap: 2px;
         min-width: 0;
-        flex: 1 1 12rem;
       }
 
       .security-leg-kind {
@@ -1793,11 +1845,22 @@
       .security-leg-summary {
         font-size: 0.9rem;
         color: var(--ink);
-        overflow-wrap: anywhere;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .security-leg-amount {
+        font-size: 0.95rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        justify-self: end;
       }
 
       .security-leg-actions {
         flex: 0 0 auto;
+        justify-self: end;
       }
 
       .flow-security-card.is-folder-excluded,
@@ -1808,6 +1871,17 @@
       .flow-security-card .security-position-header {
         cursor: grab;
         touch-action: pan-y;
+      }
+
+      @media (max-width: 420px) {
+        .security-leg-line {
+          grid-template-columns: minmax(0, 1fr) auto;
+        }
+
+        .security-leg-actions {
+          grid-column: 1 / -1;
+          justify-self: start;
+        }
       }
 
       tr.security-leg-row td:first-child {

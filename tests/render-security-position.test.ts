@@ -16,7 +16,7 @@ describe('security position card chrome (ADR 0059)', () => {
     ).toBe(true)
   })
 
-  it('renders a security card with leg lines and no duplicate control', () => {
+  it('renders labeled face/net, toolbar actions, and nowrap leg cash', () => {
     const container = document.createElement('div')
     appendSecurityPositionCard(
       container,
@@ -38,7 +38,8 @@ describe('security position card chrome (ADR 0059)', () => {
             amount: -25_297,
             direction: 'outflow',
             isSaleLeg: false,
-            remainingFaceHuf: 1_000_000,
+            remainingFaceHuf: 900_000,
+            originalFaceHuf: 1_000_000,
             category: 'investment'
           },
           {
@@ -65,22 +66,84 @@ describe('security position card chrome (ADR 0059)', () => {
     expect(card).toBeTruthy()
     expect(card?.querySelector('.flow-card-type')?.textContent).toBe('security')
     expect(card?.querySelector('.flow-card-title')?.textContent).toBe('DKJ D270331')
-    expect(card?.querySelector('.security-face-amount')?.textContent).toMatch(/1[\s\u00a0]?000[\s\u00a0]?000/)
-    expect(card?.querySelector('.security-characteristic-amount')).toBeTruthy()
+    expect(card?.querySelector('.flow-card-title')?.getAttribute('title')).toBe('DKJ D270331')
+
+    const faceLabels = [...(card?.querySelectorAll('.security-face-amount .security-amount-label') || [])]
+      .map((node) => node.textContent)
+    const netLabels = [
+      ...(card?.querySelectorAll('.security-characteristic-amount .security-amount-label') || [])
+    ].map((node) => node.textContent)
+    expect(faceLabels).toEqual(['face'])
+    expect(netLabels).toEqual(['net'])
+    expect(card?.querySelector('.security-face-amount .security-amount-value')?.textContent).toMatch(
+      /900[\s\u00a0]?000/
+    )
+
+    const toolbar = card?.querySelector('.security-position-toolbar')
+    expect(toolbar?.querySelector('.action-edit-security')).toBeTruthy()
+    expect(toolbar?.querySelector('.action-delete-security')).toBeTruthy()
+    expect(card?.querySelector('.security-position-header .action-delete-security')).toBeNull()
+
     expect(card?.querySelectorAll('.security-leg-line')).toHaveLength(2)
     expect(card?.querySelector('.action-duplicate-folder')).toBeNull()
-    expect(card?.querySelector('.action-edit-security')).toBeTruthy()
-    expect(card?.querySelector('.action-delete-security')).toBeTruthy()
-    expect(card?.querySelectorAll('.security-leg-actions .action-edit')).toHaveLength(2)
-    expect(card?.querySelectorAll('.security-leg-actions .action-delete')).toHaveLength(2)
     expect(card?.querySelector('.security-leg-kind')?.textContent).toBe('Buy')
     expect(card?.querySelectorAll('.security-leg-kind')[1]?.textContent).toBe('Sell')
-    expect(card?.querySelector('.security-leg-summary')?.textContent).toMatch(/^2026-11-23/)
+
+    const buyMeta = card?.querySelector('.security-leg-summary')
+    expect(buyMeta?.textContent).toMatch(/^2026-11-23/)
+    expect(buyMeta?.textContent).toMatch(/rem/)
+    // Money lives in `.security-leg-amount`, not meta (signed + / − amounts).
+    expect(buyMeta?.textContent).not.toMatch(/[+\u2212]\d/)
+    expect(buyMeta?.getAttribute('title')).toContain('rem')
+
+    const buyAmount = card?.querySelectorAll('.security-leg-amount')[0]?.textContent || ''
+    expect(buyAmount).toMatch(/25/)
+    expect(buyAmount).toMatch(/[+\u2212]/)
     expect(card?.querySelectorAll('.security-leg-summary')[1]?.textContent).toMatch(/^2026-12-01/)
+    expect(card?.querySelectorAll('.security-leg-summary')[1]?.textContent).toMatch(/face/)
+    expect(card?.querySelectorAll('.security-leg-amount')[1]?.textContent).toMatch(/10/)
     expect(card?.dataset.dropTarget).toBe('root')
   })
 
-  it('puts security actions in the sticky table action column', () => {
+  it('marks fully sold buys with a sold face hint', () => {
+    const container = document.createElement('div')
+    appendSecurityPositionCard(
+      container,
+      {
+        folder: {
+          id: 'folder-sold',
+          name: 'DKJ D260527',
+          systemKey: 'govsec:dkj:D260527',
+          included: true,
+          collapsed: false
+        },
+        items: [
+          {
+            id: 'buy-sold',
+            type: 'investment',
+            label: 'D260527',
+            startOrDate: '2026-02-09',
+            amount: -1_966_624,
+            direction: 'outflow',
+            isSaleLeg: false,
+            remainingFaceHuf: 0,
+            originalFaceHuf: 2_000_000,
+            category: 'investment'
+          }
+        ]
+      },
+      {},
+      { enabled: false },
+      0
+    )
+
+    const summary = container.querySelector('.security-leg-summary')
+    expect(summary?.textContent).toMatch(/sold/)
+    expect(summary?.textContent).toMatch(/face/)
+    expect(summary?.getAttribute('title')).toMatch(/sold/)
+  })
+
+  it('puts security actions in the sticky table action column with meta-only labels', () => {
     const tbody = document.createElement('tbody')
     appendSecurityPositionTableRows(
       tbody,
@@ -98,10 +161,11 @@ describe('security position card chrome (ADR 0059)', () => {
             type: 'investment',
             label: 'D270331',
             startOrDate: '2026-11-23',
-            amount: -1,
+            amount: -25_297,
             direction: 'outflow',
             isSaleLeg: false,
             remainingFaceHuf: 1_000_000,
+            originalFaceHuf: 1_000_000,
             category: 'investment'
           }
         ]
@@ -120,8 +184,9 @@ describe('security position card chrome (ADR 0059)', () => {
     expect(actionCol?.querySelector('.action-duplicate-folder')).toBeNull()
     expect(header?.dataset.dropTarget).toBe('root')
     expect(tbody.querySelector('tr.security-leg-row td')?.textContent).toBe('buy')
-    expect(tbody.querySelector('tr.security-leg-row td[colspan="4"]')?.textContent).toMatch(
-      /^Buy ·/
-    )
+    const labelCell = tbody.querySelector('tr.security-leg-row td[colspan="4"]')
+    expect(labelCell?.textContent).toMatch(/^Buy ·/)
+    expect(labelCell?.textContent).not.toMatch(/25/)
+    expect(tbody.querySelector('tr.security-leg-row td:nth-child(3)')?.textContent).toMatch(/25/)
   })
 })

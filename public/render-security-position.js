@@ -106,10 +106,13 @@ function formatLegLine(rowData) {
   return `Buy · ${rowData.startOrDate || '—'}${faceHint} · ${amount}`
 }
 
-function renderSecurityActionButtons(folder) {
+function renderSecurityActionButtons(folder, { forTable = false } = {}) {
   const included = folder.included !== false
+  const wrapClass = forTable
+    ? 'security-position-actions row-actions'
+    : 'security-position-actions folder-edit-row'
   return `
-    <div class="security-position-actions folder-edit-row">
+    <div class="${wrapClass}">
       <button
         class="icon-button action-toggle-folder-include ${included ? 'is-active' : ''}"
         type="button"
@@ -269,12 +272,11 @@ export function appendSecurityPositionTableRows(tbody, folderEntry, handlers, dn
       <div class="security-position-header folder-header">
         <strong class="folder-name">${escapeHtml(folder.name)}</strong>
         <span class="flow-card-meta">${escapeHtml(summary.dateSpan)} · ${summary.legCount} tx</span>
-        ${renderSecurityActionButtons(folder)}
       </div>
     </td>
     <td>${escapeHtml(primary)}</td>
     <td>investment</td>
-    <td class="action-col"></td>
+    <td class="action-col">${renderSecurityActionButtons(folder, { forTable: true })}</td>
   `
 
   bindSecurityPositionActions(header, folder, handlers)

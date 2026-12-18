@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   appendSecurityPositionCard,
+  appendSecurityPositionTableRows,
   isSecurityPositionFolder
 } from '../public/render-security-position.js'
 
@@ -72,5 +73,45 @@ describe('security position card chrome (ADR 0059)', () => {
     expect(card?.querySelectorAll('.security-leg-actions .action-delete')).toHaveLength(2)
     expect(card?.textContent).toContain('Buy ·')
     expect(card?.textContent).toContain('Sell ·')
+  })
+
+  it('puts security actions in the sticky table action column', () => {
+    const tbody = document.createElement('tbody')
+    appendSecurityPositionTableRows(
+      tbody,
+      {
+        folder: {
+          id: 'folder-1',
+          name: 'DKJ D270331',
+          systemKey: 'govsec:dkj:D270331',
+          included: true,
+          collapsed: false
+        },
+        items: [
+          {
+            id: 'buy-1',
+            type: 'investment',
+            label: 'D270331',
+            startOrDate: '2026-11-23',
+            amount: -1,
+            direction: 'outflow',
+            isSaleLeg: false,
+            remainingFaceHuf: 1_000_000,
+            category: 'investment'
+          }
+        ]
+      },
+      {},
+      { enabled: false },
+      0
+    )
+
+    const header = tbody.querySelector('tr.flow-security-row')
+    const actionCol = header?.querySelector('td.action-col')
+    expect(actionCol?.querySelector('.action-toggle-folder-include')).toBeTruthy()
+    expect(actionCol?.querySelector('.action-edit-security')).toBeTruthy()
+    expect(actionCol?.querySelector('.action-delete-security')).toBeTruthy()
+    expect(header?.querySelector('.security-position-header .action-delete-security')).toBeNull()
+    expect(actionCol?.querySelector('.action-duplicate-folder')).toBeNull()
   })
 })

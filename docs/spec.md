@@ -233,22 +233,22 @@ Acceptance criteria
 - [x] Configured-list cards/rows for a prematurely sold commercial investment show the sell/settle date in the date summary and use net P/L (signed sum of generated flows) as the characteristic amount by the name.
 - [x] Position-value bid marking stops once a premature-sale inflow is present on the bundle (ADR 0051 + 0058).
 - [x] Commercial govsec product specs stamp `secondaryMarket` family rules (`specVersion: v2alpha4`, ADR 0059); Babakötvény is non-transferable; registry premature-sale flags match the YAML mirror.
-- [ ] Premature sells accept a denomination-aligned sold face (partial allowed); remaining face on affected buy lots keeps scaled later coupons/principal until maturity (ADR 0059).
-- [ ] Multiple buys of the same offering share one position balance; a single sale may span lots FIFO up to available face as of settle; oversell is rejected.
-- [ ] Sell transactions persist as separate investment legs (`legKind: premature-sale`) with face-in / price-out; optional sell-all-remaining binds to available face and rebinds when earlier legs change.
-- [ ] Configured-list auto-groups buy/sell legs of the same offering (export `listStatus` folder `systemKey`); existing items group while preserving user labels/amounts/dates.
-- [ ] Commercial investment default label is `{family short} {series name}` when the label is blank or still a placeholder; user edits are kept.
-- [ ] Position-value marking uses remaining face after FIFO sells and stops for a buy only when remaining face is 0 (ADR 0051 + 0059).
+- [x] Premature sells accept a denomination-aligned sold face (partial allowed); remaining face on affected buy lots keeps scaled later coupons/principal until maturity (ADR 0059).
+- [x] Multiple buys of the same offering share one position balance; a single sale may span lots FIFO up to available face as of settle; oversell is rejected.
+- [x] Sell transactions persist as separate investment legs (`legKind: premature-sale`) with face-in / price-out; optional sell-all-remaining binds to available face and rebinds when earlier legs change.
+- [x] Configured-list auto-groups buy/sell legs of the same offering (export `listStatus` folder `systemKey`); existing items group while preserving user labels/amounts/dates.
+- [x] Commercial investment default label is `{family short} {series name}` when the label is blank or still a placeholder; user edits are kept.
+- [x] Position-value marking uses remaining face after FIFO sells and stops for a buy only when remaining face is 0 (ADR 0051 + 0059).
 - [ ] Custom bond instrument design supports periodic rate-reset schedules, with fixed-rate fallback allowed for v1 implementation.
 - [x] Inflation-linked investment accepts manual yearly inflation inputs for v1.
 - [x] Instrument save/edit computes full bounded dated flow bundles before persistence, and charting consumes generated dated flows directly.
 - [x] Persisted instrument bundles stamp generated-flow lineage (`id`, `sourceInstrumentId`, `sourceInstrumentType`) and optional `productId` / `productSpecVersion` for catalog-backed products.
-- [x] Import/export schema versioning includes instrument bundle payloads with backward compatibility for existing one-time/recurring data (current export schema v5; v1–v4 migrate in).
+- [x] Import/export schema versioning includes instrument bundle payloads with backward compatibility for existing one-time/recurring data (current export schema v6; v1–v5 migrate in).
 - [x] Import trusts stored instrument `generatedFlows` (no silent regenerate); migrations only fill lineage/product-spec metadata (ADR 0018).
 - [x] Users can create flat folders in the configured-flow list, expand/collapse them, and rename a folder when it is expanded.
 - [x] Users can drag configured flows into and out of folders (mouse drag-and-drop or touch long-press) with a visible dragging affordance; folders cannot contain other folders.
 - [x] Touch long-press reorder/membership does not scroll the list mid-drag, does not leave drag chrome/artifacts after release, and does not widen the page (no horizontal scrollbar from the drag ghost).
-- [x] Item order and folder collapsed state persist in browser `listStatus` and are saved/restored by export/import JSON (schema v5 `data.listStatus`).
+- [x] Item order and folder collapsed state persist in browser `listStatus` and are saved/restored by export/import JSON (schema v6 `data.listStatus`, optional `folder.systemKey` for offering auto-groups).
 - [x] Deleting a folder moves its items back to the root list without deleting the flows.
 - [x] Users can toggle a folder include/exclude eye; the chart includes a child flow only when both the folder and the item are included (session-only; not exported).
 - [x] Users can duplicate any configured item or folder; the copy is inserted immediately below the source with a display-name letter suffix starting at ` B` (any trailing ASCII letter token after whitespace counts as a suffix, so `Plan A` → `Plan B`; after `Z` continues `AA`…); duplicating a folder deep-copies its children with new IDs.

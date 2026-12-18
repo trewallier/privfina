@@ -51,6 +51,10 @@ import {
   settleIsoForSaleDate,
   stampBuyLifecycleSource
 } from './commercial-investment-position.js'
+import {
+  countBuyLegsForPosition,
+  reconcileGovsecOfferingFolders
+} from './commercial-investment-offering-folders.js'
 import { parseMoneyAmount } from './money-format.js'
 
 const COMMERCIAL_INVESTMENT_FAMILY_TITLE = 'Commercial Investment'
@@ -65,6 +69,8 @@ function createCommercialInvestmentComposerHost({
   getInstrumentBundles,
   upsertInstrumentBundle,
   deleteInstrumentBundle,
+  getListStatus,
+  setListStatus,
   openComposerBox,
   collapseComposerBoxes,
   notifySaved,
@@ -133,6 +139,9 @@ function createCommercialInvestmentComposerHost({
   )
   const commercialInvestmentInflationSchedulePreviewInput = document.getElementById(
     'commercial-investment-inflation-schedule-preview'
+  )
+  const commercialInvestmentBuySection = document.getElementById(
+    'commercial-investment-buy-section'
   )
   const commercialInvestmentSaleSection = document.getElementById(
     'commercial-investment-sale-section'
@@ -608,6 +617,11 @@ function createCommercialInvestmentComposerHost({
         extendDateRange?.(flows[0].date, flows[flows.length - 1].date)
       }
     }
+    if (typeof getListStatus === 'function' && typeof setListStatus === 'function') {
+      setListStatus(
+        reconcileGovsecOfferingFolders(getInstrumentBundles?.() || [], getListStatus())
+      )
+    }
     clearCommercialInvestmentFormErrors()
     resetForm()
     notifySaved?.('Commercial investment saved.')
@@ -615,15 +629,21 @@ function createCommercialInvestmentComposerHost({
     rerender?.()
   }
 
+  function setProductSeriesLocked(locked) {
+    const disabled = Boolean(locked)
+    if (commercialInvestmentProductInput) commercialInvestmentProductInput.disabled = disabled
+    if (commercialInvestmentSeriesInput) commercialInvestmentSeriesInput.disabled = disabled
+  }
+
   function resetForm() {
     editingCommercialInvestmentId = null
     editingSellBundleId = null
+    setProductSeriesLocked(false)
+    if (commercialInvestmentBuySection) commercialInvestmentBuySection.open = true
     if (commercialInvestmentForm) {
       commercialInvestmentForm.reset()
       const labelInput = commercialInvestmentForm.querySelector('#commercial-investment-label')
-      if (labelInput) {
-        delete labelInput.dataset.commercialDefaultLabel
-      }
+      if (labelInput) delete labelInput.dataset.commercialDefaultLabel
     }
     clearCommercialInvestmentFormErrors()
     if (commercialInvestmentProductInput && commercialInvestmentProductInput.options.length > 0) {
@@ -706,6 +726,17 @@ function createCommercialInvestmentComposerHost({
     } else {
       editingSellBundleId = null
     }
+
+    const buyCount = countBuyLegsForPosition(getInstrumentBundles?.() || [], key)
+    setProductSeriesLocked(buyCount > 1)
+    if (commercialInvestmentBuySection) {
+      commercialInvestmentBuySection.open = !editingSaleLeg
+      const buyChevron = commercialInvestmentBuySection.querySelector('.sale-section-chevron')
+      if (buyChevron) {
+        buyChevron.textContent = commercialInvestmentBuySection.open ? '▼' : '▶'
+      }
+    }
+
     if (commercialInvestmentSaleDateInput && commercialFamilySupportsPrematureSale(productCode)) {
       const saleConfig = editingSaleLeg ? config : {}
       commercialInvestmentSaleDateInput.value = saleConfig.saleDate || ''

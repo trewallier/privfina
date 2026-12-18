@@ -30,10 +30,15 @@ function normalizeFolder(folder) {
   }
 
   const name = String(folder.name || '').trim() || 'Folder'
+  const systemKey =
+    typeof folder.systemKey === 'string' && folder.systemKey.trim()
+      ? folder.systemKey.trim()
+      : undefined
   return {
     id,
     name,
-    collapsed: Boolean(folder.collapsed)
+    collapsed: Boolean(folder.collapsed),
+    ...(systemKey ? { systemKey } : {})
   }
 }
 
@@ -203,12 +208,15 @@ function reconcileListStatus(listStatus, knownItemIds) {
   }
 }
 
-function createFolder(listStatus, name = 'Folder') {
+function createFolder(listStatus, name = 'Folder', { systemKey = null } = {}) {
   const status = normalizeListStatus(listStatus)
+  const key =
+    typeof systemKey === 'string' && systemKey.trim() ? systemKey.trim() : null
   const folder = {
     id: createId('folder'),
     name: String(name || '').trim() || 'Folder',
-    collapsed: false
+    collapsed: false,
+    ...(key ? { systemKey: key } : {})
   }
 
   return {

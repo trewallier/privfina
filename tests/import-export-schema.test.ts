@@ -10,13 +10,13 @@ import {
 import { generateLoanInstrumentBundle } from '../public/instruments.js'
 import { emptyListStatus } from '../public/list-status.js'
 
-describe('import/export schema v5', () => {
-  it('exports the current schema version as v5 with listStatus', () => {
-    expect(CURRENT_EXPORT_SCHEMA_VERSION).toBe(5)
+describe('import/export schema v6', () => {
+  it('exports the current schema version as v6 with listStatus', () => {
+    expect(CURRENT_EXPORT_SCHEMA_VERSION).toBe(6)
     expect(IMPORT_GENERATED_FLOWS_POLICY).toBe('trust-stored')
 
     const doc = buildExportDocument([], [], '2026-10-16T00:00:00.000Z')
-    expect(doc.schemaVersion).toBe(5)
+    expect(doc.schemaVersion).toBe(6)
     expect(doc.data.instrumentBundles).toEqual([])
     expect(doc.data.listStatus).toEqual(emptyListStatus())
   })
@@ -57,7 +57,7 @@ describe('import/export schema v5', () => {
       '2026-10-16T12:00:00.000Z'
     )
 
-    expect(exported.schemaVersion).toBe(5)
+    expect(exported.schemaVersion).toBe(6)
     expect(exported.data.instrumentBundles).toHaveLength(1)
     expect(exported.data.listStatus).toEqual(listStatus)
     expect(exported.data.instrumentBundles[0].productId).toBe('loan.fixed-rate.standard')
@@ -69,7 +69,7 @@ describe('import/export schema v5', () => {
 
     const imported = parseImportDocument(exported)
 
-    expect(imported.schemaVersion).toBe(5)
+    expect(imported.schemaVersion).toBe(6)
     expect(imported.warnings).toEqual([])
     expect(imported.importGeneratedFlowsPolicy).toBe('trust-stored')
     expect(imported.oneTimeFlows).toHaveLength(1)
@@ -87,7 +87,7 @@ describe('import/export schema v5', () => {
     expect(restored.generatedFlows.every((flow) => flow.sourceInstrumentId === bundle.id)).toBe(true)
   })
 
-  it('migrates explicit schema v2 payloads to v5 with empty instrument bundles and listStatus', () => {
+  it('migrates explicit schema v2 payloads to v6 with empty instrument bundles and listStatus', () => {
     const imported = parseImportDocument({
       kind: 'privfina.export',
       schemaVersion: 2,
@@ -108,7 +108,7 @@ describe('import/export schema v5', () => {
       }
     })
 
-    expect(imported.schemaVersion).toBe(5)
+    expect(imported.schemaVersion).toBe(6)
     expect(imported.oneTimeFlows).toHaveLength(1)
     expect(imported.recurringFlows).toHaveLength(1)
     expect(imported.instrumentBundles).toEqual([])
@@ -158,7 +158,7 @@ describe('import/export schema v5', () => {
       }
     })
 
-    expect(imported.schemaVersion).toBe(5)
+    expect(imported.schemaVersion).toBe(6)
     expect(imported.warnings.some((entry) => entry.includes('stored cash-flow amounts were preserved'))).toBe(
       true
     )
@@ -167,7 +167,7 @@ describe('import/export schema v5', () => {
     expect(imported.instrumentBundles[0].generatedFlows[0].sourceInstrumentId).toBe('loan-legacy-v3')
   })
 
-  it('migrates schema v4 to v5 with empty listStatus', () => {
+  it('migrates schema v4 to v6 with empty listStatus', () => {
     const imported = parseImportDocument({
       kind: 'privfina.export',
       schemaVersion: 4,
@@ -179,18 +179,18 @@ describe('import/export schema v5', () => {
       }
     })
 
-    expect(imported.schemaVersion).toBe(5)
+    expect(imported.schemaVersion).toBe(6)
     expect(imported.listStatus).toEqual(emptyListStatus())
     expect(imported.warnings.some((entry) => entry.includes('listStatus'))).toBe(true)
   })
 
-  it('keeps migrateImportDataToCurrent stepwise through v1→v5', () => {
+  it('keeps migrateImportDataToCurrent stepwise through v1→v6', () => {
     const migrated = migrateImportDataToCurrent(1, {
       oneTimeCashFlows: [{ date: '2024-01-01', amount: 1, direction: 'inflow' }],
       recurringCashFlows: []
     })
 
-    expect(migrated.schemaVersion).toBe(5)
+    expect(migrated.schemaVersion).toBe(6)
     expect(migrated.data.instrumentBundles).toEqual([])
     expect(migrated.data.listStatus).toEqual(emptyListStatus())
     expect(migrated.warnings.length).toBeGreaterThanOrEqual(4)

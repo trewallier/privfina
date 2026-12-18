@@ -25,3 +25,8 @@ export async function openCommercialLoanComposerDesktop(page: Page): Promise<voi
   await page.locator('#open-commercial-loan-box').click()
   await page.locator('#commercial-loan-form').waitFor({ state: 'visible' })
 }
+
+export async function openCommercialInvestmentComposerDesktop(page: Page): Promise<void> {
+  await page.locator('#open-commercial-investment-box').click()
+  await page.locator('#commercial-investment-form').waitFor({ state: 'visible' })
+}

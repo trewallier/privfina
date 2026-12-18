@@ -136,6 +136,7 @@ assumptions:
   - Principal is repaid at maturity in one amount (redemption equals principal).
   - The issuer does not redeem BMAP before maturity.
   - Primary-market acquisition is limited to natural persons.
+  - "Premature investor sale (ADR 0058): optional commercial saleDate; settle on that day if HU-VIBER business day else the next; truncate later flows; dirty sale inflow = face × published bid/100 + engine accrued as of settle (never invent a bid)."
   - Collateral-purpose transfer is out of scope and restricted by the official product rules.
   - Live DKJ auction base derivation (`refs/dkj-base.json`) remains future work.
   - Breaking input contract vs ADR 0038 shapes (drop optional startDate) is stamped as specVersion v2alpha3; saved bundles with startDate migrate on edit by ignoring the field.

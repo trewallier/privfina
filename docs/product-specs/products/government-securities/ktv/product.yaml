@@ -183,6 +183,7 @@ assumptions:
   - When a couponSchedule is supplied (including from published market coupons / offering autofill), periods without a published rate (and schedule gaps) do not invent cash flows; without a schedule the FIX path holds the flat yearly rate through maturity. First-period payable stub is still derived from ga × days/365 even when a schedule is absent.
   - Auction listings may leave saleWindow null — do not invent from auctionDate (DKJ precedent).
   - Principal is repaid at maturity in one amount (redemption equals principal).
+  - "Premature investor sale (ADR 0058): optional commercial saleDate; settle on that day if HU-VIBER business day else the next; truncate later flows; dirty sale inflow = face × published clean bid/100 + engine accrued as of settle (mirrors dirty buy; never invent a bid)."
   - The issuer does not redeem MÁK before maturity.
   - Green (Zöld) MÁK shares this product host under ktv.
   - Breaking input contract aligns with ADR 0038 / v2alpha3 shapes used by sibling govsec hosts.

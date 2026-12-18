@@ -103,6 +103,25 @@ export function hasTerminalRedemptionThrough(cashFlows, asOfIso, faceHuf) {
 }
 
 /**
+ * ADR 0058: stop bid marks once a premature-sale inflow (or config settle) is through.
+ */
+export function hasPrematureSaleExitThrough(cashFlows, asOfIso, saleSettleDate = null) {
+  if (!asOfIso) return false
+  if (saleSettleDate && String(saleSettleDate) <= String(asOfIso)) {
+    return true
+  }
+  if (!Array.isArray(cashFlows)) return false
+  for (const flow of cashFlows) {
+    if (!flow?.date || String(flow.date) > String(asOfIso)) continue
+    if (!isInflowDirection(flow.direction)) continue
+    if (/premature sale/i.test(String(flow.description || ''))) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
  * @param {{
  *   quotesFile?: { cols?: string[], rows?: unknown[][] }|null,
  *   faceHuf?: number|null,
@@ -115,13 +134,17 @@ export function createInvestmentMarkInjector({
   quotesFile = null,
   faceHuf = null,
   maturityIso = null,
-  cashFlows = null
+  cashFlows = null,
+  saleSettleDate = null
 } = {}) {
   return (asOfIso) => {
     if (!asOfIso || faceHuf == null || !Number.isFinite(faceHuf)) {
       return null
     }
     if (maturityIso && String(asOfIso) >= String(maturityIso)) {
+      return null
+    }
+    if (hasPrematureSaleExitThrough(cashFlows, asOfIso, saleSettleDate)) {
       return null
     }
     if (hasTerminalRedemptionThrough(cashFlows, asOfIso, faceHuf)) {
@@ -221,6 +244,8 @@ export function buildPositionValueItems({
             : quoteFilesByBundleId?.[bundle.id]
         const faceHuf = resolveInvestmentFaceHuf(config)
         const maturityIso = String(config.dueDate || config.maturityDate || '').trim() || null
+        const saleSettleDate =
+          String(config.saleSettleDate || config.saleDate || '').trim() || null
         items.push({
           id: bundle.id,
           kind: 'commercial-investment',
@@ -229,7 +254,8 @@ export function buildPositionValueItems({
             quotesFile: quoteFiles || null,
             faceHuf,
             maturityIso,
-            cashFlows
+            cashFlows,
+            saleSettleDate
           })
         })
         continue

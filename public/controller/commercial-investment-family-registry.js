@@ -113,6 +113,8 @@ registerCommercialInvestmentFamily({
   composerProfile: 'discount',
   hostWrapId: 'investment-dkj-wrap',
   migrationStatus: 'fully-spec-backed',
+  supportsPrematureSale: true,
+  earlySalePriceModel: 'clean-bid',
   discountYieldPreview: true,
   discountCurrentValuePreview: true,
   inflationSchedulePreview: false,
@@ -221,6 +223,8 @@ function registerCouponBearingFamily({
   migrationStatus = 'fully-spec-backed',
   /** @type {'fixed'|'stepped'|'reset'} */
   couponRateSemantics = 'fixed',
+  supportsPrematureSale = true,
+  earlySalePriceModel = 'dirty-bid-plus-accrued',
   productSpec,
   applySpecToForm,
   setFieldVisibility,
@@ -238,6 +242,8 @@ function registerCouponBearingFamily({
     composerProfile: 'coupon-bearing',
     hostWrapId: `investment-${prefix}-wrap`,
     migrationStatus,
+    supportsPrematureSale,
+    earlySalePriceModel,
     discountYieldPreview,
     discountCurrentValuePreview,
     inflationSchedulePreview,
@@ -360,6 +366,7 @@ registerCouponBearingFamily({
   inflationSchedulePreview: true,
   couponRateSemantics: 'stepped',
   migrationStatus: 'fully-spec-backed',
+  earlySalePriceModel: 'mapp-window-or-dirty-bid',
   productSpec: MAPP_PRODUCT_SPEC,
   marketableRequiredFields: Object.freeze([
     ...COUPON_BEARING_MARKETABLE_REQUIRED_FIELDS,
@@ -389,6 +396,7 @@ registerCouponBearingFamily({
   productCode: 'baba',
   inflationSchedulePreview: true,
   migrationStatus: 'fully-spec-backed',
+  supportsPrematureSale: false,
   productSpec: BABA_PRODUCT_SPEC,
   applySpecToForm({ form, box, setAmountDefaultIfEmpty = false } = {}) {
     applyBabaSpecToForm({

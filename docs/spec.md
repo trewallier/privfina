@@ -68,7 +68,7 @@ Assumptions
 - No server-side backend or hosted database is assumed for the initial release.
 - The calculation engine is isolated from UI/controller code and may be replaced or optimized later with WASM.
 - One-time and recurring cash-flow definitions are the initial primitives; more complex instruments should be built on top of them.
-- Instrument v1 scope excludes tax modeling and early-sale/penalty execution rules; these are future iterations.
+- Instrument v1 scope excludes tax modeling; commercial government-security premature sale follows ADR 0058 (Babakötvény / home-savings early-sell remain out of scope).
 - Instrument workflows in this scope do not introduce new NPV behavior; focus remains on generation and cumulative chart compatibility.
 - Working-day handling in salary custom rule remains weekday-only plus optional caller-supplied holiday lists for v1; published MNB settlement calendar (`refs/settlement-calendar.json`, ADR 0046) is consumed by FLOAT MÁK resolve (ADR 0047 / §6q) but is not yet wired into salary autofill.
 - Instrument bundle generation must be finite at save time; salary/subscription instrument mode therefore requires an end condition.
@@ -227,6 +227,11 @@ Acceptance criteria
 - [x] Inflation-linked bond instrument calculates first and subsequent period accrual factors using the canonical formulas in `DESIGN.md`.
 - [x] Custom bond instrument supports recurring interest payouts on configured schedule and one-time principal repayment at maturity.
 - [x] Discount bond design reserves optional early-sale fields (sale date and sale value) for future iterations without changing v1 mandatory input set.
+- [x] Commercial government securities (DKJ / PMÁP / BMÁP / FixMÁP / MÁPP / MÁK) may set an optional premature sell date on the commercial investment composer (ADR 0058); Babakötvény cannot.
+- [x] When a premature sell date is set, sale settles on that day if it is a HU-VIBER business day, otherwise on the next business day; generated flows keep only dates strictly before settle and append one inflow for sale proceeds; no later coupons/principal for that investment.
+- [x] Sale proceeds use published WebKincstár bid on settle (dirty = bid% of face + accrued where the product buy model is par-/clean-plus-accrued; DKJ is bid% of face only). MÁPP inside each post-kamatjuttatás 5-munkanap net-par window uses compounded face + accrued (nettó 100%); outside uses compounded face × bid/100 + accrued. Quotes are never invented.
+- [x] Configured-list cards/rows for a prematurely sold commercial investment show the sell/settle date in the date summary and use net P/L (signed sum of generated flows) as the characteristic amount by the name.
+- [x] Position-value bid marking stops once a premature-sale inflow is present on the bundle (ADR 0051 + 0058).
 - [ ] Custom bond instrument design supports periodic rate-reset schedules, with fixed-rate fallback allowed for v1 implementation.
 - [x] Inflation-linked investment accepts manual yearly inflation inputs for v1.
 - [x] Instrument save/edit computes full bounded dated flow bundles before persistence, and charting consumes generated dated flows directly.

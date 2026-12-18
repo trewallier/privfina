@@ -62,6 +62,20 @@ describe('commercial investment family registry (ADR 0040)', () => {
     expect(getCommercialInvestmentFamily('ktv')?.composerProfile).toBe('coupon-bearing')
   })
 
+  it('enables premature sale for transferable govsec and disables Babakötvény (ADR 0058)', () => {
+    expect(getCommercialInvestmentFamily('dkj')?.supportsPrematureSale).toBe(true)
+    expect(getCommercialInvestmentFamily('dkj')?.earlySalePriceModel).toBe('clean-bid')
+    expect(getCommercialInvestmentFamily('pmap')?.supportsPrematureSale).toBe(true)
+    expect(getCommercialInvestmentFamily('pmap')?.earlySalePriceModel).toBe('dirty-bid-plus-accrued')
+    expect(getCommercialInvestmentFamily('mapp')?.earlySalePriceModel).toBe(
+      'mapp-window-or-dirty-bid'
+    )
+    expect(getCommercialInvestmentFamily('ktv')?.earlySalePriceModel).toBe(
+      'dirty-bid-plus-accrued'
+    )
+    expect(getCommercialInvestmentFamily('baba')?.supportsPrematureSale).toBe(false)
+  })
+
   it('assigns couponRateSemantics for fixed / stepped / reset families', () => {
     expect(getCommercialInvestmentFamily('pmap')?.couponRateSemantics).toBe('reset')
     expect(getCommercialInvestmentFamily('bmap')?.couponRateSemantics).toBe('reset')

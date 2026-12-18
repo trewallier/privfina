@@ -30,6 +30,14 @@ import {
 } from './commercial-investment-coupon-schedule-editor.js'
 import { createCommercialInvestmentMarketPanel } from './commercial-investment-market-panel.js'
 import { createCommercialInvestmentTimelineController } from './commercial-investment-timeline.js'
+import {
+  applyCommercialPrematureSaleToBundle,
+  commercialFamilySupportsPrematureSale
+} from './commercial-investment-early-sale.js'
+import {
+  resolveSaleSettleDate,
+  businessCalendarFromYearBlocks
+} from '@finance_engine/browser'
 
 const COMMERCIAL_INVESTMENT_FAMILY_TITLE = 'Commercial Investment'
 const COMMERCIAL_INVESTMENT_PRODUCT_OPTIONS = buildCommercialInvestmentProductOptions()
@@ -110,6 +118,13 @@ function createCommercialInvestmentComposerHost({
   )
   const commercialInvestmentInflationSchedulePreviewInput = document.getElementById(
     'commercial-investment-inflation-schedule-preview'
+  )
+  const commercialInvestmentSaleRow = document.getElementById('commercial-investment-sale-row')
+  const commercialInvestmentSaleDateInput = document.getElementById(
+    'commercial-investment-sale-date'
+  )
+  const commercialInvestmentSaleSettlePreviewInput = document.getElementById(
+    'commercial-investment-sale-settle-preview'
   )
 
   const commercialFamilyPreviewInputs = listCommercialInvestmentFamilies().flatMap((entry) =>
@@ -242,11 +257,27 @@ function createCommercialInvestmentComposerHost({
       setElementVisible(commercialInvestmentDiscountYieldWrap, false)
       setElementVisible(commercialInvestmentDiscountCurrentValueWrap, false)
       setElementVisible(commercialInvestmentInflationScheduleWrap, false)
+      setElementVisible(commercialInvestmentSaleRow, false)
+      if (commercialInvestmentSaleDateInput) {
+        commercialInvestmentSaleDateInput.disabled = true
+        commercialInvestmentSaleDateInput.value = ''
+      }
+      syncSaleSettlePreview()
       return
     }
 
     // Seed face/principal defaults only on create; edit populate overwrites afterward.
     const setAmountDefaultIfEmpty = !editingCommercialInvestmentId
+
+    const supportsSale = commercialFamilySupportsPrematureSale(code)
+    setElementVisible(commercialInvestmentSaleRow, supportsSale)
+    if (commercialInvestmentSaleDateInput) {
+      commercialInvestmentSaleDateInput.disabled = !supportsSale
+      if (!supportsSale) {
+        commercialInvestmentSaleDateInput.value = ''
+      }
+    }
+    syncSaleSettlePreview()
 
     const activeWrap = document.getElementById(entry.hostWrapId)
     if (activeWrap) activeWrap.hidden = false
@@ -306,6 +337,25 @@ function createCommercialInvestmentComposerHost({
     extraInputs: commercialFamilyPreviewInputs
   })
   syncCommercialInvestmentPreview = commercialInvestmentPreviewController.syncInvestmentPreview
+
+  function syncSaleSettlePreview() {
+    if (!commercialInvestmentSaleSettlePreviewInput) return
+    const sale = String(commercialInvestmentSaleDateInput?.value || '').trim()
+    if (!sale || commercialInvestmentSaleDateInput?.disabled) {
+      commercialInvestmentSaleSettlePreviewInput.value = ''
+      return
+    }
+    try {
+      const file = marketPanel.getState()?.settlementCalendar
+      const calendar =
+        file && Array.isArray(file.years) && file.years.length > 0
+          ? businessCalendarFromYearBlocks(file.years)
+          : []
+      commercialInvestmentSaleSettlePreviewInput.value = resolveSaleSettleDate(sale, calendar)
+    } catch {
+      commercialInvestmentSaleSettlePreviewInput.value = sale
+    }
+  }
 
   function persistCommercialBundle(bundle) {
     if (!bundle || !bundle.generatedFlows || !bundle.generatedFlows.length) {
@@ -382,6 +432,10 @@ function createCommercialInvestmentComposerHost({
     })
 
     family?.populateEdit?.(commercialInvestmentForm, config, { formatMoneyAmount })
+    if (commercialInvestmentSaleDateInput && commercialFamilySupportsPrematureSale(productCode)) {
+      commercialInvestmentSaleDateInput.value = config.saleDate || ''
+      syncSaleSettlePreview()
+    }
 
     commercialInvestmentSubmitButton.textContent = 'Save Commercial Investment'
     commercialInvestmentCancelButton.hidden = false
@@ -390,7 +444,7 @@ function createCommercialInvestmentComposerHost({
     return true
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     clearCommercialInvestmentFormErrors()
 
@@ -425,6 +479,16 @@ function createCommercialInvestmentComposerHost({
       const bundle = family.buildBundle(formData, meta, {
         createInvestmentMaturityPreview,
         generateInvestmentInstrumentBundle
+      })
+
+      const marketState = marketPanel.getState()
+      await applyCommercialPrematureSaleToBundle({
+        bundle,
+        formData,
+        productCode,
+        saleDate: String(formData.get('saleDate') || '').trim(),
+        settlementCalendarFile: marketState?.settlementCalendar || null,
+        loadQuotes: (fam, seriesId) => marketPanel.getLoader().loadQuotes(fam, seriesId)
       })
 
       persistCommercialBundle(bundle)
@@ -463,8 +527,14 @@ function createCommercialInvestmentComposerHost({
       )
     })
     commercialInvestmentPreviewController.bindEvents()
+    if (commercialInvestmentSaleDateInput) {
+      commercialInvestmentSaleDateInput.addEventListener('change', syncSaleSettlePreview)
+      commercialInvestmentSaleDateInput.addEventListener('input', syncSaleSettlePreview)
+    }
     if (commercialInvestmentForm) {
-      commercialInvestmentForm.addEventListener('submit', handleSubmit)
+      commercialInvestmentForm.addEventListener('submit', (event) => {
+        void handleSubmit(event)
+      })
     }
     if (commercialInvestmentCancelButton) {
       commercialInvestmentCancelButton.addEventListener('click', () => {

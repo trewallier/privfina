@@ -156,9 +156,26 @@ export {
   mappRegularPeriodRatePct,
   mappFirstPeriodRatePct,
   listMappPaymentDatesIso,
+  listMappIntermediateKamatjuttatasDatesIso,
+  resolveMappCompoundedFaceAsOf,
   generateMappCouponFlows,
   generateMappSemiAnnualCouponFlows
 } from './instruments/mapp'
+export type { EarlySalePriceModel, EarlySaleProceedsInput, ApplyPrematureSaleInput, ApplyPrematureSaleResult } from './instruments/early_sale'
+export {
+  signedCashFlowSum,
+  resolveSaleSettleDate,
+  applyPrematureSaleToCashFlows,
+  resolveSaleProceedsHuf,
+  hasPrematureSaleThrough
+} from './instruments/early_sale'
+export {
+  MAPP_NET_PAR_WINDOW_BUSINESS_DAYS,
+  isMappNetParCountableBusinessDay,
+  listMappNetParWindowDates,
+  buildMappNetParWindowSet,
+  isInMappNetParWindow
+} from './instruments/mapp_sale_window'
 export type { BabaRateOutputs, BabaSpecInputs } from './instruments/baba'
 export {
   deriveBabaRateOutputs,

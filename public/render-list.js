@@ -61,25 +61,40 @@ function buildConfiguredRows(
     const totalAmount = signedFlowSum(generatedFlows)
     const isPeriodicInstrument =
       bundle.instrumentType === 'salary' || bundle.instrumentType === 'subscription'
+    const saleSettleDate =
+      bundle.config?.saleSettleDate || bundle.config?.saleDate || null
+    const prematureSold =
+      Boolean(saleSettleDate) && bundle.instrumentType === 'investment'
     const periodAmount = isPeriodicInstrument
       ? Number(bundle.config?.amount) || Number(generatedFlows[0]?.amount) || 0
-      : totalAmount
+      : prematureSold && bundle.config?.netProfitLossHuf != null
+        ? Number(bundle.config.netProfitLossHuf)
+        : totalAmount
+    const endOrCount = prematureSold
+      ? `Sold ${saleSettleDate} (${generatedFlows.length} flows)`
+      : `${lastDate} (${generatedFlows.length} flows)`
 
     rows.push({
       id: bundle.id,
       type: bundle.instrumentType,
       label: bundle.label || bundle.config?.label || bundle.instrumentType,
       startOrDate: firstDate,
-      endOrCount: `${lastDate} (${generatedFlows.length} flows)`,
+      endOrCount,
       period:
         bundle.instrumentType === 'salary'
           ? bundle.config?.scheduleMode || 'custom-monthly-working-day'
           : bundle.config?.period || '-',
-      direction: generatedFlows[0]?.direction || '-',
-      amount: isPeriodicInstrument ? periodAmount : totalAmount,
+      direction: prematureSold
+        ? Number(periodAmount) < 0
+          ? 'outflow'
+          : 'inflow'
+        : generatedFlows[0]?.direction || '-',
+      amount: periodAmount,
       totalAmount: isPeriodicInstrument ? totalAmount : undefined,
       category: generatedFlows[0]?.category || bundle.instrumentType,
-      included: isFlowIncluded(bundle.id)
+      included: isFlowIncluded(bundle.id),
+      prematureSold,
+      saleSettleDate: prematureSold ? saleSettleDate : undefined
     })
   }
 
@@ -267,6 +282,9 @@ function renderCardAmount(rowData) {
 }
 
 function formatDateSummary(rowData) {
+  if (rowData.prematureSold && rowData.saleSettleDate) {
+    return `${rowData.startOrDate} → Sold ${rowData.saleSettleDate}`
+  }
   if (rowData.endOrCount && rowData.endOrCount !== '-') {
     return `${rowData.startOrDate} → ${rowData.endOrCount}`
   }

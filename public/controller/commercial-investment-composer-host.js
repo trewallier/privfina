@@ -36,6 +36,11 @@ import {
   resolveCommercialPrematureSalePreview
 } from './commercial-investment-early-sale.js'
 import { applyFieldChrome } from './field-chrome.js'
+import {
+  buildCommercialInvestmentDefaultLabel,
+  resolveCommercialFamilyShortName,
+  shouldAutofillCommercialInvestmentLabel
+} from './commercial-investment-label.js'
 
 const COMMERCIAL_INVESTMENT_FAMILY_TITLE = 'Commercial Investment'
 const COMMERCIAL_INVESTMENT_PRODUCT_OPTIONS = buildCommercialInvestmentProductOptions()
@@ -487,6 +492,10 @@ function createCommercialInvestmentComposerHost({
     editingCommercialInvestmentId = null
     if (commercialInvestmentForm) {
       commercialInvestmentForm.reset()
+      const labelInput = commercialInvestmentForm.querySelector('#commercial-investment-label')
+      if (labelInput) {
+        delete labelInput.dataset.commercialDefaultLabel
+      }
     }
     clearCommercialInvestmentFormErrors()
     if (commercialInvestmentProductInput && commercialInvestmentProductInput.options.length > 0) {
@@ -573,9 +582,28 @@ function createCommercialInvestmentComposerHost({
         throw new Error(`Unsupported commercial investment product: ${productCode}`)
       }
 
+      const seriesId = String(
+        formData.get('marketSeriesId') || commercialInvestmentSeriesInput?.value || ''
+      ).trim()
+      const seriesName =
+        marketPanel.getState()?.series?.find((entry) => entry.id === seriesId)?.name || ''
+      const familyShort = resolveCommercialFamilyShortName(family.productSpec || product?.spec)
+      const defaultLabel = buildCommercialInvestmentDefaultLabel(familyShort, seriesName)
+      let label = String(formData.get('label') || '').trim()
+      if (shouldAutofillCommercialInvestmentLabel(label) && defaultLabel) {
+        label = defaultLabel
+      }
+      if (!label) {
+        label =
+          defaultLabel ||
+          family.productSpec?.ui?.formTitle ||
+          product?.spec?.ui?.formTitle ||
+          'Investment'
+      }
+
       const meta = {
         id: editingCommercialInvestmentId || undefined,
-        label: String(formData.get('label') || '').trim(),
+        label,
         category: String(formData.get('category') || '').trim() || 'investment',
         description: String(formData.get('description') || '').trim() || undefined,
         createdAt: editingCommercialInvestmentId

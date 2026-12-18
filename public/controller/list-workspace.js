@@ -10,6 +10,7 @@ import {
   findItemLocation,
   moveItem,
   moveRootEntry,
+  moveFolderToParent,
   normalizeListStatus,
   reconcileListStatus,
   removeItemFromStatus,
@@ -146,7 +147,11 @@ function createListWorkspace({
   }
 
   const includeSession = createIncludeSession({
-    findFolderIdForItem: (itemId) => findItemLocation(getListStatus(), itemId)?.folderId || null
+    findFolderIdForItem: (itemId) => findItemLocation(getListStatus(), itemId)?.folderId || null,
+    findParentFolderId: (folderId) => {
+      const folder = getListStatus().folders.find((entry) => entry.id === folderId)
+      return folder?.parentFolderId || null
+    }
   })
   const {
     isFlowIncluded,
@@ -244,6 +249,57 @@ function createListWorkspace({
     }
 
     if (payload.kind === 'folder') {
+      const dragged = getListStatus().folders.find((entry) => entry.id === payload.id)
+      if (dragged?.systemKey) {
+        if (target.type === 'folder') {
+          const targetFolder = getListStatus().folders.find(
+            (entry) => entry.id === target.folderId
+          )
+          if (targetFolder && !targetFolder.systemKey) {
+            // Nested security cards advertise the parent user folder + sibling index.
+            persistListStatus(
+              moveFolderToParent(
+                getListStatus(),
+                payload.id,
+                target.folderId,
+                Number.isInteger(target.index) ? target.index : null
+              )
+            )
+            rerender()
+            return
+          }
+          // Dropping onto another security card surface that still exposes its own id.
+          if (targetFolder?.systemKey) {
+            const parentId = targetFolder.parentFolderId || null
+            if (parentId) {
+              const siblings = getListStatus().folderChildOrder?.[parentId] || []
+              const at = siblings.indexOf(targetFolder.id)
+              persistListStatus(
+                moveFolderToParent(
+                  getListStatus(),
+                  payload.id,
+                  parentId,
+                  at >= 0 ? at : siblings.length
+                )
+              )
+            } else {
+              const folderRootIndex = getListStatus().rootOrder.findIndex(
+                (entry) => entry.kind === 'folder' && entry.id === target.folderId
+              )
+              if (folderRootIndex < 0) return
+              persistListStatus(moveFolderToParent(getListStatus(), payload.id, null, folderRootIndex))
+            }
+            rerender()
+            return
+          }
+          return
+        }
+
+        persistListStatus(moveFolderToParent(getListStatus(), payload.id, null, target.index))
+        rerender()
+        return
+      }
+
       if (target.type === 'folder') {
         const folderRootIndex = getListStatus().rootOrder.findIndex(
           (entry) => entry.kind === 'folder' && entry.id === target.folderId
@@ -271,9 +327,19 @@ function createListWorkspace({
 
     if (target.type === 'folder') {
       const targetFolder = getListStatus().folders.find((entry) => entry.id === target.folderId)
-      // Security positions keep system-managed membership. Remap to a root insert
-      // beside the card (same as the root landmark on the card chrome).
+      // Security positions keep system-managed membership.
+      // Remap beside the card at root, or into the parent user folder when nested.
       if (targetFolder?.systemKey) {
+        if (targetFolder.parentFolderId) {
+          persistListStatus(
+            moveItem(getListStatus(), payload.id, {
+              type: 'folder',
+              folderId: targetFolder.parentFolderId
+            })
+          )
+          rerender()
+          return
+        }
         const folderRootIndex = getListStatus().rootOrder.findIndex(
           (entry) => entry.kind === 'folder' && entry.id === target.folderId
         )
@@ -289,13 +355,17 @@ function createListWorkspace({
         rerender()
         return
       }
-      persistListStatus(
-        moveItem(getListStatus(), payload.id, {
-          type: 'folder',
-          folderId: target.folderId,
-          index: target.index
-        })
-      )
+      // Nested security cards share the parent folderId but their dropIndex is
+      // folderChildOrder space — do not reuse it as folderItemOrder insert index.
+      const itemTarget =
+        target.dropSurface === 'folder-security'
+          ? { type: 'folder', folderId: target.folderId }
+          : {
+              type: 'folder',
+              folderId: target.folderId,
+              index: target.index
+            }
+      persistListStatus(moveItem(getListStatus(), payload.id, itemTarget))
       rerender()
       return
     }

@@ -4,6 +4,7 @@ import {
   createFolder,
   deleteFolder,
   emptyListStatus,
+  moveFolderToParent,
   moveItem,
   moveRootEntry,
   normalizeListStatus,
@@ -116,6 +117,49 @@ describe('list-status', () => {
 
     status = moveRootEntry(status, { kind: 'folder', id: folderId }, 0)
     expect(status.rootOrder.map((entry) => entry.id)).toEqual([folderId, 'b', 'a', 'c'])
+  })
+
+  it('nests systemKey security folders under user folders', () => {
+    let status = reconcileListStatus(emptyListStatus(), ['buy-1'])
+    status = createFolder(status, 'Állampapír')
+    const userFolderId = status.folders[0].id
+    status = createFolder(status, 'MÁK 2027/B', { systemKey: 'govsec:ktv:A270422B20' })
+    const securityId = status.folders[1].id
+    status = moveItem(status, 'buy-1', { type: 'folder', folderId: securityId })
+
+    status = moveFolderToParent(status, securityId, userFolderId)
+    expect(status.folders.find((folder) => folder.id === securityId)?.parentFolderId).toBe(
+      userFolderId
+    )
+    expect(status.folderChildOrder[userFolderId]).toEqual([securityId])
+    expect(status.rootOrder.some((entry) => entry.id === securityId)).toBe(false)
+
+    const outline = buildListOutline(status, new Map([['buy-1', { id: 'buy-1' }]]))
+    expect(outline).toHaveLength(1)
+    expect(outline[0].children?.[0]?.folder.id).toBe(securityId)
+    expect(outline[0].children?.[0]?.items).toEqual([{ id: 'buy-1' }])
+
+    status = moveFolderToParent(status, securityId, null, 0)
+    expect(status.folders.find((folder) => folder.id === securityId)?.parentFolderId).toBeUndefined()
+    expect(status.rootOrder[0]).toEqual({ kind: 'folder', id: securityId })
+  })
+
+  it('reorders nested securities with insert-before among folderChildOrder', () => {
+    let status = reconcileListStatus(emptyListStatus(), [])
+    status = createFolder(status, 'Állampapír')
+    const userFolderId = status.folders[0].id
+    status = createFolder(status, 'MÁK A', { systemKey: 'govsec:ktv:a' })
+    status = createFolder(status, 'MÁK B', { systemKey: 'govsec:ktv:b' })
+    status = createFolder(status, 'MÁK C', { systemKey: 'govsec:ktv:c' })
+    const [secA, secB, secC] = status.folders.slice(1).map((folder) => folder.id)
+
+    status = moveFolderToParent(status, secA, userFolderId)
+    status = moveFolderToParent(status, secB, userFolderId)
+    status = moveFolderToParent(status, secC, userFolderId)
+    expect(status.folderChildOrder[userFolderId]).toEqual([secA, secB, secC])
+
+    status = moveFolderToParent(status, secA, userFolderId, 2)
+    expect(status.folderChildOrder[userFolderId]).toEqual([secB, secA, secC])
   })
 
   it('places duplicated items and folders immediately below the source', () => {

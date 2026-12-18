@@ -46,7 +46,8 @@ describe('import/export schema v6', () => {
       ],
       folderItemOrder: {
         'folder-1': ['loan-roundtrip-1']
-      }
+      },
+      folderChildOrder: {}
     }
 
     const exported = buildExportDocument(

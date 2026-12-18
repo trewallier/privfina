@@ -477,6 +477,9 @@ function createCommercialInvestmentComposerHost({
     if (!sale || commercialInvestmentSaleDateInput?.disabled || !commercialInvestmentForm) {
       commercialInvestmentSaleSettlePreviewInput.value = ''
       commercialInvestmentSalePricePreviewInput.value = ''
+      if (commercialInvestmentSaleFaceInput && !commercialInvestmentSaleAllInput?.checked) {
+        commercialInvestmentSaleFaceInput.readOnly = false
+      }
       if (commercialInvestmentSaleHint) {
         commercialInvestmentSaleHint.hidden = true
         commercialInvestmentSaleHint.textContent = ''
@@ -527,10 +530,20 @@ function createCommercialInvestmentComposerHost({
       }
     }
 
-    if (commercialInvestmentSaleAllInput?.checked && availableFaceHuf != null && availableFaceHuf > 0) {
-      commercialInvestmentSaleFaceInput.value = formatMoneyAmount(availableFaceHuf, {
-        fractionDigits: 0
-      })
+    const saleAllRemainingBound = commercialInvestmentSaleAllInput?.checked === true
+    if (commercialInvestmentSaleFaceInput) {
+      if (saleAllRemainingBound) {
+        if (availableFaceHuf != null && availableFaceHuf > 0) {
+          commercialInvestmentSaleFaceInput.value = formatMoneyAmount(availableFaceHuf, {
+            fractionDigits: 0
+          })
+        }
+        commercialInvestmentSaleFaceInput.readOnly = true
+        commercialInvestmentSaleFaceInput.title = 'Bound to entire remaining face'
+      } else {
+        commercialInvestmentSaleFaceInput.readOnly = false
+        commercialInvestmentSaleFaceInput.removeAttribute('title')
+      }
     }
 
     const preview = resolveCommercialPrematureSalePreview({
@@ -544,6 +557,7 @@ function createCommercialInvestmentComposerHost({
     })
     if (token !== salePreviewToken) return
 
+    // Always paint settle when resolved — even if bid/price is still missing.
     commercialInvestmentSaleSettlePreviewInput.value = preview.saleSettleDate || ''
     commercialInvestmentSalePricePreviewInput.value =
       preview.saleProceedsHuf != null
@@ -760,9 +774,16 @@ function createCommercialInvestmentComposerHost({
       const seriesId = String(
         formData.get('marketSeriesId') || commercialInvestmentSeriesInput?.value || ''
       ).trim()
-      const seriesName =
-        marketPanel.getState()?.series?.find((entry) => entry.id === seriesId)?.name || ''
-      const label = resolveSubmitLabel({ formData, family, product, seriesName })
+      const seriesRow =
+        marketPanel.getState()?.series?.find((entry) => entry.id === seriesId) || null
+      const seriesName = seriesRow?.name || ''
+      const label = resolveSubmitLabel({
+        formData,
+        family,
+        product,
+        seriesName,
+        seriesId
+      })
       const categoryInput = document.getElementById('commercial-investment-category')
       const descriptionInput = document.getElementById('commercial-investment-description')
 
@@ -904,6 +925,11 @@ function createCommercialInvestmentComposerHost({
     }
     if (commercialInvestmentSaleAllInput) {
       commercialInvestmentSaleAllInput.addEventListener('change', () => {
+        if (commercialInvestmentSaleAllInput.checked && commercialInvestmentSaleFaceInput) {
+          commercialInvestmentSaleFaceInput.readOnly = true
+        } else if (commercialInvestmentSaleFaceInput) {
+          commercialInvestmentSaleFaceInput.readOnly = false
+        }
         void syncSalePreview()
       })
     }

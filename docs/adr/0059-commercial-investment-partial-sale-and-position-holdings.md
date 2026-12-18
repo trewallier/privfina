@@ -31,7 +31,8 @@ Related: 0015, 0017, 0040, 0051, 0056, 0058, ROADMAP §5i
 - Sell-all-remaining binds the sold-face input to `availableFaceAsOf` as of the sale settle date and rebinds when earlier legs change.
 - Default commercial label: `{family short} {series name}` (parenthetical from `displayName`/`formTitle` + published series `name`).
 - Offering identity fields (treasury product, market series, label, category, description) sit above the Buy/Sell leg sections and lock when a position has more than one buy leg. Buy starts below the label/category/description row.
-- Security position card: card-level hide/edit/delete (no duplicate for now); leg lines are edit/remove only and are not independently draggable between cards. Card edit opens the earliest buy (else earliest sell).
+- Security position card: card-level hide/edit/delete (no duplicate for now); leg lines are edit/remove only and are not independently draggable between cards. Card edit opens the earliest buy (else earliest sell). Remaining face is the primary amount; characteristic net is secondary. Security cards may nest under user folders (`parentFolderId` + `folderChildOrder`); user folders still cannot nest other user folders.
+- Chart include: buy/sell legs under a nested security contribute only when the item eye and every ancestor folder on `parentFolderId` are included (session gates). Nested cards dim with the parent folder exclude. Duplicating a user folder does **not** clone nested `systemKey` securities (membership stays on the originals; security cards omit Duplicate).
 
 ## Consequences
 
@@ -39,4 +40,4 @@ Related: 0015, 0017, 0040, 0051, 0056, 0058, ROADMAP §5i
 - ADR 0058 full-exit remains the special case `saleFaceHuf = original face`.
 - Chart marks use remaining face after FIFO sells; marking stops for a buy only when remaining face is 0.
 - Composer host stays under ADR 0056 budgets via extracted adapters; no `if (productCode === …)` in core generators.
-- Export v6 `systemKey` folders remain the membership container; only the Flows list chrome changes from folder to security card.
+- Export v6 `systemKey` folders remain the membership container; only the Flows list chrome changes from folder to security card. Nesting fields (`parentFolderId`, `folderChildOrder`) round-trip in the same `listStatus` envelope.

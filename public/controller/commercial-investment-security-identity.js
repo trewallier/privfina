@@ -5,6 +5,7 @@
 import {
   buildCommercialInvestmentDefaultLabel,
   resolveCommercialFamilyShortName,
+  seriesShortNameForLabel,
   shouldAutofillCommercialInvestmentLabel
 } from './commercial-investment-label.js'
 
@@ -44,7 +45,7 @@ export function bindCommercialInvestmentSecurityIdentity(document) {
       const familyShort = resolveCommercialFamilyShortName(family?.productSpec || product?.spec)
       const seriesDefault = buildCommercialInvestmentDefaultLabel(
         familyShort,
-        config.marketSeriesName || ''
+        seriesShortNameForLabel(config.marketSeriesName || '', config.marketSeriesId || '')
       )
       if (seriesDefault && String(restoredLabel).trim() === seriesDefault) {
         labelInput.dataset.commercialDefaultLabel = seriesDefault
@@ -59,9 +60,12 @@ export function bindCommercialInvestmentSecurityIdentity(document) {
   /**
    * Resolve display label for submit (respects previousDefault autofill).
    */
-  function resolveSubmitLabel({ formData, family, product, seriesName }) {
+  function resolveSubmitLabel({ formData, family, product, seriesName, seriesId }) {
     const familyShort = resolveCommercialFamilyShortName(family?.productSpec || product?.spec)
-    const defaultLabel = buildCommercialInvestmentDefaultLabel(familyShort, seriesName)
+    const defaultLabel = buildCommercialInvestmentDefaultLabel(
+      familyShort,
+      seriesShortNameForLabel(seriesName, seriesId)
+    )
     const previousDefault = String(labelInput?.dataset.commercialDefaultLabel || '').trim()
     let label = String(formData.get('label') || labelInput?.value || '').trim()
     if (shouldAutofillCommercialInvestmentLabel(label, previousDefault) && defaultLabel) {

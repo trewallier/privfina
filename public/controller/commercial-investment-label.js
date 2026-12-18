@@ -34,6 +34,42 @@ export function resolveCommercialFamilyShortName(productOrSpec) {
   )
 }
 
+/** ÁKK auction / longName ids (e.g. A270422B20) — not selector-visible short names. */
+const AKK_AUCTION_ID = /^A\d{6}[A-Z0-9]*$/i
+
+/**
+ * True when `value` is only an opaque series id (not a display short name).
+ * DKJ keeps `D270331` when that is what the selector shows (`name === id`).
+ * @param {string} value
+ * @param {string} [seriesId]
+ */
+function isOpaqueSeriesIdLabel(value, seriesId = '') {
+  const text = String(value || '').trim()
+  if (!text) return true
+  if (AKK_AUCTION_ID.test(text)) return true
+  const id = String(seriesId || '').trim()
+  // Reject when the only available string is the series id itself and that id is opaque.
+  if (id && text === id && AKK_AUCTION_ID.test(id)) return true
+  return false
+}
+
+/**
+ * Prefer the selector-visible series short name (e.g. `2027/B`), never ÁKK ids like `A270422B20`.
+ * DKJ keeps `D270331`-style names when that is what the selector shows (`name === id`).
+ * @param {{ name?: string, id?: string }|string|null|undefined} seriesOrName
+ * @param {string|null|undefined} [seriesId]
+ * @returns {string}
+ */
+export function seriesShortNameForLabel(seriesOrName, seriesId = '') {
+  const fromObject = seriesOrName != null && typeof seriesOrName === 'object'
+  const name = String(fromObject ? seriesOrName.name || '' : seriesOrName || '').trim()
+  const id = String(fromObject ? seriesOrName.id || seriesId || '' : seriesId || '').trim()
+  if (name && !isOpaqueSeriesIdLabel(name, id)) return name
+  // Bare id argument / missing name: only accept non-opaque ids (e.g. DKJ D270331).
+  if (id && !isOpaqueSeriesIdLabel(id, id)) return id
+  return ''
+}
+
 /**
  * @param {string} familyShort
  * @param {string} seriesShort
@@ -41,7 +77,7 @@ export function resolveCommercialFamilyShortName(productOrSpec) {
  */
 export function buildCommercialInvestmentDefaultLabel(familyShort, seriesShort) {
   const family = String(familyShort || '').trim()
-  const series = String(seriesShort || '').trim()
+  const series = seriesShortNameForLabel(seriesShort)
   if (family && series) return `${family} ${series}`
   if (family) return family
   if (series) return series

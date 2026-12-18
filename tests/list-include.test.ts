@@ -37,4 +37,24 @@ describe('list-include', () => {
     expect(session.isFlowIncluded('child')).toBe(true)
     expect(session.isFolderIncluded('f1')).toBe(true)
   })
+
+  it('walks parentFolderId so excluding an ancestor folder gates nested items', () => {
+    const parents = new Map([
+      ['sec', 'user'],
+      ['user', null]
+    ])
+    const session = createIncludeSession({
+      findFolderIdForItem: () => 'sec',
+      findParentFolderId: (id) => parents.get(id) ?? null
+    })
+
+    expect(session.isItemEffectivelyIncluded('leg')).toBe(true)
+    session.setFolderIncluded('user', false)
+    expect(session.isFolderIncluded('sec')).toBe(true)
+    expect(session.isItemEffectivelyIncluded('leg')).toBe(false)
+
+    session.setFolderIncluded('user', true)
+    session.setFolderIncluded('sec', false)
+    expect(session.isItemEffectivelyIncluded('leg')).toBe(false)
+  })
 })

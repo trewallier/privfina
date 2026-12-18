@@ -6,10 +6,12 @@ import {
   deleteFolder,
   findItemLocation,
   moveItem,
-  normalizeListStatus
+  normalizeListStatus,
+  renameFolder
 } from '../list-status.js'
 import {
   buildCommercialInvestmentDefaultLabel,
+  seriesShortNameForLabel,
   resolveCommercialFamilyShortName
 } from './commercial-investment-label.js'
 import { getCommercialInvestmentFamily } from './commercial-investment-family-registry.js'
@@ -75,16 +77,28 @@ export function reconcileGovsecOfferingFolders(instrumentBundles, listStatus) {
   for (const [systemKey, group] of byKey.entries()) {
     if (group.bundles.length < 1) continue
     let folder = status.folders.find((entry) => entry.systemKey === systemKey)
+    const family = getCommercialInvestmentFamily(group.key.marketFamily)
+    const familyShort = resolveCommercialFamilyShortName(family?.productSpec)
+    const seriesName = seriesShortNameForLabel(
+      group.bundles
+        .map((bundle) => String(bundle.config?.marketSeriesName || '').trim())
+        .find(Boolean) || '',
+      group.key.marketSeriesId
+    )
+    const preferredName =
+      buildCommercialInvestmentDefaultLabel(familyShort, seriesName) || systemKey
     if (!folder) {
-      const family = getCommercialInvestmentFamily(group.key.marketFamily)
-      const familyShort = resolveCommercialFamilyShortName(family?.productSpec)
-      const seriesName =
-        group.bundles
-          .map((bundle) => String(bundle.config?.marketSeriesName || '').trim())
-          .find(Boolean) || group.key.marketSeriesId
-      const name =
-        buildCommercialInvestmentDefaultLabel(familyShort, seriesName) || systemKey
-      status = createFolder(status, name, { systemKey })
+      status = createFolder(status, preferredName, { systemKey })
+      folder = status.folders.find((entry) => entry.systemKey === systemKey)
+    } else if (
+      preferredName &&
+      folder.name !== preferredName &&
+      (folder.name === group.key.marketSeriesId ||
+        folder.name.endsWith(` ${group.key.marketSeriesId}`) ||
+        folder.name === systemKey)
+    ) {
+      // Refresh id-based auto-names to the selector-visible short label.
+      status = renameFolder(status, folder.id, preferredName)
       folder = status.folders.find((entry) => entry.systemKey === systemKey)
     }
     if (!folder) continue

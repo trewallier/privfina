@@ -39,6 +39,7 @@ import {
 import { createDiscountQuoteChartController } from './discount-quote-chart.js'
 import {
   buildCommercialInvestmentDefaultLabel,
+  seriesShortNameForLabel,
   resolveCommercialFamilyShortName,
   shouldAutofillCommercialInvestmentLabel
 } from './commercial-investment-label.js'
@@ -778,7 +779,7 @@ function createCommercialInvestmentMarketPanel({
     if (!id) return ''
     const series =
       commercialMarketFamilyState.series.find((entry) => entry.id === id) || null
-    return String(series?.name || '').trim()
+    return seriesShortNameForLabel(series, id)
   }
 
   function syncDefaultCommercialInvestmentLabel(series) {
@@ -788,7 +789,7 @@ function createCommercialInvestmentMarketPanel({
       String(productInput?.value || '').trim() || defaultProductCode
     const familyEntry = getCommercialInvestmentFamily(productCode)
     const familyShort = resolveCommercialFamilyShortName(familyEntry?.productSpec)
-    const seriesShort = String(series?.name || '').trim()
+    const seriesShort = seriesShortNameForLabel(series)
     const nextDefault = buildCommercialInvestmentDefaultLabel(familyShort, seriesShort)
     if (!nextDefault) return
     const previousDefault = String(labelInput.dataset.commercialDefaultLabel || '').trim()

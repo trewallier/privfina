@@ -472,6 +472,16 @@ function appendFolderTableRows(tbody, folderEntry, handlers, dnd, rootIndex) {
         index
       })
     })
+    ;(folderEntry.children || []).forEach((childEntry, index) => {
+      if (isSecurityPositionFolder(childEntry.folder)) {
+        appendSecurityPositionTableRows(tbody, childEntry, handlers, dnd, rootIndex, {
+          nested: true,
+          parentFolderId: folder.id,
+          index,
+          folderExcluded
+        })
+      }
+    })
   }
 }
 
@@ -583,6 +593,16 @@ function appendFolderCard(container, folderEntry, handlers, dnd, rootIndex) {
         folderExcluded,
         index
       })
+    })
+    ;(folderEntry.children || []).forEach((childEntry, index) => {
+      if (isSecurityPositionFolder(childEntry.folder)) {
+        appendSecurityPositionCard(children, childEntry, handlers, dnd, rootIndex, {
+          nested: true,
+          parentFolderId: folder.id,
+          index,
+          folderExcluded
+        })
+      }
     })
   }
 

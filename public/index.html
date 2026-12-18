@@ -797,6 +797,8 @@
         box-sizing: border-box;
         min-height: var(--form-control-min-height);
         line-height: 1.25;
+        /* iOS Safari zooms focused controls under 16px; pin explicitly (labels are 0.9rem). */
+        font-size: 16px;
       }
 
       /*
@@ -1714,6 +1716,44 @@
 
       .security-position-header .flow-card-amount {
         margin: 0;
+      }
+
+      .security-position-amounts {
+        display: grid;
+        justify-items: end;
+        gap: 2px;
+        margin: 0;
+      }
+
+      .security-face-amount {
+        font-weight: 700;
+        font-size: 1.05rem;
+        color: var(--ink);
+      }
+
+      .security-characteristic-amount {
+        font-size: 0.85rem;
+        font-weight: 600;
+        opacity: 0.85;
+      }
+
+      td .security-position-amounts {
+        justify-items: start;
+      }
+
+      td .security-face-amount {
+        display: block;
+        font-size: 0.95rem;
+      }
+
+      td .security-characteristic-amount {
+        display: block;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      .flow-security-card.is-nested {
+        margin-left: 8px;
       }
 
       .security-leg-list {

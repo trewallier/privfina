@@ -61,22 +61,39 @@ function buildConfiguredRows(
     const totalAmount = signedFlowSum(generatedFlows)
     const isPeriodicInstrument =
       bundle.instrumentType === 'salary' || bundle.instrumentType === 'subscription'
+    const isSaleLeg = String(bundle.config?.legKind || '') === 'premature-sale'
     const saleSettleDate =
       bundle.config?.saleSettleDate || bundle.config?.saleDate || null
+    const remainingFace =
+      bundle.config?.remainingFaceHuf != null ? Number(bundle.config.remainingFaceHuf) : null
     const prematureSold =
-      Boolean(saleSettleDate) && bundle.instrumentType === 'investment'
+      Boolean(saleSettleDate) &&
+      bundle.instrumentType === 'investment' &&
+      (isSaleLeg ||
+        (remainingFace != null && remainingFace <= 0) ||
+        // Legacy ADR 0058 inline whole-sale on the buy bundle.
+        (!isSaleLeg && remainingFace == null && Boolean(bundle.config?.saleSettleDate || bundle.config?.saleDate)))
     const periodAmount = isPeriodicInstrument
       ? Number(bundle.config?.amount) || Number(generatedFlows[0]?.amount) || 0
-      : prematureSold && bundle.config?.netProfitLossHuf != null
-        ? Number(bundle.config.netProfitLossHuf)
-        : totalAmount
-    const endOrCount = prematureSold
-      ? `Sold ${saleSettleDate} (${generatedFlows.length} flows)`
-      : `${lastDate} (${generatedFlows.length} flows)`
+      : isSaleLeg && bundle.config?.saleProceedsHuf != null
+        ? Number(bundle.config.saleProceedsHuf)
+        : prematureSold && bundle.config?.netProfitLossHuf != null
+          ? Number(bundle.config.netProfitLossHuf)
+          : totalAmount
+    const saleFace = Number(bundle.config?.saleFaceHuf)
+    const endOrCount = isSaleLeg
+      ? `Sold ${saleSettleDate || '-'} · face ${
+          Number.isFinite(saleFace) ? saleFace : '?'
+        } (${generatedFlows.length} flows)`
+      : remainingFace != null && remainingFace > 0 && remainingFace < Number(bundle.config?.principal || Infinity)
+        ? `${lastDate} · rem ${remainingFace} (${generatedFlows.length} flows)`
+        : prematureSold
+          ? `Sold ${saleSettleDate} (${generatedFlows.length} flows)`
+          : `${lastDate} (${generatedFlows.length} flows)`
 
     rows.push({
       id: bundle.id,
-      type: bundle.instrumentType,
+      type: isSaleLeg ? 'investment-sale' : bundle.instrumentType,
       label: bundle.label || bundle.config?.label || bundle.instrumentType,
       startOrDate: firstDate,
       endOrCount,
@@ -84,7 +101,7 @@ function buildConfiguredRows(
         bundle.instrumentType === 'salary'
           ? bundle.config?.scheduleMode || 'custom-monthly-working-day'
           : bundle.config?.period || '-',
-      direction: prematureSold
+      direction: isSaleLeg || prematureSold
         ? Number(periodAmount) < 0
           ? 'outflow'
           : 'inflow'
@@ -94,7 +111,10 @@ function buildConfiguredRows(
       category: generatedFlows[0]?.category || bundle.instrumentType,
       included: isFlowIncluded(bundle.id),
       prematureSold,
-      saleSettleDate: prematureSold ? saleSettleDate : undefined
+      isSaleLeg,
+      saleSettleDate: saleSettleDate || undefined,
+      saleFaceHuf: Number.isFinite(saleFace) ? saleFace : undefined,
+      remainingFaceHuf: remainingFace
     })
   }
 

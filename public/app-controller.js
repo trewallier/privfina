@@ -45,6 +45,7 @@ import { createSimpleFlowComposers } from './controller/simple-flow-composers.js
 import { createListWorkspace } from './controller/list-workspace.js'
 import { formatMoneyAmount, bindMoneyAmountInputs } from './controller/money-format.js'
 import { applyFixedRateLoanSpecToForm } from './controller/fixed-rate-loan-form.js'
+import { migrateAndReconcileInlineSales } from './controller/commercial-investment-position.js'
 
 function saveCashFlowList(key, value) {
   saveList(key, value)
@@ -137,6 +138,17 @@ function initController() {
     normalizeInstrumentBundles(rawInstrumentBundles),
     'instrument'
   )
+  {
+    const { bundles: migrated, changed } = migrateAndReconcileInlineSales(
+      instrumentBundles,
+      () => createFlowId('instrument'),
+      null
+    )
+    if (changed) {
+      instrumentBundles = migrated
+      saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
+    }
+  }
   let listStatus = normalizeListStatus(loadObject(LIST_STATUS_STORAGE_KEY) || emptyListStatus())
 
   const toast = createToastController(appToast)
@@ -239,6 +251,13 @@ function initController() {
     saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
   }
 
+  function deleteInstrumentBundle(id) {
+    const target = String(id || '').trim()
+    if (!target) return
+    instrumentBundles = instrumentBundles.filter((entry) => entry.id !== target)
+    saveCashFlowList(INSTRUMENT_BUNDLES_STORAGE_KEY, instrumentBundles)
+  }
+
   function extendDateRange(firstDate, lastDate) {
     const updatedRange = extendRange(startInput.value, endInput.value, firstDate, lastDate)
     startInput.value = updatedRange.startDate
@@ -295,6 +314,7 @@ function initController() {
     formatMoneyAmount,
     getInstrumentBundles: () => instrumentBundles,
     upsertInstrumentBundle,
+    deleteInstrumentBundle,
     openComposerBox,
     collapseComposerBoxes,
     notifySaved,

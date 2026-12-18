@@ -28,7 +28,7 @@ describe('MÁP Plusz TypeScript primitives (ADR 0017 / 0038 / ROADMAP §6j)', ()
     const spec = loadMappProductSpecYamlFromFiles()
     expect(spec.id).toBe('government-security.mapp.standard')
     expect(spec.productCode).toBe('mapp')
-    expect(spec.specVersion).toBe('v2alpha3')
+    expect(spec.specVersion).toBe('v2alpha4')
   })
 
   it('locks 2031/M6 first-period tényleges kamat gp ≈ 5.77%', () => {

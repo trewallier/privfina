@@ -19,8 +19,8 @@
   "properties": {
     "specVersion": {
       "type": "string",
-      "enum": ["v2alpha1", "v2alpha2", "v2alpha3"],
-      "description": "v2alpha1 is the ADR 0020 baseline. v2alpha2 marks the ADR 0038 government-security breaking input contract (effective annualCouponRatePct + required maturityDate). v2alpha3 drops optional startDate on PMÁP/BMÁP (issueDate is the sole series/holding anchor when schedule/firstCoupon absent)."
+      "enum": ["v2alpha1", "v2alpha2", "v2alpha3", "v2alpha4"],
+      "description": "v2alpha1 is the ADR 0020 baseline. v2alpha2 marks the ADR 0038 government-security breaking input contract (effective annualCouponRatePct + required maturityDate). v2alpha3 drops optional startDate on PMÁP/BMÁP (issueDate is the sole series/holding anchor when schedule/firstCoupon absent). v2alpha4 adds the optional ADR 0059 secondaryMarket family-rule block (transferable, prematureSale price model, MÁPP net-par window); lots/sales/balance are never authored in product YAML."
     },
     "kind": {
       "type": "string",
@@ -321,6 +321,55 @@
     "transferRestrictions": {
       "type": "string",
       "minLength": 1
+    },
+    "secondaryMarket": {
+      "type": "object",
+      "description": "ADR 0059 machine-readable investor secondary-market rules for the product family. Family rules only: lots, sales, and offering-position balance are engine/persistence concerns and must not be authored here.",
+      "additionalProperties": false,
+      "required": ["transferable"],
+      "properties": {
+        "transferable": {
+          "type": "boolean",
+          "description": "false when the instrument cannot be sold by the investor before maturity (for example Babakötvény)."
+        },
+        "prematureSale": {
+          "type": "object",
+          "description": "Premature investor sale pricing rules (ADR 0058 / 0059). Omit when transferable is false.",
+          "additionalProperties": false,
+          "required": ["priceModel"],
+          "properties": {
+            "priceModel": {
+              "type": "string",
+              "enum": ["clean-bid", "dirty-bid-plus-accrued", "mapp-window-or-dirty-bid"],
+              "description": "clean-bid: face x bid/100 (DKJ). dirty-bid-plus-accrued: face x bid/100 + accrued as of settle (PMÁP/BMÁP/FixMÁP/MÁK). mapp-window-or-dirty-bid: nettó 100% inside the MÁPP net-par window, else dirty bid + accrued."
+            },
+            "settleCalendarId": {
+              "type": "string",
+              "enum": ["HU-VIBER"],
+              "description": "Settlement business-day calendar used to roll the sale date (ADR 0046)."
+            },
+            "partialFaceAllowed": {
+              "type": "boolean",
+              "description": "true when a sale may cover less than the full remaining face (multiples of denominationUnit); remaining face keeps its later cash flows."
+            }
+          }
+        },
+        "netParWindow": {
+          "type": "object",
+          "description": "MÁPP Kamatjuttatást Követő Vételi Időszak: nettó 100% window after each intermediate kamatjuttatás.",
+          "additionalProperties": false,
+          "required": ["businessDays", "anchor"],
+          "properties": {
+            "businessDays": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "anchor": {
+              "const": "kamatjuttatas"
+            }
+          }
+        }
+      }
     },
     "earlyRedemptionByIssuer": {
       "type": "boolean"

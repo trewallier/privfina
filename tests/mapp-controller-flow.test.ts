@@ -60,7 +60,7 @@ describe('mapp ui/controller integration seam', () => {
 
     expect(outputs).toMatchObject(parsed.expected)
     expect(bundle.productId).toBe('government-security.mapp.standard')
-    expect(bundle.productSpecVersion).toBe('v2alpha3')
+    expect(bundle.productSpecVersion).toBe('v2alpha4')
     expect(bundle.config.subtype).toBe('mapp')
     expect(bundle.config.annualCouponRatePct).toBe(5.0)
     expect(bundle.config.couponFrequencyMonths).toBe(12)

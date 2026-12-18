@@ -57,7 +57,7 @@ describe('fixmap ui/controller integration seam', () => {
 
     expect(outputs).toMatchObject(parsed.expected)
     expect(bundle.productId).toBe('government-security.fixmap.standard')
-    expect(bundle.productSpecVersion).toBe('v2alpha3')
+    expect(bundle.productSpecVersion).toBe('v2alpha4')
     expect(bundle.config.subtype).toBe('fixmap')
     expect(bundle.config.annualCouponRatePct).toBe(6.5)
     expect(bundle.config.maturityDate).toBe('2031-08-03')

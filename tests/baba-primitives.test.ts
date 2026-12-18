@@ -28,7 +28,7 @@ describe('Babakötvény TypeScript primitives (ADR 0017 / 0038 / ROADMAP §6j)',
     const spec = loadBabaProductSpecYamlFromFiles()
     expect(spec.id).toBe('government-security.baba.standard')
     expect(spec.productCode).toBe('baba')
-    expect(spec.specVersion).toBe('v2alpha3')
+    expect(spec.specVersion).toBe('v2alpha4')
   })
 
   it('locks 2045/S first-period cash coupon rate 7.38%', () => {

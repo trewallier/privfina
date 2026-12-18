@@ -10,13 +10,21 @@ const KTV_INDEX_RESET = Object.freeze({
 })
 
 const KTV_PRODUCT_SPEC = {
-  specVersion: 'v2alpha3',
+  specVersion: 'v2alpha4',
   id: 'government-security.ktv.standard',
   family: 'government-security',
   variant: 'ktv',
   productCode: 'ktv',
   displayName: 'Hungarian Government Bond (MÁK)',
   denominationUnit: 10000,
+  secondaryMarket: {
+    transferable: true,
+    prematureSale: {
+      priceModel: 'dirty-bid-plus-accrued',
+      settleCalendarId: 'HU-VIBER',
+      partialFaceAllowed: true
+    }
+  },
   referenceIndex: 'bubor',
   indexReset: KTV_INDEX_RESET,
   inputs: [

@@ -4,7 +4,7 @@ import { readFileSync } from 'fs'
 import { resolve } from 'path'
 
 export interface FixmapProductSpec {
-  specVersion: 'v2alpha3'
+  specVersion: 'v2alpha3' | 'v2alpha4'
   kind: 'financial-product'
   id: 'government-security.fixmap.standard'
   family: 'government-security'

@@ -1,4 +1,4 @@
-specVersion: v2alpha3
+specVersion: v2alpha4
 kind: financial-product
 id: government-security.mapp.standard
 family: government-security
@@ -14,10 +14,21 @@ issuanceModel: phased-public-offering
 yieldModel: coupon-plus-redemption
 couponModel: fixed-coupon
 referenceIndex: absent
+engine:
+  instrumentType: government-security
+secondaryMarket:
+  transferable: true
+  prematureSale:
+    priceModel: mapp-window-or-dirty-bid
+    settleCalendarId: HU-VIBER
+    partialFaceAllowed: true
+  netParWindow:
+    businessDays: 5
+    anchor: kamatjuttatas
 offeringPriceModel: par-plus-accrued-interest
 earlyRedemptionByIssuer: false
 investorEligibility: Primary-market acquisition is limited to natural persons.
-transferRestrictions: Collateral-purpose transfer remains out of scope. Investor secondary sale (premature sell) is modeled per ADR 0058 — market bid outside the post-kamatjuttatás net-par window; nettó 100% (compounded face + accrued) inside that window.
+transferRestrictions: Collateral-purpose transfer remains out of scope. Investor secondary sale (premature sell) is modeled per ADR 0059 — market bid outside the post-kamatjuttatás net-par window; nettó 100% (compounded face + accrued) inside that window.
 
 inputs:
   - name: principal
@@ -143,7 +154,7 @@ assumptions:
   - issueDate is the sole series/holding anchor when coupon schedule / firstCouponDate are absent.
   - The first coupon period may be longer or shorter than one regular frequency period.
   - When a couponSchedule is supplied (including from published market coupons autofill), periods without a published rate (and schedule gaps) do not invent cash flows; without a schedule the path holds the flat yearly rate through maturity.
-  - "Premature investor sale (ADR 0058): optional commercial saleDate; settle on that day if HU-VIBER business day else the next business day; truncate later HUF flows; one sale inflow at settle. Face for pricing is the compounded principal after in-kind kamatjuttatás through settle."
+  - "Premature investor sale (ADR 0059): optional commercial premature sell of a denomination-aligned face amount (partialFaceAllowed); settle on that day if HU-VIBER business day else the next; keep pre-settle flows; scale later coupon/principal on affected buy lots by remaining/original face (full exit when remaining is 0); sale inflow uses published bid (or MÁPP net-par window) on the sold face — never invent a bid. Multiple buys of the same offering share one position balance; a single sale may span lots FIFO up to available face."
   - "Kamatjuttatást Követő Vételi Időszak: the 5 munkanap immediately after each intermediate kamatjuttatás (HU-VIBER business days; Saturday-as-workday excluded from the count). Deals settled in that window use nettó 100% — dirty proceeds = compounded face + accrued as of settle (Ismertető ACT/ACT). Outside the window, dirty proceeds = compoundedFace × published WebKincstár bid/100 + accrued. Never invent a bid."
   - Issuer early call remains out of scope for this iteration.
   - Primary-market acquisition is limited to natural persons.

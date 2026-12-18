@@ -1,4 +1,4 @@
-specVersion: v2alpha2
+specVersion: v2alpha4
 kind: financial-product
 id: government-security.dkj.standard
 family: government-security
@@ -14,6 +14,14 @@ issuanceModel: auction
 yieldModel: discount-to-par
 couponModel: none
 referenceIndex: absent
+engine:
+  instrumentType: government-security
+secondaryMarket:
+  transferable: true
+  prematureSale:
+    priceModel: clean-bid
+    settleCalendarId: HU-VIBER
+    partialFaceAllowed: true
 
 inputs:
   - name: faceValue
@@ -122,7 +130,7 @@ assumptions:
   - Annualized yield uses finance_engine day-count helpers; dayCountConvention selects the year denominator (default 360).
   - The issuer does not redeem DKJ before maturity.
   - Secondary-market pricing and series-level auction data come from published market JSON when available.
-  - "Premature investor sale (ADR 0058): optional commercial saleDate; settle on that day if HU-VIBER business day else the next; truncate later flows; one sale inflow = face × published bid/100 on settle (never invent a bid)."
+  - "Premature investor sale (ADR 0059): optional commercial premature sell of a denomination-aligned face amount (partialFaceAllowed); settle on that day if HU-VIBER business day else the next; keep pre-settle flows; scale later coupon/principal on affected buy lots by remaining/original face (full exit when remaining is 0); sale inflow uses published bid (or MÁPP net-par window) on the sold face — never invent a bid. Multiple buys of the same offering share one position balance; a single sale may span lots FIFO up to available face."
   - Breaking input contract vs pre-ADR-0038 shapes is stamped as specVersion v2alpha2.
 
 ui:

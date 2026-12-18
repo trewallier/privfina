@@ -1,4 +1,4 @@
-specVersion: v2alpha3
+specVersion: v2alpha4
 kind: financial-product
 id: government-security.ktv.standard
 family: government-security
@@ -14,6 +14,14 @@ issuanceModel: phased-public-offering
 yieldModel: coupon-plus-redemption
 couponModel: floating-coupon
 referenceIndex: bubor
+engine:
+  instrumentType: government-security
+secondaryMarket:
+  transferable: true
+  prematureSale:
+    priceModel: dirty-bid-plus-accrued
+    settleCalendarId: HU-VIBER
+    partialFaceAllowed: true
 offeringPriceModel: clean-plus-accrued-interest
 earlyRedemptionByIssuer: false
 rateSettingRule: FLOAT period annual rate equals 3M BUBOR on the 3rd HU-VIBER business day before the period turn, rounded to 0.01 percent, floored at 0.01 percent when BUBOR is at or below zero (ÁKK ISSUE). FIX series use published effective ga instead.
@@ -183,7 +191,7 @@ assumptions:
   - When a couponSchedule is supplied (including from published market coupons / offering autofill), periods without a published rate (and schedule gaps) do not invent cash flows; without a schedule the FIX path holds the flat yearly rate through maturity. First-period payable stub is still derived from ga × days/365 even when a schedule is absent.
   - Auction listings may leave saleWindow null — do not invent from auctionDate (DKJ precedent).
   - Principal is repaid at maturity in one amount (redemption equals principal).
-  - "Premature investor sale (ADR 0058): optional commercial saleDate; settle on that day if HU-VIBER business day else the next; truncate later flows; dirty sale inflow = face × published clean bid/100 + engine accrued as of settle (mirrors dirty buy; never invent a bid)."
+  - "Premature investor sale (ADR 0059): optional commercial premature sell of a denomination-aligned face amount (partialFaceAllowed); settle on that day if HU-VIBER business day else the next; keep pre-settle flows; scale later coupon/principal on affected buy lots by remaining/original face (full exit when remaining is 0); sale inflow uses published bid (or MÁPP net-par window) on the sold face — never invent a bid. Multiple buys of the same offering share one position balance; a single sale may span lots FIFO up to available face."
   - The issuer does not redeem MÁK before maturity.
   - Green (Zöld) MÁK shares this product host under ktv.
   - Breaking input contract aligns with ADR 0038 / v2alpha3 shapes used by sibling govsec hosts.

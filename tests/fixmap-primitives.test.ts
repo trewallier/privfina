@@ -27,7 +27,7 @@ describe('FixMÁP TypeScript primitives (ADR 0017 / 0038 / ROADMAP §6j)', () =>
     const spec = loadFixmapProductSpecYamlFromFiles()
     expect(spec.id).toBe('government-security.fixmap.standard')
     expect(spec.productCode).toBe('fixmap')
-    expect(spec.specVersion).toBe('v2alpha3')
+    expect(spec.specVersion).toBe('v2alpha4')
     expect(String(spec.description || '')).toMatch(/quarterly/i)
     expect(FIXMAP_COUPON_FREQUENCY_MONTHS).toBe(3)
   })

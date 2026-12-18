@@ -28,7 +28,7 @@ describe('MÁK / ktv TypeScript primitives (ADR 0017 / 0038 / 0044 / ROADMAP §6
     const spec = loadKtvProductSpecYamlFromFiles()
     expect(spec.id).toBe('government-security.ktv.standard')
     expect(spec.productCode).toBe('ktv')
-    expect(spec.specVersion).toBe('v2alpha3')
+    expect(spec.specVersion).toBe('v2alpha4')
   })
 
   it('locks nominal-case example rates and purchase amount', () => {

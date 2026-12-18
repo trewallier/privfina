@@ -4,7 +4,7 @@ import { readFileSync } from 'fs'
 import { resolve } from 'path'
 
 export interface DkjProductSpec {
-  specVersion: 'v2alpha1' | 'v2alpha2'
+  specVersion: 'v2alpha1' | 'v2alpha2' | 'v2alpha4'
   kind: 'financial-product'
   id: 'government-security.dkj.standard'
   family: 'government-security'

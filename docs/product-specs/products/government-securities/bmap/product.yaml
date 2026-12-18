@@ -1,4 +1,4 @@
-specVersion: v2alpha3
+specVersion: v2alpha4
 kind: financial-product
 id: government-security.bmap.standard
 family: government-security
@@ -14,6 +14,14 @@ issuanceModel: phased-public-offering
 yieldModel: coupon-plus-redemption
 couponModel: quarterly-variable
 referenceIndex: weighted-3m-dkj-auction-average
+engine:
+  instrumentType: government-security
+secondaryMarket:
+  transferable: true
+  prematureSale:
+    priceModel: dirty-bid-plus-accrued
+    settleCalendarId: HU-VIBER
+    partialFaceAllowed: true
 offeringPriceModel: par-plus-accrued-interest
 earlyRedemptionByIssuer: false
 rateSettingRule: weighted-average-last-four-successful-3m-dkj-auctions
@@ -136,7 +144,7 @@ assumptions:
   - Principal is repaid at maturity in one amount (redemption equals principal).
   - The issuer does not redeem BMAP before maturity.
   - Primary-market acquisition is limited to natural persons.
-  - "Premature investor sale (ADR 0058): optional commercial saleDate; settle on that day if HU-VIBER business day else the next; truncate later flows; dirty sale inflow = face × published bid/100 + engine accrued as of settle (never invent a bid)."
+  - "Premature investor sale (ADR 0059): optional commercial premature sell of a denomination-aligned face amount (partialFaceAllowed); settle on that day if HU-VIBER business day else the next; keep pre-settle flows; scale later coupon/principal on affected buy lots by remaining/original face (full exit when remaining is 0); sale inflow uses published bid (or MÁPP net-par window) on the sold face — never invent a bid. Multiple buys of the same offering share one position balance; a single sale may span lots FIFO up to available face."
   - Collateral-purpose transfer is out of scope and restricted by the official product rules.
   - Live DKJ auction base derivation (`refs/dkj-base.json`) remains future work.
   - Breaking input contract vs ADR 0038 shapes (drop optional startDate) is stamped as specVersion v2alpha3; saved bundles with startDate migrate on edit by ignoring the field.

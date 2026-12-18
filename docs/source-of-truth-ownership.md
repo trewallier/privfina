@@ -9,6 +9,7 @@
 | Information Type | Owns | Does Not Own |
 | --- | --- | --- |
 | **Product definitions** | `docs/product-specs/` (structured specs + examples) | Engine code, UI forms (derived from specs) |
+| **Govsec secondary-market family rules** | Product YAML `secondaryMarket` (`v2alpha4`, ADR 0059) + embedded `*-product-spec.js` mirrors | Lots, sales, running balance (engine/persistence); composer chrome for sale date/face |
 | **Product inputs/outputs** | Product spec YAML/JSON (`product.yaml` in spec folder) | Ad hoc UI controls, hardcoded engine branches |
 | **Validation rules** | Product spec (constraints, rules, cross-field logic) | Scattered UI checks and engine guards (migrate to spec) |
 | **Worked examples** | Product spec examples folder | Code comments, separate test fixtures (examples are the test contract) |

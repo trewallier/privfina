@@ -15,13 +15,15 @@ import {
   resolveCommercialInvestmentProductCodeFromBundle
 } from './commercial-investment-family-registry.js'
 import {
+  applyFieldChrome,
   setFormStatus,
   clearFieldValidity,
   applyInvestmentFieldValidity
 } from './field-chrome.js'
 import {
   formatMoneyAmount as formatMoneyAmountDefault,
-  isMultipleOfDenomination
+  isMultipleOfDenomination,
+  parseMoneyAmount
 } from './money-format.js'
 import {
   ensureAllCouponScheduleEditors,
@@ -36,7 +38,6 @@ import {
   commercialFamilySupportsPrematureSale,
   resolveCommercialPrematureSalePreview
 } from './commercial-investment-early-sale.js'
-import { applyFieldChrome } from './field-chrome.js'
 import {
   buildCommercialInvestmentDefaultLabel,
   resolveCommercialFamilyShortName,
@@ -55,7 +56,7 @@ import {
   countBuyLegsForPosition,
   reconcileGovsecOfferingFolders
 } from './commercial-investment-offering-folders.js'
-import { parseMoneyAmount } from './money-format.js'
+import { bindCommercialInvestmentSecurityIdentity } from './commercial-investment-security-identity.js'
 
 const COMMERCIAL_INVESTMENT_FAMILY_TITLE = 'Commercial Investment'
 const COMMERCIAL_INVESTMENT_PRODUCT_OPTIONS = buildCommercialInvestmentProductOptions()
@@ -83,9 +84,14 @@ function createCommercialInvestmentComposerHost({
 } = {}) {
   const commercialInvestmentForm = document.getElementById('commercial-investment-form')
   const commercialInvestmentBox = document.getElementById('commercial-investment-box')
-  const commercialInvestmentProductInput = document.getElementById(
-    'commercial-investment-product'
-  )
+  const {
+    productInput: commercialInvestmentProductInput,
+    seriesInput: commercialInvestmentSeriesInput,
+    labelInput: commercialInvestmentLabelInput,
+    categoryInput: commercialInvestmentCategoryInput,
+    descriptionInput: commercialInvestmentDescriptionInput,
+    setLocked: setSecurityIdentityLocked
+  } = bindCommercialInvestmentSecurityIdentity(document)
   const commercialInvestmentMarketRow = document.getElementById(
     'commercial-investment-market-row'
   )
@@ -94,9 +100,6 @@ function createCommercialInvestmentComposerHost({
   )
   const commercialInvestmentHidePrintedFormedInput = document.getElementById(
     'commercial-investment-hide-printed-formed'
-  )
-  const commercialInvestmentSeriesInput = document.getElementById(
-    'commercial-investment-series'
   )
   const commercialInvestmentMarketHint = document.getElementById(
     'commercial-investment-market-hint'
@@ -629,21 +632,18 @@ function createCommercialInvestmentComposerHost({
     rerender?.()
   }
 
-  function setProductSeriesLocked(locked) {
-    const disabled = Boolean(locked)
-    if (commercialInvestmentProductInput) commercialInvestmentProductInput.disabled = disabled
-    if (commercialInvestmentSeriesInput) commercialInvestmentSeriesInput.disabled = disabled
-  }
-
   function resetForm() {
     editingCommercialInvestmentId = null
     editingSellBundleId = null
-    setProductSeriesLocked(false)
-    if (commercialInvestmentBuySection) commercialInvestmentBuySection.open = true
+    setSecurityIdentityLocked(false)
+    if (commercialInvestmentBuySection) {
+      commercialInvestmentBuySection.open = true
+    }
     if (commercialInvestmentForm) {
       commercialInvestmentForm.reset()
-      const labelInput = commercialInvestmentForm.querySelector('#commercial-investment-label')
-      if (labelInput) delete labelInput.dataset.commercialDefaultLabel
+      if (commercialInvestmentLabelInput) {
+        delete commercialInvestmentLabelInput.dataset.commercialDefaultLabel
+      }
     }
     clearCommercialInvestmentFormErrors()
     if (commercialInvestmentProductInput && commercialInvestmentProductInput.options.length > 0) {
@@ -683,11 +683,10 @@ function createCommercialInvestmentComposerHost({
     const family = getCommercialInvestmentFamily(productCode)
     editingCommercialInvestmentId = id
     commercialInvestmentProductInput.value = productCode
-    const labelInput = commercialInvestmentForm.querySelector('#commercial-investment-label')
     const restoredLabel =
       bundle.label || product?.spec?.ui?.formTitle || product?.spec?.displayName || 'Investment'
-    if (labelInput) {
-      labelInput.value = restoredLabel
+    if (commercialInvestmentLabelInput) {
+      commercialInvestmentLabelInput.value = restoredLabel
       const familyShort = resolveCommercialFamilyShortName(family?.productSpec || product?.spec)
       const seriesDefault = buildCommercialInvestmentDefaultLabel(
         familyShort,
@@ -695,15 +694,17 @@ function createCommercialInvestmentComposerHost({
       )
       // Seed so series changes still refresh default-labeled rows after edit.
       if (seriesDefault && String(restoredLabel).trim() === seriesDefault) {
-        labelInput.dataset.commercialDefaultLabel = seriesDefault
+        commercialInvestmentLabelInput.dataset.commercialDefaultLabel = seriesDefault
       } else {
-        delete labelInput.dataset.commercialDefaultLabel
+        delete commercialInvestmentLabelInput.dataset.commercialDefaultLabel
       }
     }
-    commercialInvestmentForm.querySelector('#commercial-investment-category').value =
-      config.category || 'investment'
-    commercialInvestmentForm.querySelector('#commercial-investment-description').value =
-      config.description || ''
+    if (commercialInvestmentCategoryInput) {
+      commercialInvestmentCategoryInput.value = config.category || 'investment'
+    }
+    if (commercialInvestmentDescriptionInput) {
+      commercialInvestmentDescriptionInput.value = config.description || ''
+    }
 
     // Restore picker from persisted market identity without autofill overwrite.
     marketPanel.clearSelection()
@@ -728,7 +729,8 @@ function createCommercialInvestmentComposerHost({
     }
 
     const buyCount = countBuyLegsForPosition(getInstrumentBundles?.() || [], key)
-    setProductSeriesLocked(buyCount > 1)
+    setSecurityIdentityLocked(buyCount > 1)
+
     if (commercialInvestmentBuySection) {
       commercialInvestmentBuySection.open = !editingSaleLeg
       const buyChevron = commercialInvestmentBuySection.querySelector('.sale-section-chevron')
@@ -769,7 +771,10 @@ function createCommercialInvestmentComposerHost({
     try {
       ensureAllCouponScheduleEditors(commercialInvestmentForm)
       const formData = new FormData(commercialInvestmentForm)
-      const productCode = String(formData.get('productCode') || '').trim()
+      // Disabled security-identity controls are omitted from FormData; fall back to .value.
+      const productCode = String(
+        formData.get('productCode') || commercialInvestmentProductInput?.value || ''
+      ).trim()
       const product = findCommercialInvestmentProduct(productCode)
       if (!product) {
         throw new Error('Select a commercial treasury investment product.')
@@ -787,9 +792,12 @@ function createCommercialInvestmentComposerHost({
         marketPanel.getState()?.series?.find((entry) => entry.id === seriesId)?.name || ''
       const familyShort = resolveCommercialFamilyShortName(family.productSpec || product?.spec)
       const defaultLabel = buildCommercialInvestmentDefaultLabel(familyShort, seriesName)
-      const labelInput = commercialInvestmentForm.querySelector('#commercial-investment-label')
-      const previousDefault = String(labelInput?.dataset.commercialDefaultLabel || '').trim()
-      let label = String(formData.get('label') || labelInput?.value || '').trim()
+      const previousDefault = String(
+        commercialInvestmentLabelInput?.dataset.commercialDefaultLabel || ''
+      ).trim()
+      let label = String(
+        formData.get('label') || commercialInvestmentLabelInput?.value || ''
+      ).trim()
       if (shouldAutofillCommercialInvestmentLabel(label, previousDefault) && defaultLabel) {
         label = defaultLabel
       }
@@ -804,8 +812,14 @@ function createCommercialInvestmentComposerHost({
       const meta = {
         id: editingCommercialInvestmentId || undefined,
         label,
-        category: String(formData.get('category') || '').trim() || 'investment',
-        description: String(formData.get('description') || '').trim() || undefined,
+        category:
+          String(
+            formData.get('category') || commercialInvestmentCategoryInput?.value || ''
+          ).trim() || 'investment',
+        description:
+          String(
+            formData.get('description') || commercialInvestmentDescriptionInput?.value || ''
+          ).trim() || undefined,
         createdAt: editingCommercialInvestmentId
           ? (getInstrumentBundles?.() || []).find(
               (entry) => entry.id === editingCommercialInvestmentId

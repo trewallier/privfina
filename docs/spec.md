@@ -237,6 +237,7 @@ Acceptance criteria
 - [x] Multiple buys of the same offering share one position balance; a single sale may span lots FIFO up to available face as of settle; oversell is rejected.
 - [x] Sell transactions persist as separate investment legs (`legKind: premature-sale`) with face-in / price-out; optional sell-all-remaining binds to available face and rebinds when earlier legs change.
 - [x] Configured-list auto-groups buy/sell legs of the same offering (export `listStatus` folder `systemKey`); existing items group while preserving user labels/amounts/dates.
+- [x] Commercial investment offering identity (treasury product, market series, label, category, description) sits above the Buy/Sell leg sections; those fields lock when the position already has more than one buy leg.
 - [x] Commercial investment default label is `{family short} {series name}` when the label is blank or still a placeholder; user edits are kept.
 - [x] Position-value marking uses remaining face after FIFO sells and stops for a buy only when remaining face is 0 (ADR 0051 + 0059).
 - [ ] Custom bond instrument design supports periodic rate-reset schedules, with fixed-rate fallback allowed for v1 implementation.

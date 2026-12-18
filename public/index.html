@@ -1500,7 +1500,8 @@
         letter-spacing: 0.04em;
       }
 
-      details.commercial-investment-sale-section {
+      details.commercial-investment-sale-section,
+      details.commercial-investment-buy-section {
         margin: 12px 0 4px;
         border: 1px solid var(--border);
         border-radius: 10px;
@@ -1508,7 +1509,8 @@
         overflow: clip;
       }
 
-      details.commercial-investment-sale-section > summary {
+      details.commercial-investment-sale-section > summary,
+      details.commercial-investment-buy-section > summary {
         list-style: none;
         cursor: pointer;
         display: flex;
@@ -1524,21 +1526,29 @@
         user-select: none;
       }
 
-      details.commercial-investment-sale-section > summary::-webkit-details-marker {
+      details.commercial-investment-sale-section > summary::-webkit-details-marker,
+      details.commercial-investment-buy-section > summary::-webkit-details-marker {
         display: none;
       }
 
-      details.commercial-investment-sale-section > summary .sale-section-chevron {
+      details.commercial-investment-sale-section > summary .sale-section-chevron,
+      details.commercial-investment-buy-section > summary .sale-section-chevron {
         font-size: 0.75rem;
         color: var(--muted);
       }
 
-      details.commercial-investment-sale-section[open] > summary {
+      details.commercial-investment-sale-section[open] > summary,
+      details.commercial-investment-buy-section[open] > summary {
         border-bottom: 1px solid var(--border);
       }
 
-      details.commercial-investment-sale-section .sale-section-body {
+      details.commercial-investment-sale-section .sale-section-body,
+      details.commercial-investment-buy-section .sale-section-body {
         padding: 10px 12px 12px;
+      }
+
+      #commercial-investment-security-identity {
+        margin: 8px 0 4px;
       }
 
       .flow-card-list {
@@ -2875,19 +2885,14 @@
                       aria-label="Commercial investment offering timeline. Drag, scroll horizontally, or use arrow keys to pan the one-year window."
                     ></div>
                   </div>
-                  <details id="commercial-investment-buy-section" class="commercial-investment-buy-section" open>
-                    <summary>
-                      <span class="sale-section-title">Buy</span>
-                      <span class="sale-section-chevron" aria-hidden="true">▼</span>
-                    </summary>
-                    <div class="sale-section-body">
+                  <div id="commercial-investment-security-identity">
                   <div class="investment-subtype-hero">
                     <label>
                       <span class="label-title"><span class="field-label">Treasury product</span> <button type="button" class="info-chip" data-help-button="commercial-investment-product-help" aria-label="Treasury product help">i</button></span>
                       <select id="commercial-investment-product" name="productCode" required></select>
                       <div id="commercial-investment-product-help" class="field-help" hidden>
                         <button type="button" class="field-help-close" data-help-close="commercial-investment-product-help" aria-label="Close">x</button>
-                        <p>Catalog government-security product (ÁKK / Hungarian State Treasury offering). Locked when the offering already has more than one buy leg.</p>
+                        <p>Catalog government-security product (ÁKK / Hungarian State Treasury offering). Offering identity (product, series, label, category, description) is locked when the position already has more than one buy leg.</p>
                       </div>
                     </label>
                   </div>
@@ -2909,7 +2914,7 @@
                       </select>
                       <div id="commercial-investment-series-help" class="field-help" hidden>
                         <button type="button" class="field-help-close" data-help-close="commercial-investment-series-help" aria-label="Close">x</button>
-                        <p>Published treasury offering from GitHub-hosted market data. Selecting a series auto-fills non-amount fields from the quote for the purchase/settlement date. Amount stays manual; purchase/settlement stays editable (clamped to the nearest valid quote date when needed). Missing quote data resets to Manual entry. Series labels mark available vs past from published sale windows when present, otherwise offered flags.</p>
+                        <p>Published treasury offering from GitHub-hosted market data. Selecting a series auto-fills non-amount fields from the quote for the purchase/settlement date. Amount stays manual; purchase/settlement stays editable (clamped to the nearest valid quote date when needed). Missing quote data resets to Manual entry. Series labels mark available vs past from published sale windows when present, otherwise offered flags. Locked with product when the offering already has more than one buy leg.</p>
                       </div>
                     </label>
                   </div>
@@ -2922,7 +2927,7 @@
                       <input id="commercial-investment-label" name="label" type="text" value="" placeholder="e.g. PMÁP 2027/I" />
                       <div id="commercial-investment-label-help" class="field-help" hidden>
                         <button type="button" class="field-help-close" data-help-close="commercial-investment-label-help" aria-label="Close">x</button>
-                        <p>Friendly name for this instrument row in the configured list.</p>
+                        <p>Friendly name for this offering in the configured list. Locked when the position already has more than one buy leg.</p>
                       </div>
                     </label>
                     <label id="commercial-investment-category-wrap">
@@ -2930,7 +2935,7 @@
                       <input id="commercial-investment-category" name="category" type="text" value="investment" />
                       <div id="commercial-investment-category-help" class="field-help" hidden>
                         <button type="button" class="field-help-close" data-help-close="commercial-investment-category-help" aria-label="Close">x</button>
-                        <p>Optional tag for grouping this instrument in lists and reports.</p>
+                        <p>Optional tag for grouping this offering in lists and reports. Locked when the position already has more than one buy leg.</p>
                       </div>
                     </label>
                     <label id="commercial-investment-description-wrap">
@@ -2938,11 +2943,18 @@
                       <input id="commercial-investment-description" name="description" type="text" placeholder="Optional notes" />
                       <div id="commercial-investment-description-help" class="field-help" hidden>
                         <button type="button" class="field-help-close" data-help-close="commercial-investment-description-help" aria-label="Close">x</button>
-                        <p>Optional free-text notes for this investment instrument.</p>
+                        <p>Optional free-text notes for this offering. Locked when the position already has more than one buy leg.</p>
                       </div>
                     </label>
                   </div>
+                  </div>
 
+                  <details id="commercial-investment-buy-section" class="commercial-investment-buy-section" open>
+                    <summary>
+                      <span class="sale-section-title">Buy</span>
+                      <span class="sale-section-chevron" aria-hidden="true">▼</span>
+                    </summary>
+                    <div class="sale-section-body">
                   <div id="investment-dkj-wrap" hidden>
                     <div class="row">
                       <label id="dkj-face-value-wrap">

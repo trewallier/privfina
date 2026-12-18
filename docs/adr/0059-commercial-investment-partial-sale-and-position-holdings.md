@@ -30,7 +30,7 @@ Related: 0015, 0017, 0040, 0051, 0056, 0058, ROADMAP §5i
 - Partial remainder: scale post-settle coupon/principal on affected buys by remaining/original face; sale inflow lives on the sell leg.
 - Sell-all-remaining binds the sold-face input to `availableFaceAsOf` as of the sale settle date and rebinds when earlier legs change.
 - Default commercial label: `{family short} {series name}` (parenthetical from `displayName`/`formTitle` + published series `name`).
-- Product/series picker locks when a position has more than one buy leg.
+- Offering identity fields (treasury product, market series, label, category, description) sit above the Buy/Sell leg sections and lock when a position has more than one buy leg. Buy starts below the label/category/description row.
 
 ## Consequences
 

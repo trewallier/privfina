@@ -39,11 +39,6 @@ import {
   resolveCommercialPrematureSalePreview
 } from './commercial-investment-early-sale.js'
 import {
-  buildCommercialInvestmentDefaultLabel,
-  resolveCommercialFamilyShortName,
-  shouldAutofillCommercialInvestmentLabel
-} from './commercial-investment-label.js'
-import {
   availableFaceForPosition,
   bundlesForGovsecPosition,
   govsecPositionKey,
@@ -88,9 +83,9 @@ function createCommercialInvestmentComposerHost({
     productInput: commercialInvestmentProductInput,
     seriesInput: commercialInvestmentSeriesInput,
     labelInput: commercialInvestmentLabelInput,
-    categoryInput: commercialInvestmentCategoryInput,
-    descriptionInput: commercialInvestmentDescriptionInput,
-    setLocked: setSecurityIdentityLocked
+    setLocked: setSecurityIdentityLocked,
+    restoreMetaFromBundle,
+    resolveSubmitLabel
   } = bindCommercialInvestmentSecurityIdentity(document)
   const commercialInvestmentMarketRow = document.getElementById(
     'commercial-investment-market-row'
@@ -641,9 +636,7 @@ function createCommercialInvestmentComposerHost({
     }
     if (commercialInvestmentForm) {
       commercialInvestmentForm.reset()
-      if (commercialInvestmentLabelInput) {
-        delete commercialInvestmentLabelInput.dataset.commercialDefaultLabel
-      }
+      delete commercialInvestmentLabelInput?.dataset.commercialDefaultLabel
     }
     clearCommercialInvestmentFormErrors()
     if (commercialInvestmentProductInput && commercialInvestmentProductInput.options.length > 0) {
@@ -683,28 +676,7 @@ function createCommercialInvestmentComposerHost({
     const family = getCommercialInvestmentFamily(productCode)
     editingCommercialInvestmentId = id
     commercialInvestmentProductInput.value = productCode
-    const restoredLabel =
-      bundle.label || product?.spec?.ui?.formTitle || product?.spec?.displayName || 'Investment'
-    if (commercialInvestmentLabelInput) {
-      commercialInvestmentLabelInput.value = restoredLabel
-      const familyShort = resolveCommercialFamilyShortName(family?.productSpec || product?.spec)
-      const seriesDefault = buildCommercialInvestmentDefaultLabel(
-        familyShort,
-        config.marketSeriesName || ''
-      )
-      // Seed so series changes still refresh default-labeled rows after edit.
-      if (seriesDefault && String(restoredLabel).trim() === seriesDefault) {
-        commercialInvestmentLabelInput.dataset.commercialDefaultLabel = seriesDefault
-      } else {
-        delete commercialInvestmentLabelInput.dataset.commercialDefaultLabel
-      }
-    }
-    if (commercialInvestmentCategoryInput) {
-      commercialInvestmentCategoryInput.value = config.category || 'investment'
-    }
-    if (commercialInvestmentDescriptionInput) {
-      commercialInvestmentDescriptionInput.value = config.description || ''
-    }
+    restoreMetaFromBundle(bundle, product, family)
 
     // Restore picker from persisted market identity without autofill overwrite.
     marketPanel.clearSelection()
@@ -790,36 +762,17 @@ function createCommercialInvestmentComposerHost({
       ).trim()
       const seriesName =
         marketPanel.getState()?.series?.find((entry) => entry.id === seriesId)?.name || ''
-      const familyShort = resolveCommercialFamilyShortName(family.productSpec || product?.spec)
-      const defaultLabel = buildCommercialInvestmentDefaultLabel(familyShort, seriesName)
-      const previousDefault = String(
-        commercialInvestmentLabelInput?.dataset.commercialDefaultLabel || ''
-      ).trim()
-      let label = String(
-        formData.get('label') || commercialInvestmentLabelInput?.value || ''
-      ).trim()
-      if (shouldAutofillCommercialInvestmentLabel(label, previousDefault) && defaultLabel) {
-        label = defaultLabel
-      }
-      if (!label) {
-        label =
-          defaultLabel ||
-          family.productSpec?.ui?.formTitle ||
-          product?.spec?.ui?.formTitle ||
-          'Investment'
-      }
+      const label = resolveSubmitLabel({ formData, family, product, seriesName })
+      const categoryInput = document.getElementById('commercial-investment-category')
+      const descriptionInput = document.getElementById('commercial-investment-description')
 
       const meta = {
         id: editingCommercialInvestmentId || undefined,
         label,
         category:
-          String(
-            formData.get('category') || commercialInvestmentCategoryInput?.value || ''
-          ).trim() || 'investment',
+          String(formData.get('category') || categoryInput?.value || '').trim() || 'investment',
         description:
-          String(
-            formData.get('description') || commercialInvestmentDescriptionInput?.value || ''
-          ).trim() || undefined,
+          String(formData.get('description') || descriptionInput?.value || '').trim() || undefined,
         createdAt: editingCommercialInvestmentId
           ? (getInstrumentBundles?.() || []).find(
               (entry) => entry.id === editingCommercialInvestmentId

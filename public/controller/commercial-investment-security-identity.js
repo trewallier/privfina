@@ -14,19 +14,16 @@ import {
 export function bindCommercialInvestmentSecurityIdentity(document) {
   const productInput = document.getElementById('commercial-investment-product')
   const seriesInput = document.getElementById('commercial-investment-series')
-  const hidePrintedFormedInput = document.getElementById(
-    'commercial-investment-hide-printed-formed'
-  )
   const labelInput = document.getElementById('commercial-investment-label')
   const categoryInput = document.getElementById('commercial-investment-category')
   const descriptionInput = document.getElementById('commercial-investment-description')
 
   function setLocked(locked) {
     const next = Boolean(locked)
+    // Printed-formed filter is a view preference, not offering identity — leave enabled.
     for (const input of [
       productInput,
       seriesInput,
-      hidePrintedFormedInput,
       labelInput,
       categoryInput,
       descriptionInput

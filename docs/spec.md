@@ -243,12 +243,12 @@ Acceptance criteria
 - [x] Inflation-linked investment accepts manual yearly inflation inputs for v1.
 - [x] Instrument save/edit computes full bounded dated flow bundles before persistence, and charting consumes generated dated flows directly.
 - [x] Persisted instrument bundles stamp generated-flow lineage (`id`, `sourceInstrumentId`, `sourceInstrumentType`) and optional `productId` / `productSpecVersion` for catalog-backed products.
-- [x] Import/export schema versioning includes instrument bundle payloads with backward compatibility for existing one-time/recurring data (current export schema v5; v1–v4 migrate in).
+- [x] Import/export schema versioning includes instrument bundle payloads with backward compatibility for existing one-time/recurring data (current export schema v6; v1–v5 migrate in).
 - [x] Import trusts stored instrument `generatedFlows` (no silent regenerate); migrations only fill lineage/product-spec metadata (ADR 0018).
 - [x] Users can create flat folders in the configured-flow list, expand/collapse them, and rename a folder when it is expanded.
 - [x] Users can drag configured flows into and out of folders (mouse drag-and-drop or touch long-press) with a visible dragging affordance; folders cannot contain other folders.
 - [x] Touch long-press reorder/membership does not scroll the list mid-drag, does not leave drag chrome/artifacts after release, and does not widen the page (no horizontal scrollbar from the drag ghost).
-- [x] Item order and folder collapsed state persist in browser `listStatus` and are saved/restored by export/import JSON (schema v5 `data.listStatus`).
+- [x] Item order and folder collapsed state persist in browser `listStatus` and are saved/restored by export/import JSON (schema v6 `data.listStatus`, optional `folder.systemKey` for offering auto-groups).
 - [x] Deleting a folder moves its items back to the root list without deleting the flows.
 - [x] Users can toggle a folder include/exclude eye; the chart includes a child flow only when both the folder and the item are included (session-only; not exported).
 - [x] Users can duplicate any configured item or folder; the copy is inserted immediately below the source with a display-name letter suffix starting at ` B` (any trailing ASCII letter token after whitespace counts as a suffix, so `Plan A` → `Plan B`; after `Z` continues `AA`…); duplicating a folder deep-copies its children with new IDs.

@@ -1,7 +1,7 @@
 # Scheduled ÁKK + allampapir.hu + KSH inflation + MNB BUBOR + MNB settlement calendar
 # + WebKincstár daily price PDFs + ÁKK public-offering capture → compact data/market/v2
 # on the market-data branch
-# (ADR 0034 / 0035 / 0036 / 0037 / 0039 / 0041 / 0045 / 0046 /
+# (ADR 0034 / 0035 / 0036 / 0037 / 0039 / 0041 / 0045 / 0046 / 0060 /
 #  ROADMAP §6b–§6e / §6h / §6k / §6o / §6p).
 #
 # Security split:
@@ -12,7 +12,7 @@
 #   Poppler pdftotext; never holds a write token
 # - push: GitHub App installation token only (not GITHUB_TOKEN) for market-data checkout/push;
 #   does not call ÁKK, allampapir.hu, ksh.hu, mnb.hu, WebKincstár, or documents.akk.hu
-# Paths via env; single-line run: steps; TS via lockfile-local tsx (not --experimental-strip-types).
+# Default-branch only (ADR 0060). Paths via env; single-line run: steps; TS via lockfile-local tsx.
 name: Market data ingest
 
 permissions: {}
@@ -36,7 +36,9 @@ concurrency:
 
 jobs:
   ingest:
+    if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-26.04
+    timeout-minutes: 90
     permissions:
       contents: read
     outputs:
@@ -75,6 +77,7 @@ jobs:
       - name: Checkout default branch (tools)
         uses: actions/checkout@v7.0.1
         with:
+          ref: ${{ github.event.repository.default_branch }}
           path: app
           persist-credentials: false
           fetch-depth: 1
@@ -88,7 +91,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: app
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Cache pinned Poppler debs
         uses: actions/cache@v6.1.0
@@ -141,16 +144,37 @@ jobs:
 
   push:
     needs: ingest
-    if: needs.ingest.outputs.changed == 'true'
+    if: needs.ingest.outputs.changed == 'true' && github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    environment: market-data
     # GITHUB_TOKEN stays read-only; write access comes from the App installation token.
     permissions:
       contents: read
     steps:
+      - name: Checkout default branch (tools)
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: app
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        working-directory: app
+        run: npm ci --ignore-scripts
+
       - name: Require MARKET_DATA_APP_CLIENT_ID
         env:
           MARKET_DATA_APP_CLIENT_ID: ${{ vars.MARKET_DATA_APP_CLIENT_ID }}
-        run: if [ -z "${MARKET_DATA_APP_CLIENT_ID}" ]; then echo "Repository variable MARKET_DATA_APP_CLIENT_ID is required before push" >&2; exit 1; fi
+        run: if [ -z "${MARKET_DATA_APP_CLIENT_ID}" ]; then echo "MARKET_DATA_APP_CLIENT_ID is required before push" >&2; exit 1; fi
 
       - name: Mint GitHub App token
         id: app_token
@@ -166,24 +190,6 @@ jobs:
           GH_TOKEN: ${{ steps.app_token.outputs.token }}
           APP_SLUG: ${{ steps.app_token.outputs.app-slug }}
         run: user_id="$(gh api "/users/${APP_SLUG}[bot]" --jq .id)" && echo "user-id=${user_id}" >> "${GITHUB_OUTPUT}"
-
-      - name: Checkout default branch (tools)
-        uses: actions/checkout@v7.0.1
-        with:
-          path: app
-          persist-credentials: false
-          fetch-depth: 1
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7.2.0
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: app/package-lock.json
-
-      - name: Install dependencies
-        working-directory: app
-        run: npm ci
 
       - name: Resolve market-data branch (App token)
         id: resolve_data

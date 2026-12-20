@@ -1,12 +1,15 @@
-# Publish dist-web to GitHub Pages — default-branch push only.
+# Publish dist-web to GitHub Pages after a successful default-branch CI run.
 # Requires repo Pages source = GitHub Actions (see docs/dev-playbooks/ci-and-supply-chain.md).
+# workflow_run is privileged: deploy only default-branch push CI, checkout head_sha, never a PR head (ADR 0060).
 name: Deploy to GitHub Pages
 
 # Deny all by default; jobs grant only what they need (ADR 0007).
 permissions: {}
 
 on:
-  push:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
 
 concurrency:
   group: pages
@@ -14,14 +17,19 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref_name == github.event.repository.default_branch
-    runs-on: ubuntu-latest
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
           fetch-depth: 1
 
@@ -32,7 +40,7 @@ jobs:
           cache: "npm"
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Run tests
         run: npm test
@@ -52,7 +60,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           MARKET_DATA_BRANCH: market-data
-        run: npx tsx tools/market-data/cli.ts resolve-branch
+        run: ./node_modules/.bin/tsx tools/market-data/cli.ts resolve-branch
 
       - name: Checkout market-data tip
         id: market_data_checkout
@@ -67,15 +75,23 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
-      - name: Materialize market data into Pages artifact
+      - name: Validate market-data tree
+        id: validate_market_data
         if: steps.market_data_checkout.outcome == 'success'
+        env:
+          MARKET_TREE_ROOT: ${{ github.workspace }}/market-data-tree
+        run: ./node_modules/.bin/tsx tools/market-data/cli.ts validate-tree
+
+      - name: Materialize market data into Pages artifact
+        if: steps.validate_market_data.outcome == 'success'
         run: |
           if [ -d market-data-tree/data/market/v2 ]; then
             mkdir -p dist-web/data/market
             cp -a market-data-tree/data/market/v2 dist-web/data/market/
             echo "Materialized data/market/v2 into dist-web"
           else
-            echo "::warning::market-data tip checked out but data/market/v2 is missing; SPA will degrade to manual entry"
+            echo "market-data tip checked out but data/market/v2 is missing" >&2
+            exit 1
           fi
 
       - name: Warn when market-data materialization skipped
@@ -89,9 +105,13 @@ jobs:
 
   deploy:
     needs: build
-    # needs + if: skipped build does not run deploy; still gate on default branch.
-    if: github.ref_name == github.event.repository.default_branch
-    runs-on: ubuntu-latest
+    # needs + if: skipped build does not run deploy; still gate on default-branch CI push.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

@@ -2,7 +2,7 @@
  * Appearance theme preference (Light / Dark / System).
  * Device UI setting only — not part of export/import or storage schema version.
  *
- * FOUC head script in public/index.html duplicates THEME_PREFERENCE_KEY +
+ * FOUC boot script in public/theme-boot.js duplicates THEME_PREFERENCE_KEY +
  * resolve rules — keep those in sync when changing this contract.
  */
 

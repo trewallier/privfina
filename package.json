@@ -18,6 +18,7 @@
     "test:exploratory": "VITEST_EXPLORATORY=1 vitest run tests/exploratory",
     "verify:gh-stack-skill": "bash scripts/verify-gh-stack-skill.sh",
     "check:file-budgets": "node scripts/check-file-budgets.mjs",
+    "check:xlsx-cdn-pin": "node scripts/check-xlsx-cdn-pin.mjs",
     "market-data:ingest": "tsx tools/market-data/cli.ts ingest",
     "market-data:ci-ingest": "tsx tools/market-data/cli.ts ci-ingest",
     "market-data:backfill-webkincstar": "tsx tools/market-data/cli.ts backfill-webkincstar",

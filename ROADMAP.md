@@ -288,14 +288,16 @@ Out of scope for §5i
 - [x] Define supply-chain security policy: Dependabot (npm + Actions), CodeQL, lockfile + `npm ci`, `SECURITY.md` / private reporting; signing deferred with Node package ADR
 - [x] Harden market-data workflow runtime installs: pin `ubuntu-26.04`, SHA256-verify + cache Poppler debs, App token `client-id` (clear `app-id` warning), lockfile-local `tsx` — playbook §E
 - [ ] Document update strategy and release process (patch/minor/major cadence)
-- [ ] Maintainer: flip Pages source to GitHub Actions, enable branch protection requiring `validate` (+ CodeQL `Analyze`), secret scanning / push protection, then delete obsolete `gh-pages` branch (checklist in CI playbook)
+- [x] Maintainer: flip Pages source to GitHub Actions, enable branch protection requiring `validate` (+ CodeQL `Analyze`), secret scanning / push protection, then delete obsolete `gh-pages` branch (checklist in CI playbook)
 - [x] Playwright Chromium UI smoke on PR CI (ADR 0043) — stacked slices:
   - [x] ADR + ROADMAP/spec/playbook framing (smoke vs Vitest; planned `e2e` job)
   - [x] Harness under `e2e/` + boot smoke (`npm run test:e2e`)
   - [x] Remaining smoke specs (one-time, edit/delete, narrow shell, import/export, commercial-loan open)
   - [x] Least-privilege `e2e` CI job alongside `validate`
   - [x] Cache Playwright Chromium under `~/.cache/ms-playwright` + CI build-once / preview-only webServer (workers stay 1)
-- [ ] Maintainer: require the `e2e` status check on the default branch after the first green run (ADR 0043 / CI playbook; same pattern as CodeQL `Analyze`)
+- [x] Maintainer: require the `e2e` status check on the default branch after the first green run (ADR 0043 / CI playbook; same pattern as CodeQL `Analyze`)
+- [x] Workflow security hardening (ADR 0060): default-branch market-data gate + pinned tool checkout; App token after `npm ci`; `market-data` environment on push; Pages deploy after successful default-branch CI; `validate-tree` before materialize; pin `ubuntu-26.04`; job timeouts; `npm ci --ignore-scripts`; lockfile-local Playwright/Vite/`tsx`; `workflow-lint` (`actionlint`); ungroup Dependabot Actions; SheetJS CDN integrity assert; SPA meta CSP + `theme-boot.js`
+- [ ] Maintainer: require branches to be up to date; create `market-data` environment (default branch only) and move `MARKET_DATA_APP_PRIVATE_KEY`; require `workflow-lint` after the first green run; confirm Actions default token is read-only and Actions cannot create/approve PRs (CI playbook)
 
 #### 6t) Module size budgets + SPA/tools modularity (ADR 0056)
 Goal: keep `public/**/*.js` and `tools/market-data/**/*.ts` extendable under a configurable ~1000-line soft ceiling; CI reports a health score and **hard-fails regressions** via an allowlist (hard-after-grace) while debt is split out.

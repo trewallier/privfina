@@ -1,3 +1,4 @@
+import { copyFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
@@ -22,6 +23,15 @@ export default defineConfig({
       allow: [publicRoot, financeEngineRoot]
     }
   },
+  plugins: [
+    {
+      name: 'copy-theme-boot',
+      closeBundle() {
+        // Classic FOUC script is not a module; copy it beside dist-web/index.html.
+        copyFileSync(path.join(publicRoot, 'theme-boot.js'), path.join(repoRoot, 'dist-web', 'theme-boot.js'))
+      }
+    }
+  ],
   build: {
     outDir: path.join(repoRoot, 'dist-web'),
     emptyOutDir: true,

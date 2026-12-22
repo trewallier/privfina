@@ -19,8 +19,9 @@ Related: 0007, 0034, 0038, 0043, 0054, ROADMAP §6, [`docs/dev-playbooks/ci-and-
 ## Decision
 
 - Market-data `ingest` and `push` run only when `github.ref_name` is the repository default branch. Tool checkouts pin `ref` to that default branch. Feature-branch ingest changes are merged first or exercised with the local CLI.
-- The market-data `push` job uses GitHub Environment `market-data` (deployment branches: default branch only; no required reviewers). The App private key moves to that environment secret when the maintainer completes the follow-up; until then the job can still read the repository secret of the same name.
-- The `push` job checks out tools, installs dependencies, then mints the App token. Leave `create-github-app-token` `owner` / `repositories` unset so the token stays scoped to this repository.
+- The market-data `push` job uses GitHub Environment `market-data` (deployment branches: default branch only; no required reviewers).
+- The `push` job checks out tools, installs dependencies, then mints the App token with GitHub Actions OIDC (`actions/create-github-app-token` ≥ v3.5.0, `client-id` only, `id-token: write`). Do not store the App private key as an Actions secret for this workflow. Leave `owner` / `repositories` unset so the token stays scoped to this repository.
+- Workload federation currently requires a **private GitHub App owned by an organization** that also owns the workflow repository. A user-owned App or repository cannot use this preview.
 - Pages deploy triggers on successful **CI** `workflow_run` for a default-branch `push` only. The build job checks out `workflow_run.head_sha` and never a pull-request head. After a successful `market-data` checkout, run `validate-tree`; fail closed if the tip is present but invalid. Keep soft-fail when the branch is missing or resolve/checkout fails so the product SPA still ships.
 - Pin GitHub-hosted runners to `ubuntu-26.04`. Set `timeout-minutes` on every job. CI installs with `npm ci --ignore-scripts` (explicit esbuild install only if the platform optional dependency is insufficient). Prefer lockfile-local binaries over `npx`.
 - Add a least-privilege **`workflow-lint`** job that runs SHA256-pinned `actionlint` only. Do not add zizmor in this decision.
@@ -33,5 +34,5 @@ Related: 0007, 0034, 0038, 0043, 0054, ROADMAP §6, [`docs/dev-playbooks/ci-and-
 - Ingest workflow/tooling changes can no longer be smoke-tested by dispatching a feature branch.
 - Pages waits for green `validate` and `e2e` on the default-branch CI run.
 - `workflow_run` is a privileged trigger; deploy jobs must keep the default-branch `push` gate and the SHA checkout above.
-- Maintainers must create the `market-data` environment, restrict it to the default branch, move the App private key, and later require the `workflow-lint` check after its first green run.
+- Maintainers must create the `market-data` environment, restrict it to the default branch, configure the App workload federation policy, and later require the `workflow-lint` check after its first green run. After OIDC works, delete `MARKET_DATA_APP_PRIVATE_KEY` from Actions secrets.
 - CSP blocks unexpected script origins; theme boot and same-origin market JSON fetches remain allowed.

@@ -85,7 +85,7 @@ Acceptance criteria
 - [x] All workflows under `.github/workflows/` are onboarded to [`.github/workflows/actions.lock`](../.github/workflows/actions.lock); PRs targeting `master` run a least-privilege **`actions-lock`** verify job so the lockfile cannot drift from `uses:` pins (ADR 0054 / ROADMAP §6).
 - [x] Pull requests targeting `master` run a least-privilege **`workflow-lint`** job that executes SHA256-pinned `actionlint` against workflow YAML (ADR 0060 / ROADMAP §6).
 - [x] CI, deploy, and market-data jobs pin `ubuntu-26.04`, set `timeout-minutes`, and install with `npm ci --ignore-scripts` (ADR 0060).
-- [x] Market-data ingest/push run only on the repository default branch; tool checkouts pin that branch; the App token is minted after dependency install; `push` uses the `market-data` GitHub Environment (ADR 0060 / ROADMAP §6).
+- [x] Market-data ingest/push run only on the repository default branch; tool checkouts pin that branch; the App token is minted after dependency install via Actions OIDC (`client-id`, no private-key secret); `push` uses the `market-data` GitHub Environment (ADR 0060 / ROADMAP §6).
 - [x] Pages deploy re-runs `validate-tree` when the `market-data` tip is checked out and fails closed on an invalid tree; missing branch / resolve / checkout still soft-fails so the product SPA ships (ADR 0060 / ROADMAP §6).
 - [x] The published SPA sends a meta Content-Security-Policy and loads the FOUC theme boot from `theme-boot.js` rather than an inline script (ADR 0060).
 - [x] Users can create any number of cash flows through the page controls.

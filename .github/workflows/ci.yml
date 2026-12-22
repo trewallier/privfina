@@ -1,5 +1,5 @@
 # PR / push validation — least privilege, no deploy, no secrets.
-# Required status check names: validate, e2e (ADR 0043)
+# Required status check names: validate, e2e (ADR 0043); workflow-lint after first green run (ADR 0060).
 name: CI
 
 # Deny all by default; jobs grant only what they need (ADR 0007).
@@ -19,7 +19,8 @@ jobs:
     if: >-
       (github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch) ||
       (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -36,13 +37,16 @@ jobs:
           cache: "npm"
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Verify vendored gh-stack skill tree pin
         run: npm run verify:gh-stack-skill
 
       - name: Check file budgets (ADR 0056)
         run: npm run check:file-budgets
+
+      - name: Check SheetJS CDN pin (ADR 0060)
+        run: npm run check:xlsx-cdn-pin
 
       - name: Run tests
         run: npm test
@@ -59,7 +63,8 @@ jobs:
     if: >-
       (github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch) ||
       (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -76,7 +81,7 @@ jobs:
           cache: "npm"
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Cache Playwright Chromium
         id: playwright-cache
@@ -87,11 +92,11 @@ jobs:
 
       - name: Install Playwright Chromium (cache miss)
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
+        run: ./node_modules/.bin/playwright install --with-deps chromium
 
       - name: Install Playwright OS deps (cache hit)
         if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: ./node_modules/.bin/playwright install-deps chromium
 
       - name: Build SPA (Vite)
         run: npm run build
@@ -108,3 +113,28 @@ jobs:
             playwright-report/
             test-results/
           if-no-files-found: ignore
+
+  workflow-lint:
+    name: workflow-lint
+    if: >-
+      (github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch) ||
+      (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Install pinned actionlint
+        id: actionlint
+        run: echo "bin=$(bash scripts/install-actionlint.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Run actionlint
+        env:
+          ACTIONLINT_BIN: ${{ steps.actionlint.outputs.bin }}
+        run: '"$ACTIONLINT_BIN" -color'

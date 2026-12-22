@@ -1,0 +1,5 @@
+# actionlint 1.7.12 does not yet list GitHub-hosted ubuntu-26.04.
+# Treat the pin as an extra runner label so workflow-lint stays green (ADR 0060).
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04

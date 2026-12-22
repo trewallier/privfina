@@ -10,8 +10,9 @@
 #   + MNB elszámolásforgalmi XLSX + WebKincstár report-service PDFs
 #   + ÁKK getPublicOfferings (+ documents.akk.hu PDFs, ≤20/family);
 #   Poppler pdftotext; never holds a write token
-# - push: GitHub App installation token only (not GITHUB_TOKEN) for market-data checkout/push;
-#   does not call ÁKK, allampapir.hu, ksh.hu, mnb.hu, WebKincstár, or documents.akk.hu
+# - push: GitHub App installation token via Actions OIDC (not GITHUB_TOKEN, no private-key secret)
+#   for market-data checkout/push; does not call ÁKK, allampapir.hu, ksh.hu, mnb.hu,
+#   WebKincstár, or documents.akk.hu
 # Default-branch only (ADR 0060). Paths via env; single-line run: steps; TS via lockfile-local tsx.
 name: Market data ingest
 
@@ -149,8 +150,10 @@ jobs:
     timeout-minutes: 20
     environment: market-data
     # GITHUB_TOKEN stays read-only; write access comes from the App installation token.
+    # id-token: write lets the job request an OIDC token; it does not grant repo writes.
     permissions:
       contents: read
+      id-token: write
     steps:
       - name: Checkout default branch (tools)
         uses: actions/checkout@v7.0.1
@@ -178,10 +181,9 @@ jobs:
 
       - name: Mint GitHub App token
         id: app_token
-        uses: actions/create-github-app-token@v3.4.0
+        uses: actions/create-github-app-token@v3.5.0
         with:
           client-id: ${{ vars.MARKET_DATA_APP_CLIENT_ID }}
-          private-key: ${{ secrets.MARKET_DATA_APP_PRIVATE_KEY }}
           permission-contents: write
 
       - name: Resolve App bot user id

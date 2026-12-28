@@ -130,8 +130,16 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
+      - name: Cache pinned actionlint
+        uses: actions/cache@v6.1.0
+        with:
+          path: tools/ci/.actionlint-cache
+          key: actionlint-${{ hashFiles('tools/ci/actionlint.manifest') }}
+
       - name: Install pinned actionlint
         id: actionlint
+        env:
+          ACTIONLINT_DEST_DIR: ${{ github.workspace }}/tools/ci/.actionlint-cache
         run: echo "bin=$(bash scripts/install-actionlint.sh)" >> "$GITHUB_OUTPUT"
 
       - name: Run actionlint

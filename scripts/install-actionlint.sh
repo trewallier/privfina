@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Download, SHA256-verify, and extract pinned actionlint (linux amd64) for CI workflow-lint.
+# Download (if needed), SHA256-verify, and extract pinned actionlint (linux amd64).
+# On hash mismatch of a cached tarball: delete, re-download once, re-verify; only then fail closed.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MANIFEST="${ACTIONLINT_MANIFEST:-${ROOT}/tools/ci/actionlint.manifest}"
-DEST_DIR="${ACTIONLINT_DEST_DIR:-${RUNNER_TEMP:-/tmp}/actionlint}"
+DEST_DIR="${ACTIONLINT_DEST_DIR:-${ROOT}/tools/ci/.actionlint-cache}"
 
 if [[ ! -f "${MANIFEST}" ]]; then
   echo "actionlint manifest missing: ${MANIFEST}" >&2
@@ -35,15 +36,33 @@ fi
 
 mkdir -p "${DEST_DIR}"
 archive="${DEST_DIR}/${filename}"
-echo "Downloading ${filename}" >&2
-curl -fsSL --retry 3 --retry-delay 2 -o "${archive}.partial" "${url}"
-mv "${archive}.partial" "${archive}"
-actual="$(sha256sum "${archive}" | awk '{print $1}')"
-if [[ "${actual}" != "${hash}" ]]; then
-  echo "SHA256 mismatch for ${filename}" >&2
-  exit 1
+binary="${DEST_DIR}/actionlint"
+
+download_archive() {
+  echo "Downloading ${filename}" >&2
+  curl -fsSL --retry 3 --retry-delay 2 -o "${archive}.partial" "${url}"
+  mv "${archive}.partial" "${archive}"
+}
+
+verify_archive() {
+  local actual
+  actual="$(sha256sum "${archive}" | awk '{print $1}')"
+  [[ "${actual}" == "${hash}" ]]
+}
+
+if [[ ! -f "${archive}" ]]; then
+  download_archive
+fi
+if ! verify_archive; then
+  echo "SHA256 mismatch for cached ${filename}; deleting and re-downloading once" >&2
+  rm -f "${archive}" "${archive}.partial" "${binary}"
+  download_archive
+  if ! verify_archive; then
+    echo "SHA256 still mismatched after re-download: ${filename}" >&2
+    exit 1
+  fi
 fi
 
 tar -xzf "${archive}" -C "${DEST_DIR}" actionlint
-chmod +x "${DEST_DIR}/actionlint"
-printf '%s\n' "${DEST_DIR}/actionlint"
+chmod +x "${binary}"
+printf '%s\n' "${binary}"

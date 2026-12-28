@@ -15,6 +15,7 @@ data/intake/**/staged/**
 temp/
 .tmp-market-data/
 tools/market-data/.poppler-debs/
+tools/ci/.actionlint-cache/
 
 # Allow documentation and templates in data/ to be committed
 !data/README.md

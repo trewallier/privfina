@@ -25,6 +25,7 @@ Start at the root [`AGENTS.md`](../AGENTS.md) (agents) or [`README.md`](../READM
 | Offering PDF source coverage (ÁKK xpose vs Államkincstár zips) | [`dev-notes/offering-pdf-source-coverage-probe.md`](dev-notes/offering-pdf-source-coverage-probe.md) |
 | MNB BUBOR published refs (ADR 0045) | [`adr/0045-mnb-bubor-published-refs.md`](adr/0045-mnb-bubor-published-refs.md) |
 | Engine inflation estimator (ADR 0061) | [`adr/0061-engine-inflation-estimator.md`](adr/0061-engine-inflation-estimator.md) |
+| MNB Inflation Report published refs (ADR 0062) | [`adr/0062-mnb-inflation-report-published-refs.md`](adr/0062-mnb-inflation-report-published-refs.md) |
 | Work sequencing | [`../ROADMAP.md`](../ROADMAP.md) |
 
 ## Architecture sketch

@@ -13,6 +13,7 @@ import {
   CASHFLOW_COLS,
   FAMILIES,
   INFLATION_REF_PATH,
+  MNB_INFLATION_REPORT_REF_PATH,
   OFFERING_ARCHIVE_REF_PATH,
   PRICE_CALENDAR_REF_PATH,
   SETTLEMENT_CALENDAR_REF_PATH,
@@ -27,6 +28,7 @@ import {
   type CouponsFile,
   type FamilyCode,
   type InflationFile,
+  type MnbInflationReportFile,
   type LatestFile,
   type ManifestFile,
   type OfferingArchiveFile,
@@ -91,6 +93,7 @@ function v2TreeHasContent(tree: MarketTreeState): boolean {
   return (
     tree.inflation != null ||
     tree.bubor != null ||
+    tree.mnbInflationReport != null ||
     tree.settlementCalendar != null ||
     tree.priceCalendar != null ||
     tree.cashflowArchive != null ||
@@ -260,6 +263,17 @@ async function loadTreeAtPath(
       : bubor
     : null
 
+  const mnbInflationReportPath =
+    tree.manifest?.refs?.mnbInflationReport ?? MNB_INFLATION_REPORT_REF_PATH
+  const mnbInflationReport = await readJsonIfExists<MnbInflationReportFile>(
+    path.join(rootDir, mnbInflationReportPath)
+  )
+  tree.mnbInflationReport = mnbInflationReport
+    ? options?.forceSchemaVersion
+      ? bumpSchemaVersion(mnbInflationReport)
+      : mnbInflationReport
+    : null
+
   const settlementCalendarPath =
     tree.manifest?.refs?.settlementCalendar ?? SETTLEMENT_CALENDAR_REF_PATH
   const settlementCalendar = await readJsonIfExists<SettlementCalendarFile>(
@@ -426,6 +440,13 @@ export async function writeMarketTree(root: string, tree: MarketTreeState): Prom
     const abs = path.join(v2, rel)
     await mkdir(path.dirname(abs), { recursive: true })
     await writeFile(abs, canonicalJson(tree.bubor), 'utf8')
+  }
+
+  if (tree.mnbInflationReport) {
+    const rel = tree.manifest.refs?.mnbInflationReport ?? MNB_INFLATION_REPORT_REF_PATH
+    const abs = path.join(v2, rel)
+    await mkdir(path.dirname(abs), { recursive: true })
+    await writeFile(abs, canonicalJson(tree.mnbInflationReport), 'utf8')
   }
 
   if (tree.settlementCalendar) {

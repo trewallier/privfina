@@ -102,7 +102,7 @@ Inventory (by product)
 
 - Inflation estimator (ADR 0061) — engine primitive, not a catalog product
   - Engine: `src/finance_engine/inflation/` (`estimateInflationSeries`)
-  - Inputs: injected KSH `series.yoy` / `annualAverage` (ADR 0037 published shape); optional injected MNB annual outlook (not yet a published ref)
+  - Inputs: injected KSH `series.yoy` / `annualAverage` (ADR 0037 published shape); optional injected MNB annual outlook, or `mnbOutlookFromPublishedInflationReport` over published `refs/mnb-inflation-report.json` (ADR 0061)
   - Browser path: none in this slice (frontend out of scope)
   - Status: formulas owned in TypeScript; chart overlay remains `constant_currency.ts` (ADR 0052 / 0055)
 

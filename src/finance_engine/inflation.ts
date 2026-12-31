@@ -16,6 +16,12 @@ export type {
 } from './inflation/types'
 
 export { estimateInflationSeries } from './inflation/estimate'
+export { mnbOutlookFromPublishedInflationReport } from './inflation/mnb-outlook'
+export type {
+  PublishedMnbInflationReportAnnualRow,
+  PublishedMnbInflationReportFile,
+  PublishedMnbInflationReportIssue
+} from './inflation/mnb-outlook'
 
 export {
   DAMPED_HOLT_ALPHA,

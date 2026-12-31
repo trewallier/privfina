@@ -3,6 +3,7 @@ import type {
   BuborFile,
   CashflowArchiveFile,
   InflationFile,
+  MnbInflationReportFile,
   OfferingArchiveFile,
   PriceCalendarFile,
   RetailInterestFile,
@@ -139,4 +140,16 @@ export function cashflowArchiveContentForDigest(
 
 export function digestCashflowArchive(file: CashflowArchiveFile): string {
   return digestCanonical(cashflowArchiveContentForDigest(file))
+}
+
+/** MNB Inflation Report digest excludes `generatedAt` (ADR 0061). */
+export function mnbInflationReportContentForDigest(
+  file: MnbInflationReportFile
+): Omit<MnbInflationReportFile, 'generatedAt'> {
+  const { generatedAt: _generatedAt, ...rest } = file
+  return rest
+}
+
+export function digestMnbInflationReport(file: MnbInflationReportFile): string {
+  return digestCanonical(mnbInflationReportContentForDigest(file))
 }

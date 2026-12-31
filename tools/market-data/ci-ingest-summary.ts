@@ -95,6 +95,9 @@ export interface CiIngestSummaryInput {
   inflationAppendedRows?: number
   buborUpdated?: boolean
   buborAppendedRows?: number
+  mnbInflationReportUpdated?: boolean
+  mnbInflationReportSoftFailed?: boolean
+  mnbInflationReportTouchedIssues?: number
   settlementCalendarUpdated?: boolean
   settlementCalendarTouchedYears?: number
   webkincstarUpdated?: boolean
@@ -387,6 +390,7 @@ export function formatCiIngestStepSummary(result: CiIngestSummaryInput): string 
     `| retailInterest | ${sourceStatus(result.retailInterestUpdated, result.retailInterestSoftFailed)} | — |`,
     `| KSH inflation | ${sourceStatus(result.inflationUpdated, false)} | appended ${result.inflationAppendedRows ?? 0} |`,
     `| MNB BUBOR | ${sourceStatus(result.buborUpdated, false)} | appended ${result.buborAppendedRows ?? 0} |`,
+    `| MNB Inflation Report | ${sourceStatus(result.mnbInflationReportUpdated, result.mnbInflationReportSoftFailed ?? false)} | touched ${result.mnbInflationReportTouchedIssues ?? 0} |`,
     `| MNB settlement | ${sourceStatus(result.settlementCalendarUpdated, false)} | touched ${result.settlementCalendarTouchedYears ?? 0} years |`,
     `| WebKincstár | ${sourceStatus(result.webkincstarUpdated, result.webkincstarSoftFailed)} | ${formatWkChanged(result)} |`,
     `| Offerings | ${sourceStatus(result.offeringsUpdated, result.offeringsSoftFailed)} | ${formatOfferingsChanged(result)} |`,

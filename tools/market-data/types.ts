@@ -231,6 +231,8 @@ export interface ManifestRefsPaths {
   inflation?: string
   /** MNB BUBOR fixings (ADR 0045). */
   bubor?: string
+  /** Quarterly MNB Inflation Report outlook + text (ADR 0061). */
+  mnbInflationReport?: string
   /** MNB HU-VIBER settlement calendar exceptions (ADR 0046). */
   settlementCalendar?: string
   /** WebKincstár priced / no_price / fetch_failed calendar (ADR 0039). */
@@ -394,6 +396,70 @@ export interface BuborFile {
 
 /** Published path for BUBOR refs (ADR 0045). */
 export const BUBOR_REF_PATH = 'refs/bubor.json' as const
+
+export const MNB_INFLATION_REPORT_HUB_URL =
+  'https://www.mnb.hu/kiadvanyok/jelentesek/inflacios-jelentes' as const
+
+export const MNB_INFLATION_REPORT_DISCLAIMER =
+  'Informational republish of the MNB quarterly Inflation Report (Inflációs jelentés) outlook tables and Hungarian report text; may lag or differ from the official PDF; not investment advice.' as const
+
+/** Published path for MNB Inflation Report refs (ADR 0061). */
+export const MNB_INFLATION_REPORT_REF_PATH = 'refs/mnb-inflation-report.json' as const
+
+export type MnbInflationReportYearKind = 'actual' | 'forecast'
+
+export interface MnbInflationReportAnnualRow {
+  year: string
+  kind: MnbInflationReportYearKind
+  inflationPct: number
+  coreInflationPct: number | null
+  gdpPct: number | null
+}
+
+export interface MnbInflationReportMonthRow {
+  ym: string
+  yoyPct: number
+}
+
+export interface MnbInflationReportQuarterRow {
+  /** Quarter start ISO day. */
+  date: string
+  yoyPct: number
+}
+
+export interface MnbInflationReportSourceFile {
+  url: string
+  sha256: string
+}
+
+export interface MnbInflationReportIssue {
+  /** Issue id `YYYY-MM` from the hub publication date. */
+  id: string
+  publishedOn: string
+  issueUrl: string
+  reportPdf: MnbInflationReportSourceFile | null
+  chapter1Xlsx: MnbInflationReportSourceFile | null
+  fanChartPdf: MnbInflationReportSourceFile | null
+  /** Extracted Hungarian report text (pdftotext). */
+  textHu: string
+  inflationTargetPct: number | null
+  annual: MnbInflationReportAnnualRow[]
+  monthlyForecast: MnbInflationReportMonthRow[]
+  quarterlyForecast: MnbInflationReportQuarterRow[]
+}
+
+export interface MnbInflationReportFile {
+  schemaVersion: typeof SCHEMA_VERSION
+  source: {
+    id: 'mnb-inflation-report'
+    hubUrl: string
+  }
+  asOf: string | null
+  generatedAt: string
+  latestIssueId: string | null
+  disclaimer: typeof MNB_INFLATION_REPORT_DISCLAIMER
+  reports: MnbInflationReportIssue[]
+}
 
 /** Published path for MNB settlement calendar refs (ADR 0046). */
 export const SETTLEMENT_CALENDAR_REF_PATH = 'refs/settlement-calendar.json' as const

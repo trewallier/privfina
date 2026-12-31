@@ -35,6 +35,8 @@ export interface CiIngestOptions {
   buborXlsPath?: string
   buborXlsBytes?: Uint8Array
   skipBubor?: boolean
+  mnbInflationReportDir?: string
+  skipMnbInflationReport?: boolean
   settlementCalendarDir?: string
   settlementCalendarYears?: number[]
   skipSettlementCalendar?: boolean
@@ -62,6 +64,9 @@ export interface CiIngestResult {
   inflationAppendedRows: number
   buborUpdated: boolean
   buborAppendedRows: number
+  mnbInflationReportUpdated: boolean
+  mnbInflationReportSoftFailed: boolean
+  mnbInflationReportTouchedIssues: number
   settlementCalendarUpdated: boolean
   settlementCalendarTouchedYears: number
   webkincstarUpdated: boolean
@@ -204,6 +209,8 @@ export async function runCiIngest(options: CiIngestOptions): Promise<CiIngestRes
     buborXlsPath: options.buborXlsPath,
     buborXlsBytes: options.buborXlsBytes,
     skipBubor: options.skipBubor,
+    mnbInflationReportDir: options.mnbInflationReportDir,
+    skipMnbInflationReport: options.skipMnbInflationReport,
     settlementCalendarDir: options.settlementCalendarDir,
     settlementCalendarYears: options.settlementCalendarYears,
     skipSettlementCalendar: options.skipSettlementCalendar,
@@ -231,6 +238,9 @@ export async function runCiIngest(options: CiIngestOptions): Promise<CiIngestRes
     inflationAppendedRows: report.inflationAppendedRows,
     buborUpdated: report.buborUpdated,
     buborAppendedRows: report.buborAppendedRows,
+    mnbInflationReportUpdated: report.mnbInflationReportUpdated,
+    mnbInflationReportSoftFailed: report.mnbInflationReportSoftFailed,
+    mnbInflationReportTouchedIssues: report.mnbInflationReportTouchedIssues,
     settlementCalendarUpdated: report.settlementCalendarUpdated,
     settlementCalendarTouchedYears: report.settlementCalendarTouchedYears,
     webkincstarUpdated: report.webkincstarUpdated,

@@ -3,6 +3,7 @@ import {
   digestCanonical,
   digestCashflowArchive,
   digestInflation,
+  digestMnbInflationReport,
   digestOfferingArchive,
   digestPriceCalendar,
   digestSettlementCalendar
@@ -12,12 +13,17 @@ import { loadMarketTree } from './io.ts'
 import { publishedFamilies, type MarketTreeState } from './merge.ts'
 import { assertValidListingDiscoveryMap } from './offering-listing-discovery.ts'
 import {
+  ValidateMnbInflationReportError,
+  validateMnbInflationReport
+} from './validate-mnb-inflation-report.ts'
+import {
   BUBOR_REF_PATH,
   BUBOR_TENORS,
   CASHFLOW_ARCHIVE_REF_PATH,
   CASHFLOW_COLS,
   COUPON_COLS,
   INFLATION_REF_PATH,
+  MNB_INFLATION_REPORT_REF_PATH,
   OFFERING_ARCHIVE_REF_PATH,
   PRICE_CALENDAR_REF_PATH,
   QUOTE_COLS,
@@ -240,6 +246,14 @@ export function validateMarketTree(tree: MarketTreeState): void {
     validateBubor(tree)
   } else if (tree.manifest.refs?.bubor || tree.manifest.digests[BUBOR_REF_PATH]) {
     throw new ValidateError('manifest references bubor but file is missing')
+  }
+  try {
+    validateMnbInflationReport(tree)
+  } catch (err) {
+    if (err instanceof ValidateMnbInflationReportError) {
+      throw new ValidateError(err.message)
+    }
+    throw err
   }
   if (tree.settlementCalendar) {
     validateSettlementCalendar(tree)
@@ -732,6 +746,9 @@ export function computeTreeDigests(tree: MarketTreeState): Record<string, string
   }
   if (tree.bubor) {
     digests[BUBOR_REF_PATH] = digestBubor(tree.bubor)
+  }
+  if (tree.mnbInflationReport) {
+    digests[MNB_INFLATION_REPORT_REF_PATH] = digestMnbInflationReport(tree.mnbInflationReport)
   }
   if (tree.settlementCalendar) {
     digests[SETTLEMENT_CALENDAR_REF_PATH] = digestSettlementCalendar(tree.settlementCalendar)

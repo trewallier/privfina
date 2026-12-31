@@ -37,6 +37,7 @@ function printHelp(): void {
       [--retail-interest <json>] [--skip-retail-interest]
       [--inflation-csv <csv>] [--skip-inflation]
       [--bubor-xls <xls>] [--skip-bubor]
+      [--mnb-inflation-report-dir <dir>] [--skip-mnb-inflation-report]
       [--settlement-calendar-dir <dir>] [--skip-settlement-calendar]
       [--webkincstar-dir <dir>] [--datum YYYY-MM-DD] [--skip-webkincstar]
       [--offerings-dir <dir>] [--skip-offerings] [--reparse-parse-failed]
@@ -47,6 +48,7 @@ function printHelp(): void {
       [--retail-interest <json>] [--skip-retail-interest]
       [--inflation-csv <csv>] [--skip-inflation]
       [--bubor-xls <xls>] [--skip-bubor]
+      [--mnb-inflation-report-dir <dir>] [--skip-mnb-inflation-report]
       [--settlement-calendar-dir <dir>] [--skip-settlement-calendar]
       [--webkincstar-dir <dir>] [--datum YYYY-MM-DD] [--skip-webkincstar]
       [--offerings-dir <dir>] [--skip-offerings] [--reparse-parse-failed]
@@ -170,6 +172,8 @@ async function loadOptionalSources(args: string[]): Promise<{
   skipInflation?: boolean
   buborXlsPath?: string
   skipBubor?: boolean
+  mnbInflationReportDir?: string
+  skipMnbInflationReport?: boolean
   webkincstarTextByReport?: Partial<Record<WebkincstarReportName, string>>
   webkincstarDatum?: string
   skipWebkincstar?: boolean
@@ -202,6 +206,13 @@ async function loadOptionalSources(args: string[]): Promise<{
   const skipBubor = hasFlag(args, '--skip-bubor')
   if (skipBubor && buborXlsPath) {
     throw new Error('Use either --bubor-xls or --skip-bubor, not both.')
+  }
+  const mnbInflationReportDir = getFlag(args, '--mnb-inflation-report-dir')
+  const skipMnbInflationReport = hasFlag(args, '--skip-mnb-inflation-report')
+  if (skipMnbInflationReport && mnbInflationReportDir) {
+    throw new Error(
+      'Use either --mnb-inflation-report-dir or --skip-mnb-inflation-report, not both.'
+    )
   }
   const settlementCalendarDir = getFlag(args, '--settlement-calendar-dir')
   const skipSettlementCalendar = hasFlag(args, '--skip-settlement-calendar')
@@ -237,6 +248,8 @@ async function loadOptionalSources(args: string[]): Promise<{
     skipInflation,
     buborXlsPath,
     skipBubor,
+    mnbInflationReportDir,
+    skipMnbInflationReport,
     settlementCalendarDir,
     skipSettlementCalendar,
     webkincstarTextByReport: webkincstarDir
@@ -278,6 +291,8 @@ async function main(argv: string[]): Promise<number> {
       skipInflation: sources.skipInflation,
       buborXlsPath: sources.buborXlsPath,
       skipBubor: sources.skipBubor,
+      mnbInflationReportDir: sources.mnbInflationReportDir,
+      skipMnbInflationReport: sources.skipMnbInflationReport,
       settlementCalendarDir: sources.settlementCalendarDir,
       skipSettlementCalendar: sources.skipSettlementCalendar,
       webkincstarTextByReport: sources.webkincstarTextByReport,
@@ -347,6 +362,8 @@ async function main(argv: string[]): Promise<number> {
       skipInflation: sources.skipInflation,
       buborXlsPath: sources.buborXlsPath,
       skipBubor: sources.skipBubor,
+      mnbInflationReportDir: sources.mnbInflationReportDir,
+      skipMnbInflationReport: sources.skipMnbInflationReport,
       settlementCalendarDir: sources.settlementCalendarDir,
       skipSettlementCalendar: sources.skipSettlementCalendar,
       webkincstarTextByReport: sources.webkincstarTextByReport,

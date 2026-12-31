@@ -33,4 +33,4 @@ Week and day outputs resample the monthly YoY path. CPI is a monthly statistic; 
 ## Horizon split
 
 - Short: persist recent YoY (LOCF or damped Holt). Matches nowcasting practice and ADR 0055’s short chart tail intuition without changing overlay math.
-- Medium / long: mean-revert. Official MNB calendar-year averages, when injected, are the preferred anchor — the same role surveys play in Faust–Wright. Without them, KSH `annualAverage` is the realized long-run proxy.
+- Medium / long: mean-revert. Official MNB calendar-year averages, when injected, are the preferred anchor — the same role surveys play in Faust–Wright. Without them, KSH `annualAverage` is the realized long-run proxy. The AR(1) gap decays against the current month’s anchor; a year-boundary outlook step changes the anchor and does not add the old year’s gap onto the new average.

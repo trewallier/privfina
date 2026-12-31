@@ -218,6 +218,42 @@ describe('estimateInflationSeries algorithms', () => {
     )
   })
 
+  it('mean-reversion does not jump away when the MNB outlook steps at a year boundary', () => {
+    const history: Array<[string, number]> = []
+    for (let i = 0; i < 18; i += 1) {
+      const month = (i % 12) + 1
+      const year = 2025 + Math.floor(i / 12)
+      history.push([`${year}-${String(month).padStart(2, '0')}`, 5])
+    }
+    expect(history.at(-1)).toEqual(['2026-06', 5])
+    const result = estimateInflationSeries({
+      yoyRows: history,
+      granularity: 'month',
+      timeframe: { kind: 'until', untilDate: '2027-01-31' },
+      algorithm: 'mean-reversion',
+      mnbOutlook: {
+        publishedAt: '2026-12',
+        annual: [
+          { year: '2026', inflationPct: 1.7 },
+          { year: '2027', inflationPct: 3.6 },
+          { year: '2028', inflationPct: 2.7 }
+        ]
+      }
+    })
+    const dec = result.points.find((point) => point.ym === '2026-12')
+    const jan = result.points.find((point) => point.ym === '2027-01')
+    expect(dec).toBeDefined()
+    expect(jan).toBeDefined()
+    expect(dec!.yoyPct).toBeLessThan(5)
+    expect(dec!.yoyPct).toBeGreaterThan(1.7)
+    // January follows the 2027 anchor plus the decayed gap. It must not jump
+    // above the last YoY or away from the new year's outlook.
+    expect(jan!.yoyPct).toBeLessThan(5)
+    expect(jan!.yoyPct).toBeGreaterThan(3.6)
+    expect(Math.abs(jan!.yoyPct - 3.6)).toBeLessThan(Math.abs(5 - 3.6))
+    expect(jan!.yoyPct).toBeLessThan(dec!.yoyPct + 2)
+  })
+
   it('horizon-blend matches damped-holt on the short window and mean-reversion at the long end', () => {
     const common = {
       yoyRows,

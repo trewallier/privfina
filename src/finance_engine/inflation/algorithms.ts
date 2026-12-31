@@ -101,28 +101,36 @@ export function forecastDampedHolt(
   return forecastYms.map((_, index) => dampedHoltForecast(fitted, index + 1))
 }
 
+function trailingHistoryMean(history: ReadonlyArray<NormalizedMonthPct>): number | null {
+  if (history.length === 0) {
+    return null
+  }
+  const window = history.slice(-24)
+  const sum = window.reduce((acc, row) => acc + row.pct, 0)
+  return sum / window.length
+}
+
 /**
- * Monthly AR(1) persistence of the YoY gap versus a constant or year-varying
- * anchor. Estimated from history when long enough; otherwise a default rho.
+ * Monthly AR(1) persistence of the YoY gap versus the historical mean.
+ * Future MNB annual averages are not used here: scoring past months against a
+ * later outlook clamps rho near 1 and hides the series’ own persistence.
  */
 export function estimateMeanReversionRho(
   history: ReadonlyArray<NormalizedMonthPct>,
-  anchorForYm: (ym: string) => number | null,
   fallbackRho: number = MEAN_REVERSION_RHO_DEFAULT
 ): number {
   if (history.length < RHO_ESTIMATE_MIN_HISTORY) {
     return fallbackRho
   }
+  const anchor = trailingHistoryMean(history)
+  if (anchor == null) {
+    return fallbackRho
+  }
   let num = 0
   let den = 0
   for (let i = 1; i < history.length; i += 1) {
-    const prevAnchor = anchorForYm(history[i - 1].ym)
-    const currAnchor = anchorForYm(history[i].ym)
-    if (prevAnchor == null || currAnchor == null) {
-      continue
-    }
-    const prevGap = history[i - 1].pct - prevAnchor
-    const currGap = history[i].pct - currAnchor
+    const prevGap = history[i - 1].pct - anchor
+    const currGap = history[i].pct - anchor
     num += currGap * prevGap
     den += prevGap * prevGap
   }
@@ -141,17 +149,19 @@ export function forecastMeanReversion(
   if (tip == null) {
     return []
   }
-  const rho = estimateMeanReversionRho(history, (ym) => anchor.pctForYm(ym))
+  const rho = estimateMeanReversionRho(history)
   const tipYm = history[history.length - 1].ym
   const tipAnchor = anchor.pctForYm(tipYm) ?? anchor.constantPct
   if (tipAnchor == null) {
     return forecastLocf(history, forecastYms)
   }
-  const tipGap = tip - tipAnchor
-  return forecastYms.map((ym, index) => {
-    const horizon = index + 1
+  // Carry the decaying gap onto each forecast month’s own anchor. Reusing the
+  // tip-year gap on a later year’s average jumps when the outlook steps.
+  let gap = tip - tipAnchor
+  return forecastYms.map((ym) => {
+    gap *= rho
     const mu = anchor.pctForYm(ym) ?? tipAnchor
-    return mu + rho ** horizon * tipGap
+    return mu + gap
   })
 }
 

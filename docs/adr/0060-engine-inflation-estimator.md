@@ -22,7 +22,7 @@ Related: 0017 (calculation surface), 0037 (KSH inflation refs), 0052 / 0055 (cha
 - Algorithms (named, selectable):
   - `locf` — random-walk benchmark: last published YoY carried forward. Preferred for a one- to three-month nowcast window.
   - `damped-holt` — Holt linear trend with damping on the YoY series. Short-to-medium univariate dynamics without a stats-library ARIMA fit.
-  - `mean-reversion` — Faust–Wright style AR(1) gap toward a long-run anchor.
+  - `mean-reversion` — Faust–Wright style AR(1) gap toward a long-run anchor. The gap is measured against the current month’s anchor and carried forward; a new calendar year’s MNB average changes the anchor without adding the previous year’s gap onto the new average. Rho is estimated from historical YoY versus its trailing mean, not versus future outlook years.
   - `horizon-blend` (**default**) — short horizon (`h ≤ 3`) uses damped Holt; medium (`4…18`) linearly blends Holt with mean reversion; long (`h > 18`) is mean reversion. This matches the literature’s horizon split.
 - Long-run anchor for mean reversion:
   - When the caller injects an MNB Inflation Report annual outlook (`[{ year, inflationPct }, …]` plus optional `targetPct`), each future month uses that calendar year’s published average (after the last outlook year, the last outlook year or `targetPct`).

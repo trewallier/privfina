@@ -1,9 +1,11 @@
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, writeFile, readFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { ingestMarketData } from '../tools/market-data/ingest.ts'
+import type { AkkEnvelope } from '../tools/market-data/types.ts'
 
 const scriptsDir = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -254,16 +256,41 @@ describe('install-poppler.sh', () => {
 describe('recover unpublished market-data artifacts', () => {
   const recoverScript = path.join(scriptsDir, 'recover-unpublished-artifact.sh')
   const applyScript = path.join(scriptsDir, 'apply-recovered-artifact.sh')
+  const repoRoot = path.join(scriptsDir, '../../..')
+  const fixturesDir = path.join(repoRoot, 'tests/fixtures/market-data')
+  const tsxBin = path.join(repoRoot, 'node_modules/.bin/tsx')
 
   async function writeZip(zipPath: string, generatedAt: string) {
     const stage = await mkdtemp(path.join(os.tmpdir(), 'privfina-art-stage-'))
-    await writeFile(
-      path.join(stage, 'manifest.json'),
-      JSON.stringify({ schemaVersion: 2, generatedAt, asOf: '2027-01-04' })
-    )
-    const packed = spawnSync('zip', ['-q', '-r', zipPath, '.'], { cwd: stage, encoding: 'utf8' })
+    const catalog = JSON.parse(
+      await readFile(path.join(fixturesDir, 'catalog.json'), 'utf8')
+    ) as AkkEnvelope
+    const networkRates = JSON.parse(
+      await readFile(path.join(fixturesDir, 'network-rates.json'), 'utf8')
+    ) as AkkEnvelope
+    await ingestMarketData({
+      root: stage,
+      rawDir: path.join(stage, 'raw'),
+      catalog,
+      networkRates,
+      generatedAt
+    })
+    const packed = spawnSync('zip', ['-q', '-r', zipPath, '.'], {
+      cwd: path.join(stage, 'data/market/v2'),
+      encoding: 'utf8'
+    })
     await rm(stage, { recursive: true, force: true })
     expect(packed.status, packed.stderr).toBe(0)
+  }
+
+  function allowedRun(id: number, event: 'schedule' | 'workflow_dispatch' = 'workflow_dispatch') {
+    return {
+      id,
+      path: '.github/workflows/market-data.yml',
+      event,
+      head_branch: 'master',
+      repository: { full_name: 'example/privfina' }
+    }
   }
 
   it('recovers a newer unpublished artifact and skips an older published one', async () => {
@@ -287,20 +314,29 @@ describe('recover unpublished market-data artifacts', () => {
               id: 11,
               expired: false,
               created_at: '2026-12-31T18:43:10Z',
-              workflow_run: { id: 100 }
+              workflow_run: { id: 100, head_branch: 'master' }
             },
             {
               id: 22,
               expired: false,
               created_at: '2026-12-31T21:29:40Z',
-              workflow_run: { id: 200 }
+              workflow_run: { id: 200, head_branch: 'master' }
             }
           ]
+        })
+      )
+      const runsPath = path.join(tmp, 'runs.json')
+      await writeFile(
+        runsPath,
+        JSON.stringify({
+          '100': allowedRun(100, 'schedule'),
+          '200': allowedRun(200)
         })
       )
       const recovered = path.join(tmp, 'recovered')
       const output = path.join(tmp, 'github-output.txt')
       const result = spawnSync('bash', [recoverScript], {
+        cwd: repoRoot,
         encoding: 'utf8',
         env: {
           ...process.env,
@@ -309,20 +345,86 @@ describe('recover unpublished market-data artifacts', () => {
           GITHUB_OUTPUT: output,
           MARKET_ARTIFACTS_JSON: listPath,
           MARKET_ARTIFACT_ZIP_DIR: zipDir,
+          MARKET_WORKFLOW_RUNS_JSON: runsPath,
+          MARKET_DEFAULT_BRANCH: 'master',
+          MARKET_VALIDATE_BIN: tsxBin,
           MARKET_BASELINE_MANIFEST: baseline,
           MARKET_RECOVERED_ROOT: recovered
         }
       })
       expect(result.status, result.stderr).toBe(0)
-      const outputs = await import('node:fs/promises').then((fs) => fs.readFile(output, 'utf8'))
+      const outputs = await readFile(output, 'utf8')
       expect(outputs).toMatch(/found=true/)
       expect(outputs).toMatch(/artifact_id=22/)
-      const manifest = JSON.parse(
-        await import('node:fs/promises').then((fs) =>
-          fs.readFile(path.join(recovered, 'manifest.json'), 'utf8')
-        )
-      )
+      const manifest = JSON.parse(await readFile(path.join(recovered, 'manifest.json'), 'utf8')) as {
+        generatedAt: string
+      }
       expect(manifest.generatedAt).toBe('2026-12-31T21:28:16.261Z')
+    } finally {
+      await rm(tmp, { recursive: true, force: true })
+    }
+  })
+
+  it('ignores a newer market-data-v2 artifact from a non-market-data workflow', async () => {
+    const tmp = await mkdtemp(path.join(os.tmpdir(), 'privfina-recover-skip-'))
+    try {
+      const zipDir = path.join(tmp, 'zips')
+      await mkdir(zipDir, { recursive: true })
+      await writeZip(path.join(zipDir, '33.zip'), '2026-12-31T22:00:00.000Z')
+      const baseline = path.join(tmp, 'baseline-manifest.json')
+      await writeFile(
+        baseline,
+        JSON.stringify({ schemaVersion: 2, generatedAt: '2026-12-31T18:42:25.320Z' })
+      )
+      const listPath = path.join(tmp, 'artifacts.json')
+      await writeFile(
+        listPath,
+        JSON.stringify({
+          artifacts: [
+            {
+              id: 33,
+              expired: false,
+              created_at: '2026-12-31T22:00:10Z',
+              workflow_run: { id: 400, head_branch: 'master' }
+            }
+          ]
+        })
+      )
+      const runsPath = path.join(tmp, 'runs.json')
+      await writeFile(
+        runsPath,
+        JSON.stringify({
+          '400': {
+            id: 400,
+            path: '.github/workflows/ci.yml',
+            event: 'pull_request',
+            head_branch: 'cursor/example',
+            repository: { full_name: 'example/privfina' }
+          }
+        })
+      )
+      const recovered = path.join(tmp, 'recovered')
+      const output = path.join(tmp, 'github-output.txt')
+      const result = spawnSync('bash', [recoverScript], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          GITHUB_REPOSITORY: 'example/privfina',
+          GITHUB_RUN_ID: '500',
+          GITHUB_OUTPUT: output,
+          MARKET_ARTIFACTS_JSON: listPath,
+          MARKET_ARTIFACT_ZIP_DIR: zipDir,
+          MARKET_WORKFLOW_RUNS_JSON: runsPath,
+          MARKET_DEFAULT_BRANCH: 'master',
+          MARKET_VALIDATE_BIN: tsxBin,
+          MARKET_BASELINE_MANIFEST: baseline,
+          MARKET_RECOVERED_ROOT: recovered
+        }
+      })
+      expect(result.status, result.stderr).toBe(0)
+      const outputs = await readFile(output, 'utf8')
+      expect(outputs).toMatch(/found=false/)
     } finally {
       await rm(tmp, { recursive: true, force: true })
     }

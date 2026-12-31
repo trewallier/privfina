@@ -100,7 +100,7 @@ Inventory (by product)
   - Composer catalog: `public/controller/home-savings-withdrawn-product-specs.js`
   - Engine: parameterized Premium bands + `assertStartDateInSaleWindow` + clamped monthly anniversary dates (no productCode forks; no `otp-maturity-payout` interest-end)
 
-- Inflation estimator (ADR 0060) — engine primitive, not a catalog product
+- Inflation estimator (ADR 0061) — engine primitive, not a catalog product
   - Engine: `src/finance_engine/inflation/` (`estimateInflationSeries`)
   - Inputs: injected KSH `series.yoy` / `annualAverage` (ADR 0037 published shape); optional injected MNB annual outlook (not yet a published ref)
   - Browser path: none in this slice (frontend out of scope)

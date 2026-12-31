@@ -1,7 +1,7 @@
 # Inflation estimator — forecast methods
 
 Date: 2026-12-31  
-Related: ADR 0060, ROADMAP §5, `src/finance_engine/inflation/`
+Related: ADR 0061, ROADMAP §5, `src/finance_engine/inflation/`
 
 This note records the method choice for the engine inflation estimator. It is not a product spec.
 

@@ -1,5 +1,5 @@
 /**
- * Future inflation series estimator (ADR 0060).
+ * Future inflation series estimator (ADR 0061).
  *
  * Consumes injected published KSH YoY rows and an optional caller-injected
  * MNB Inflation Report annual outlook. No network I/O; no invented history.

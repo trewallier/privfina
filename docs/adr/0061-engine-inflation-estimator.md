@@ -1,4 +1,4 @@
-# 0060 — Engine inflation estimator (KSH CPI + optional MNB outlook)
+# 0061 — Engine inflation estimator (KSH CPI + optional MNB outlook)
 
 Status: accepted
 

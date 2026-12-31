@@ -1,5 +1,5 @@
 /**
- * Types for the engine inflation estimator (ADR 0060).
+ * Types for the engine inflation estimator (ADR 0061).
  *
  * Native forecast grain is monthly year-on-year CPI percent, matching published
  * KSH `series.yoy` and MNB Inflation Report headline tables.
@@ -22,7 +22,7 @@ export interface MnbInflationOutlookYear {
 
 /**
  * Optional MNB Inflation Report outlook injected by the caller.
- * Published `refs/` JSON for these reports does not exist yet (ADR 0060).
+ * Published `refs/` JSON for these reports does not exist yet (ADR 0061).
  */
 export interface MnbInflationOutlook {
   /** Report identity, e.g. `2026-12`. Informational only. */

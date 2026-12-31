@@ -24,7 +24,7 @@ Start at the root [`AGENTS.md`](../AGENTS.md) (agents) or [`README.md`](../READM
 | MÁK/ktv FLOAT coupon sources (BUBOR / ÁKK / WebKincstár probe) | [`dev-notes/ktv-float-coupon-sources-probe.md`](dev-notes/ktv-float-coupon-sources-probe.md) |
 | Offering PDF source coverage (ÁKK xpose vs Államkincstár zips) | [`dev-notes/offering-pdf-source-coverage-probe.md`](dev-notes/offering-pdf-source-coverage-probe.md) |
 | MNB BUBOR published refs (ADR 0045) | [`adr/0045-mnb-bubor-published-refs.md`](adr/0045-mnb-bubor-published-refs.md) |
-| Engine inflation estimator (ADR 0060) | [`adr/0060-engine-inflation-estimator.md`](adr/0060-engine-inflation-estimator.md) |
+| Engine inflation estimator (ADR 0061) | [`adr/0061-engine-inflation-estimator.md`](adr/0061-engine-inflation-estimator.md) |
 | Work sequencing | [`../ROADMAP.md`](../ROADMAP.md) |
 
 ## Architecture sketch

@@ -1,5 +1,5 @@
 /**
- * Public barrel for the inflation estimator primitive (ADR 0060).
+ * Public barrel for the inflation estimator primitive (ADR 0061).
  */
 
 export type {

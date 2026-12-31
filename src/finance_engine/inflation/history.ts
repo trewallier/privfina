@@ -1,6 +1,6 @@
 /**
  * Normalize injected KSH inflation rows and keep the contiguous YoY tip
- * used as forecast origin (ADR 0060). Historical gaps are not filled.
+ * used as forecast origin (ADR 0061). Historical gaps are not filled.
  */
 
 import type {

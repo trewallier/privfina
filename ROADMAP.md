@@ -74,7 +74,7 @@ Out of scope for this epic
 ### 5) Product Analytics And Account Model Evolution
 - [ ] Add daily, weekly, and monthly liquidity projections.
 - [ ] Add inflation-linked and bond-rate-linked interest rules.
-- [x] Engine inflation estimator (TypeScript only; frontend later) — ADR 0060: future YoY CPI series from published KSH inflation, optional injected MNB Inflation Report annual outlook, month/week/day granularity, until-date or span, `locf` / `damped-holt` / `mean-reversion` / default `horizon-blend`. MNB Inflation Report PDFs are not ingested yet; BUBOR and settlement refs are not an inflation outlook. Chart overlay stays ADR 0055 tip mom LOCF.
+- [x] Engine inflation estimator (TypeScript only; frontend later) — ADR 0061: future YoY CPI series from published KSH inflation, optional injected MNB Inflation Report annual outlook, month/week/day granularity, until-date or span, `locf` / `damped-holt` / `mean-reversion` / default `horizon-blend`. MNB Inflation Report PDFs are not ingested yet; BUBOR and settlement refs are not an inflation outlook. Chart overlay stays ADR 0055 tip mom LOCF.
 - [x] Chart multi-series visualization (position-value + inflation/BUBOR constant-currency overlays) — see **§5g**.
 - [x] Support grace periods and end-term interest capitalization.
 - [x] Product-spec schema v2 for expandable loan/mortgage products (open `variant`, `productCode`, subsidy/fees/discounts/purposes/eligibility; ADR 0020).

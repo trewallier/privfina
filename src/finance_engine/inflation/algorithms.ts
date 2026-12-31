@@ -1,5 +1,5 @@
 /**
- * Univariate inflation forecast algorithms (ADR 0060).
+ * Univariate inflation forecast algorithms (ADR 0061).
  *
  * `locf` is the random-walk benchmark. `damped-holt` is a damped-trend
  * smoother. `mean-reversion` is a Faust–Wright style AR(1) gap toward a

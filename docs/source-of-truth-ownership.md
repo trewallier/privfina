@@ -13,7 +13,7 @@
 | **Product inputs/outputs** | Product spec YAML/JSON (`product.yaml` in spec folder) | Ad hoc UI controls, hardcoded engine branches |
 | **Validation rules** | Product spec (constraints, rules, cross-field logic) | Scattered UI checks and engine guards (migrate to spec) |
 | **Worked examples** | Product spec examples folder | Code comments, separate test fixtures (examples are the test contract) |
-| **Reusable calculation primitives** | Engine code (`src/finance_engine/`), including the inflation estimator (`inflation/`, ADR 0060) | Product-specific logic; variant branching; UI adapters; scraping official hosts |
+| **Reusable calculation primitives** | Engine code (`src/finance_engine/`), including the inflation estimator (`inflation/`, ADR 0061) | Product-specific logic; variant branching; UI adapters; scraping official hosts |
 | **Instrument bundle persistence contract** | `InstrumentBundle` / `GeneratedCashFlow` in `src/finance_engine/models.ts` (types) and `public/instruments.js` normalize (runtime) | Ad-hoc UI-only flow shapes without lineage |
 | **Product-specific generators** | Engine code parameterized by spec | Hardcoded product branches; use specs to drive generators instead |
 | **Rendering & interaction** | UI code (`public/app*.js`, `public/controller/`) | Product definitions (derive field labels, order, visibility from specs) |

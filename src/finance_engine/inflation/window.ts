@@ -1,5 +1,5 @@
 /**
- * Timeframe resolution and day / ISO-week / month resampling (ADR 0060).
+ * Timeframe resolution and day / ISO-week / month resampling (ADR 0061).
  * Week and day points hold the calendar month’s YoY; CPI is not a daily series.
  */
 

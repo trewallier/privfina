@@ -250,3 +250,118 @@ describe('install-poppler.sh', () => {
     }
   })
 })
+
+describe('recover unpublished market-data artifacts', () => {
+  const recoverScript = path.join(scriptsDir, 'recover-unpublished-artifact.sh')
+  const applyScript = path.join(scriptsDir, 'apply-recovered-artifact.sh')
+
+  async function writeZip(zipPath: string, generatedAt: string) {
+    const stage = await mkdtemp(path.join(os.tmpdir(), 'privfina-art-stage-'))
+    await writeFile(
+      path.join(stage, 'manifest.json'),
+      JSON.stringify({ schemaVersion: 2, generatedAt, asOf: '2027-01-04' })
+    )
+    const packed = spawnSync('zip', ['-q', '-r', zipPath, '.'], { cwd: stage, encoding: 'utf8' })
+    await rm(stage, { recursive: true, force: true })
+    expect(packed.status, packed.stderr).toBe(0)
+  }
+
+  it('recovers a newer unpublished artifact and skips an older published one', async () => {
+    const tmp = await mkdtemp(path.join(os.tmpdir(), 'privfina-recover-'))
+    try {
+      const zipDir = path.join(tmp, 'zips')
+      await mkdir(zipDir, { recursive: true })
+      await writeZip(path.join(zipDir, '11.zip'), '2026-12-31T18:42:25.320Z')
+      await writeZip(path.join(zipDir, '22.zip'), '2026-12-31T21:28:16.261Z')
+      const baseline = path.join(tmp, 'baseline-manifest.json')
+      await writeFile(
+        baseline,
+        JSON.stringify({ schemaVersion: 2, generatedAt: '2026-12-31T18:42:25.320Z' })
+      )
+      const listPath = path.join(tmp, 'artifacts.json')
+      await writeFile(
+        listPath,
+        JSON.stringify({
+          artifacts: [
+            {
+              id: 11,
+              expired: false,
+              created_at: '2026-12-31T18:43:10Z',
+              workflow_run: { id: 100 }
+            },
+            {
+              id: 22,
+              expired: false,
+              created_at: '2026-12-31T21:29:40Z',
+              workflow_run: { id: 200 }
+            }
+          ]
+        })
+      )
+      const recovered = path.join(tmp, 'recovered')
+      const output = path.join(tmp, 'github-output.txt')
+      const result = spawnSync('bash', [recoverScript], {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          GITHUB_REPOSITORY: 'example/privfina',
+          GITHUB_RUN_ID: '300',
+          GITHUB_OUTPUT: output,
+          MARKET_ARTIFACTS_JSON: listPath,
+          MARKET_ARTIFACT_ZIP_DIR: zipDir,
+          MARKET_BASELINE_MANIFEST: baseline,
+          MARKET_RECOVERED_ROOT: recovered
+        }
+      })
+      expect(result.status, result.stderr).toBe(0)
+      const outputs = await import('node:fs/promises').then((fs) => fs.readFile(output, 'utf8'))
+      expect(outputs).toMatch(/found=true/)
+      expect(outputs).toMatch(/artifact_id=22/)
+      const manifest = JSON.parse(
+        await import('node:fs/promises').then((fs) =>
+          fs.readFile(path.join(recovered, 'manifest.json'), 'utf8')
+        )
+      )
+      expect(manifest.generatedAt).toBe('2026-12-31T21:28:16.261Z')
+    } finally {
+      await rm(tmp, { recursive: true, force: true })
+    }
+  })
+
+  it('keeps the publish gate open when ingest is unchanged after recovery', async () => {
+    const tmp = await mkdtemp(path.join(os.tmpdir(), 'privfina-publish-'))
+    try {
+      const recovered = path.join(tmp, 'recovered')
+      await mkdir(recovered, { recursive: true })
+      await writeFile(
+        path.join(recovered, 'manifest.json'),
+        JSON.stringify({ generatedAt: '2026-12-31T21:28:16.261Z' })
+      )
+      const outRoot = path.join(tmp, 'out')
+      const output = path.join(tmp, 'github-output.txt')
+      const result = spawnSync('bash', [applyScript], {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          GITHUB_OUTPUT: output,
+          MARKET_RECOVER_MODE: 'publish',
+          MARKET_RECOVERED: 'true',
+          MARKET_INGEST_CHANGED: 'false',
+          MARKET_RECOVERED_ROOT: recovered,
+          MARKET_OUT_ROOT: outRoot
+        }
+      })
+      expect(result.status, result.stderr).toBe(0)
+      const outputs = await import('node:fs/promises').then((fs) => fs.readFile(output, 'utf8'))
+      expect(outputs).toMatch(/changed=true/)
+      const published = JSON.parse(
+        await import('node:fs/promises').then((fs) =>
+          fs.readFile(path.join(outRoot, 'data/market/v2/manifest.json'), 'utf8')
+        )
+      )
+      expect(published.generatedAt).toBe('2026-12-31T21:28:16.261Z')
+    } finally {
+      await rm(tmp, { recursive: true, force: true })
+    }
+  })
+})

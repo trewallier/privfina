@@ -1,7 +1,7 @@
 # Scheduled ÁKK + allampapir.hu + KSH inflation + MNB BUBOR + MNB Inflation Report + MNB settlement calendar
 # + WebKincstár daily price PDFs + ÁKK public-offering capture → compact data/market/v2
 # on the market-data branch
-# (ADR 0034 / 0035 / 0036 / 0037 / 0039 / 0041 / 0045 / 0046 / 0060 / 0062 / 0064 /
+# (ADR 0034 / 0035 / 0036 / 0037 / 0039 / 0041 / 0045 / 0046 / 0060 / 0062 /
 #  ROADMAP §6b–§6e / §6h / §6k / §6o / §6p).
 #
 # Security split:
@@ -43,8 +43,9 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
+      actions: read
     outputs:
-      changed: ${{ steps.ingest.outputs.changed }}
+      changed: ${{ steps.publish_gate.outputs.changed }}
       as_of: ${{ steps.ingest.outputs.as_of }}
       baseline_exists: ${{ steps.resolve_baseline.outputs.exists }}
       offering_pdfs_downloaded: ${{ steps.ingest.outputs.offering_pdfs_downloaded }}
@@ -126,6 +127,26 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
+      - name: Recover unpublished market-data artifact
+        id: recover
+        working-directory: app
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          MARKET_BASELINE_MANIFEST: ${{ github.workspace }}/baseline/data/market/v2/manifest.json
+          MARKET_RECOVERED_ROOT: ${{ github.workspace }}/recovered
+        run: bash tools/market-data/scripts/recover-unpublished-artifact.sh
+
+      - name: Seed ingest baseline from recovered artifact
+        if: steps.recover.outputs.found == 'true'
+        working-directory: app
+        env:
+          MARKET_RECOVER_MODE: seed
+          MARKET_RECOVERED_ROOT: ${{ github.workspace }}/recovered
+          MARKET_BASELINE_ROOT: ${{ github.workspace }}/baseline
+        run: bash tools/market-data/scripts/apply-recovered-artifact.sh
+
       - name: Fetch, normalize, and stage published tree
         id: ingest
         working-directory: app
@@ -136,8 +157,19 @@ jobs:
           MARKET_REPARSE_PARSE_FAILED: ${{ github.event_name == 'workflow_dispatch' && inputs.reparse_parse_failed && '1' || '' }}
         run: ./node_modules/.bin/tsx tools/market-data/cli.ts ci-ingest
 
+      - name: Keep publish open for recovered unpublished tree
+        id: publish_gate
+        working-directory: app
+        env:
+          MARKET_RECOVER_MODE: publish
+          MARKET_RECOVERED: ${{ steps.recover.outputs.found }}
+          MARKET_INGEST_CHANGED: ${{ steps.ingest.outputs.changed }}
+          MARKET_RECOVERED_ROOT: ${{ github.workspace }}/recovered
+          MARKET_OUT_ROOT: ${{ github.workspace }}/out
+        run: bash tools/market-data/scripts/apply-recovered-artifact.sh
+
       - name: Upload published market-data artifact
-        if: steps.ingest.outputs.changed == 'true'
+        if: steps.publish_gate.outputs.changed == 'true'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: market-data-v2

@@ -449,7 +449,7 @@ export function createMarketDataLoader(options = {}) {
     },
 
     /**
-     * Quarterly MNB Inflation Report refs (ADR 0061 / 0062). Soft-null when missing.
+     * Quarterly MNB Inflation Report refs (ADR 0062 / 0063). Soft-null when missing.
      * Browser never calls mnb.hu.
      * @returns {Promise<object|null>}
      */

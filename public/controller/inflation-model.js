@@ -1,5 +1,5 @@
 /**
- * Global SPA inflation-algorithm preference and estimate mapping (ADR 0062).
+ * Global SPA inflation-algorithm preference and estimate mapping (ADR 0063).
  * Forecast math stays in the TypeScript engine.
  */
 

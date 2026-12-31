@@ -1,5 +1,5 @@
 /**
- * Calendar-year averages of a monthly YoY path (ADR 0062).
+ * Calendar-year averages of a monthly YoY path (ADR 0063).
  * Used by the SPA when the user applies the global inflation model.
  */
 

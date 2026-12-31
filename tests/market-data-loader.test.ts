@@ -233,7 +233,7 @@ describe('market-data-loader', () => {
     expect(await missing.loadInflation()).toBeNull()
   })
 
-  it('loads the published MNB inflation report and soft-nulls when missing (ADR 0061 / 0062)', async () => {
+  it('loads the published MNB inflation report and soft-nulls when missing (ADR 0062 / 0063)', async () => {
     const loader = createMarketDataLoader({
       baseUrl: '/privfina/',
       fetchImpl: createFixtureFetch()

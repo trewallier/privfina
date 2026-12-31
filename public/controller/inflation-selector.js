@@ -1,5 +1,5 @@
 /**
- * Global inflation-algorithm selector below the JSON backup controls (ADR 0062).
+ * Global inflation-algorithm selector below the JSON backup controls (ADR 0063).
  */
 
 import {

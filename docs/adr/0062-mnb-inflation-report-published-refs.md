@@ -32,11 +32,11 @@ Related: 0003, 0007, 0034, 0037, 0039, 0045, 0046, 0060, 0061, ROADMAP §5 / §6
 
 - The estimator can use a published MNB outlook without scraping. Live tip publish remains a post-merge `workflow_dispatch` cutover, same as other refs.
 - Report text is informational republish, may lag the official PDF, and is not investment advice.
-- SPA loader for this ref is ADR 0062.
+- SPA loader for this ref is ADR 0063.
 
 ## Out of scope
 
 - English report PDF (Hungarian is the authoritative issue text).
 - Model-database XLSM.
-- Chart / composer UI (ADR 0062).
+- Chart / composer UI (ADR 0063).
 - Changing KSH inflation ingest or ADR 0055 overlay math.

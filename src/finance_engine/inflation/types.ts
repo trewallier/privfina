@@ -80,7 +80,7 @@ export interface InflationEstimateResult {
   lastObservationYm: string | null
   fromDate: string | null
   untilDate: string | null
-  /** True when injected MNB annual outlook rows were used as the long-run path. */
+  /** True when caller-supplied MNB outlook rows survived normalization. Set for every algorithm, including locf and damped-holt, which do not use the long-run path. */
   mnbOutlookUsed: boolean
   /** Constant long-run percent when the anchor is not year-varying; otherwise null. */
   longRunAnchorPct: number | null

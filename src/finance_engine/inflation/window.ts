@@ -55,6 +55,9 @@ function spanMonths(timeframe: Extract<InflationEstimateTimeframe, { kind: 'span
   if (!Number.isFinite(years) || !Number.isFinite(months) || years < 0 || months < 0) {
     throw new Error('Inflation estimate span years/months must be non-negative finite numbers.')
   }
+  if (!Number.isInteger(years) && timeframe.years != null) {
+    throw new Error('Inflation estimate span years must be an integer.')
+  }
   if (!Number.isInteger(months) && timeframe.months != null) {
     throw new Error('Inflation estimate span months must be an integer.')
   }

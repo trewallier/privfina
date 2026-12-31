@@ -155,13 +155,15 @@ export function forecastMeanReversion(
   if (tipAnchor == null) {
     return forecastLocf(history, forecastYms)
   }
-  // Carry the decaying gap onto each forecast month’s own anchor. Reusing the
-  // tip-year gap on a later year’s average jumps when the outlook steps.
-  let gap = tip - tipAnchor
+  // Remeasure the gap against each forecast month’s own anchor, then decay it.
+  // Adding the previous year’s gap onto a new calendar-year average jumps when
+  // the MNB outlook steps.
+  let previous = tip
   return forecastYms.map((ym) => {
-    gap *= rho
     const mu = anchor.pctForYm(ym) ?? tipAnchor
-    return mu + gap
+    const yoy = mu + rho * (previous - mu)
+    previous = yoy
+    return yoy
   })
 }
 

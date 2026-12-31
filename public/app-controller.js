@@ -44,6 +44,8 @@ import { createCommercialLoanComposerHost } from './controller/commercial-loan-c
 import { createSimplifiedInvestmentComposerHost } from './controller/simplified-investment-composer-host.js'
 import { createSimpleFlowComposers } from './controller/simple-flow-composers.js'
 import { createListWorkspace } from './controller/list-workspace.js'
+import { createInflationForecastChart } from './controller/inflation-forecast-chart.js'
+import { bindInflationAlgorithmSelector } from './controller/inflation-selector.js'
 import { formatMoneyAmount, bindMoneyAmountInputs } from './controller/money-format.js'
 import { applyFixedRateLoanSpecToForm } from './controller/fixed-rate-loan-form.js'
 import { normalizeGovsecPortfolioAfterLoad } from './controller/normalize-govsec-portfolio-after-load.js'
@@ -489,6 +491,13 @@ function initController() {
     ].filter(Boolean)
   })
   listWorkspace.initialize()
+  const inflationChart = createInflationForecastChart()
+  const inflationSelector = bindInflationAlgorithmSelector({
+    getYearAverages: () => inflationChart.getModel()?.yearAverages || []
+  })
+  void inflationChart.refresh().then(() => {
+    inflationSelector.renderSuggestion()
+  })
 }
 
 export { initController }

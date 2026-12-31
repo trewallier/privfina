@@ -20,7 +20,7 @@ Related: 0003, 0007, 0034, 0037, 0039, 0045, 0046, 0060, 0061, ROADMAP §5 / §6
 - Publish compact JSON at `data/market/v2/refs/mnb-inflation-report.json`:
   - source id `mnb-inflation-report`
   - `reports[]` keyed by `YYYY-MM` issue id, newest last
-  - each report: publication date, issue URL, source file URLs + sha256, extracted Hungarian report text, inflation target when the fan-chart sheet publishes it, annual baseline inflation / core / GDP rows (`actual` vs `forecast`), near-term monthly YoY **forecast** months only (not the KSH history printed on the same sheet), and quarterly fan-chart baseline YoY where the forecast range is present
+  - each report: publication date, issue URL, source file URLs + sha256, extracted Hungarian report text, inflation target when the fan-chart sheet publishes it, annual baseline inflation / core / GDP rows (`actual` vs `forecast`), near-term monthly YoY **forecast** months only (not the KSH history printed on the same sheet), including the published lower bound and uncertainty-band width as `lowPct` / `highPct`, and quarterly fan-chart baseline YoY where the forecast range is present, including the outer 90% fan bounds as `lowPct` / `highPct` reconstructed from the published fan columns
   - `latestIssueId` points at the newest successfully normalized report
 - Prefer chapter-I XLSX for numbers. Fan-chart PDF text is a fallback for the headline annual inflation / GDP table when the baseline sheet cannot be parsed. Do not invent missing years.
 - Merge: append a new issue id; identical content skip; a changed transcription of the **same** issue replaces that issue (MNB can revise files in place). Digest excludes `generatedAt`.
@@ -32,11 +32,11 @@ Related: 0003, 0007, 0034, 0037, 0039, 0045, 0046, 0060, 0061, ROADMAP §5 / §6
 
 - The estimator can use a published MNB outlook without scraping. Live tip publish remains a post-merge `workflow_dispatch` cutover, same as other refs.
 - Report text is informational republish, may lag the official PDF, and is not investment advice.
-- SPA loader for this ref is a later slice.
+- SPA loader for this ref is ADR 0063.
 
 ## Out of scope
 
 - English report PDF (Hungarian is the authoritative issue text).
 - Model-database XLSM.
-- Chart / composer UI.
+- Chart / composer UI (ADR 0063).
 - Changing KSH inflation ingest or ADR 0055 overlay math.

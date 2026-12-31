@@ -224,7 +224,12 @@ export function parseMonthlyForecast(rows: unknown[][]): MnbInflationReportMonth
     if (!isForecast) {
       continue
     }
-    out.push({ ym, yoyPct: roundPct(inflation) })
+    const rowOut: MnbInflationReportMonthRow = { ym, yoyPct: roundPct(inflation) }
+    if (lower != null && band != null) {
+      rowOut.lowPct = roundPct(lower)
+      rowOut.highPct = roundPct(lower + band)
+    }
+    out.push(rowOut)
   }
   return out
 }
@@ -251,7 +256,15 @@ export function parseQuarterlyForecast(rows: unknown[][]): {
     if (inflation == null || fanBaseline == null) {
       continue
     }
-    quarters.push({ date, yoyPct: roundPct(inflation) })
+    const quarter: MnbInflationReportQuarterRow = { date, yoyPct: roundPct(inflation) }
+    const lower90 = parseHuNumber(row[1])
+    const stacked = [1, 2, 3, 4, 5, 6, 7, 8].map((index) => parseHuNumber(row[index]))
+    if (lower90 != null && stacked.every((value) => value != null)) {
+      const high = stacked.reduce((sum, value) => sum + (value ?? 0), 0)
+      quarter.lowPct = roundPct(lower90)
+      quarter.highPct = roundPct(high)
+    }
+    quarters.push(quarter)
   }
   return { quarters, inflationTargetPct }
 }

@@ -22,7 +22,7 @@ export function toggleSeriesVisibility(visibility, seriesId) {
  * Render named-series legend items (swatch + label + eye toggle).
  * @param {HTMLElement | null | undefined} container
  * @param {{
- *   seriesDefs: Array<{ id: string, label: string, colorThemeKey?: string }>,
+ *   seriesDefs: Array<{ id: string, label: string, colorThemeKey?: string, dashed?: boolean }>,
  *   visibility: Record<string, boolean>,
  *   themeColors: Record<string, string>
  * }} options
@@ -40,8 +40,11 @@ export function renderChartSeriesLegend(container, { seriesDefs, visibility, the
     item.dataset.seriesId = def.id
 
     const swatch = document.createElement('span')
-    swatch.className = 'chart-series-legend-swatch'
-    swatch.style.background = theme[def.colorThemeKey || 'series'] || theme.series || ''
+    swatch.className = `chart-series-legend-swatch${def.dashed ? ' is-dashed' : ''}`
+    const swatchColor = theme[def.colorThemeKey || 'series'] || theme.series || ''
+    swatch.style.background = def.dashed
+      ? `repeating-linear-gradient(90deg, ${swatchColor} 0 6px, transparent 6px 10px)`
+      : swatchColor
     swatch.setAttribute('aria-hidden', 'true')
 
     const label = document.createElement('span')

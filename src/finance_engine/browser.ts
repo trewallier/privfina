@@ -126,7 +126,11 @@ export type {
   RebasedPoint
 } from './instruments/constant_currency'
 
-export { estimateInflationSeries, mnbOutlookFromPublishedInflationReport } from './inflation'
+export {
+  estimateInflationSeries,
+  mnbOutlookFromPublishedInflationReport,
+  inflationYearAveragesFromMonthly
+} from './inflation'
 export type {
   InflationEstimateGranularity,
   InflationEstimateInput,

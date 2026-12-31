@@ -24,8 +24,8 @@ export default defineConfig({
     // CI builds dist-web in a prior workflow step; local keeps one-command DX.
     cwd: repoRoot,
     command: process.env.CI
-      ? 'npx vite preview --host 127.0.0.1 --port 4173 --strictPort'
-      : 'npm run build && npx vite preview --host 127.0.0.1 --port 4173 --strictPort',
+      ? './node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort'
+      : 'npm run build && ./node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort',
     url: `http://127.0.0.1:${previewPort}${basePath}`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000

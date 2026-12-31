@@ -29,5 +29,5 @@ Out of scope:
 ## Maintainer expectations
 
 - Never commit secrets, API keys, tokens, or private keys
-- CI and deploy workflows follow [ADR 0007](docs/adr/0007-security-basics-public-repo-workflows-guardrails.md) and [`docs/dev-playbooks/ci-and-supply-chain.md`](docs/dev-playbooks/ci-and-supply-chain.md)
+- CI and deploy workflows follow [ADR 0007](docs/adr/0007-security-basics-public-repo-workflows-guardrails.md), [ADR 0060](docs/adr/0060-workflow-security-hardening.md), and [`docs/dev-playbooks/ci-and-supply-chain.md`](docs/dev-playbooks/ci-and-supply-chain.md)
 - Dependency and Actions updates arrive via Dependabot; merge only with green required checks

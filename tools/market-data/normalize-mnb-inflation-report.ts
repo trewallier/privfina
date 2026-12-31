@@ -130,7 +130,15 @@ export function parseBaselineAnnual(rows: unknown[][]): MnbInflationReportAnnual
   let years: string[] = []
   let yearStart = -1
   let kinds: Array<'actual' | 'forecast'> = []
-  const byYear = new Map<string, MnbInflationReportAnnualRow>()
+  let inflation: Array<number | null> = []
+  let core: Array<number | null> = []
+  let gdp: Array<number | null> = []
+
+  const readValues = (row: unknown[]): Array<number | null> =>
+    years.map((_, offset) => {
+      const value = parseHuNumber(row[yearStart + offset])
+      return value == null ? null : roundPct(value)
+    })
 
   for (const row of rows) {
     const labels = row.map(cellText)
@@ -169,51 +177,33 @@ export function parseBaselineAnnual(rows: unknown[][]): MnbInflationReportAnnual
     }
 
     const label = labels[1] || labels.find((item) => item.length > 0) || ''
-    const read = (): Array<number | null> =>
-      years.map((_, offset) => {
-        const value = parseHuNumber(row[yearStart + offset])
-        return value == null ? null : roundPct(value)
-      })
-
-    if (label === 'Infláció' || label === 'Inflation') {
-      const values = read()
-      years.forEach((year, offset) => {
-        const inflationPct = values[offset]
-        if (inflationPct == null || byYear.has(year)) {
-          return
-        }
-        byYear.set(year, {
-          year,
-          kind: kinds[offset] ?? 'forecast',
-          inflationPct,
-          coreInflationPct: null,
-          gdpPct: null
-        })
-      })
+    // Collect each series independently. Live 2026-03 lists Maginfláció before Infláció.
+    if ((label === 'Infláció' || label === 'Inflation') && inflation.length === 0) {
+      inflation = readValues(row)
     }
-    if (label === 'Maginfláció' || label === 'Core inflation') {
-      const values = read()
-      years.forEach((year, offset) => {
-        const existing = byYear.get(year)
-        if (!existing || values[offset] == null) {
-          return
-        }
-        existing.coreInflationPct = values[offset]
-      })
+    if ((label === 'Maginfláció' || label === 'Core inflation') && core.length === 0) {
+      core = readValues(row)
     }
-    if (label === 'GDP') {
-      const values = read()
-      years.forEach((year, offset) => {
-        const existing = byYear.get(year)
-        if (!existing || values[offset] == null) {
-          return
-        }
-        existing.gdpPct = values[offset]
-      })
+    if (label === 'GDP' && gdp.length === 0) {
+      gdp = readValues(row)
     }
   }
 
-  return [...byYear.values()].sort((a, b) => a.year.localeCompare(b.year))
+  const byYear: MnbInflationReportAnnualRow[] = []
+  years.forEach((year, offset) => {
+    const inflationPct = inflation[offset]
+    if (inflationPct == null) {
+      return
+    }
+    byYear.push({
+      year,
+      kind: kinds[offset] ?? 'forecast',
+      inflationPct,
+      coreInflationPct: core[offset] ?? null,
+      gdpPct: gdp[offset] ?? null
+    })
+  })
+  return byYear
 }
 
 /** Near-term monthly YoY forecast months from `c1-2` (uncertainty band present). */

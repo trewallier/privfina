@@ -84,6 +84,9 @@ describe('MNB Inflation Report discovery and normalize (ADR 0061)', () => {
       ['2027', 'forecast', 3.6],
       ['2028', 'forecast', 2.7]
     ])
+    expect(parseBaselineAnnual(baselineRows()).map((row) => row.coreInflationPct)).toEqual([
+      4.6, 2.1, 3.5, 2.9
+    ])
     expect(
       parseMonthlyForecast([
         ['2026-11-01', 2.2, 2.2, ''],
@@ -96,6 +99,29 @@ describe('MNB Inflation Report discovery and normalize (ADR 0061)', () => {
     ])
     expect(fan.quarters).toEqual([{ date: '2026-10-01', yoyPct: 2 }])
     expect(fan.inflationTargetPct).toBe(2.5)
+  })
+
+  it('parses core inflation when Maginfláció precedes Infláció', () => {
+    const rows: unknown[][] = [
+      ['', '', 2025, 2026, 2027, 2028],
+      ['', '', 'Tény', 'Előrejelzés', '', ''],
+      ['', 'Maginfláció', 4.6, 3.9, 3.9, 3.1],
+      ['', 'Infláció', 4.4, 1.8, 3.1, 2.6],
+      ['', 'GDP', 0.7, 1.6, 2.5, 2.7]
+    ]
+    expect(
+      parseBaselineAnnual(rows).map((row) => [
+        row.year,
+        row.inflationPct,
+        row.coreInflationPct,
+        row.gdpPct
+      ])
+    ).toEqual([
+      ['2025', 4.4, 4.6, 0.7],
+      ['2026', 1.8, 3.9, 1.6],
+      ['2027', 3.1, 3.9, 2.5],
+      ['2028', 2.6, 3.1, 2.7]
+    ])
   })
 
   it('falls back to fan-chart PDF text when the baseline sheet is absent', () => {
@@ -186,6 +212,10 @@ describe('MNB Inflation Report merge and estimator mapping', () => {
     expect(withMnb.mnbOutlookUsed).toBe(true)
     expect(without.mnbOutlookUsed).toBe(false)
     expect(withMnb.points.at(-1)?.yoyPct).not.toBe(without.points.at(-1)?.yoyPct)
+    const jan = withMnb.points.find((point) => point.ym === '2027-01')
+    expect(jan).toBeDefined()
+    expect(jan!.yoyPct).toBeLessThan(5)
+    expect(jan!.yoyPct).toBeGreaterThan(3.6)
   })
 })
 

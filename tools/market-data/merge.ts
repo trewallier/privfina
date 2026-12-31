@@ -4,6 +4,7 @@ import {
   digestCanonical,
   digestCashflowArchive,
   digestInflation,
+  digestMnbInflationReport,
   digestOfferingArchive,
   digestPriceCalendar,
   digestRetailInterest,
@@ -11,6 +12,7 @@ import {
 } from './digests.ts'
 import { mergeBuborFile } from './merge-bubor.ts'
 import { mergeInflationFile } from './merge-inflation.ts'
+import { mergeMnbInflationReportFile } from './merge-mnb-inflation-report.ts'
 import {
   applySeriesSaleWindows,
   applyWkOriginSeriesEnrichment,
@@ -26,6 +28,7 @@ import {
   COUPON_COLS,
   FAMILIES,
   INFLATION_REF_PATH,
+  MNB_INFLATION_REPORT_REF_PATH,
   OFFERING_ARCHIVE_REF_PATH,
   PRICE_CALENDAR_REF_PATH,
   QUOTE_COLS,
@@ -42,6 +45,7 @@ import {
   type CouponRow,
   type FamilyCode,
   type InflationFile,
+  type MnbInflationReportFile,
   type LatestFile,
   type LatestQuote,
   type ManifestFile,
@@ -90,6 +94,8 @@ export interface MarketTreeState {
   inflation: InflationFile | null
   /** MNB BUBOR fixings (ADR 0045); null when never ingested. */
   bubor: BuborFile | null
+  /** Quarterly MNB Inflation Report refs (ADR 0062); null when never ingested. */
+  mnbInflationReport: MnbInflationReportFile | null
   /** MNB HU-VIBER settlement calendar (ADR 0046); null when never ingested. */
   settlementCalendar: SettlementCalendarFile | null
   /** WebKincstár priced / no_price / fetch_failed calendar (ADR 0039). */
@@ -112,6 +118,8 @@ export interface MergeResult {
   inflationAppendedRows: number
   /** BUBOR tenor×date rows appended this merge. */
   buborAppendedRows: number
+  /** MNB Inflation Report issues appended or replaced this merge. */
+  mnbInflationReportTouchedIssues: number
   /** Settlement-calendar years replaced or appended this merge. */
   settlementCalendarTouchedYears: number
   /** Price-calendar days appended this merge. */
@@ -154,6 +162,7 @@ export function emptyMarketTree(): MarketTreeState {
     retailInterest: null,
     inflation: null,
     bubor: null,
+    mnbInflationReport: null,
     settlementCalendar: null,
     priceCalendar: null,
     offeringArchive: null,
@@ -352,6 +361,10 @@ function buildManifest(tree: MarketTreeState, asOf: string | null, generatedAt: 
     refs.bubor = BUBOR_REF_PATH
     digests[BUBOR_REF_PATH] = digestBubor(tree.bubor)
   }
+  if (tree.mnbInflationReport) {
+    refs.mnbInflationReport = MNB_INFLATION_REPORT_REF_PATH
+    digests[MNB_INFLATION_REPORT_REF_PATH] = digestMnbInflationReport(tree.mnbInflationReport)
+  }
   if (tree.settlementCalendar) {
     refs.settlementCalendar = SETTLEMENT_CALENDAR_REF_PATH
     digests[SETTLEMENT_CALENDAR_REF_PATH] = digestSettlementCalendar(tree.settlementCalendar)
@@ -476,6 +489,11 @@ export function mergeSnapshot(
      */
     bubor?: BuborFile | null
     /**
+     * When provided, merge MNB Inflation Report refs (ADR 0062).
+     * When omitted, keep previous report file.
+     */
+    mnbInflationReport?: MnbInflationReportFile | null
+    /**
      * When provided, year-replace merge into settlement-calendar refs (ADR 0046).
      * When omitted, keep previous settlement calendar.
      */
@@ -535,6 +553,9 @@ export function mergeSnapshot(
       : null,
     inflation: previous.inflation ? structuredClone(previous.inflation) : null,
     bubor: previous.bubor ? structuredClone(previous.bubor) : null,
+    mnbInflationReport: previous.mnbInflationReport
+      ? structuredClone(previous.mnbInflationReport)
+      : null,
     settlementCalendar: previous.settlementCalendar
       ? structuredClone(previous.settlementCalendar)
       : null,
@@ -557,6 +578,7 @@ export function mergeSnapshot(
   let rewrittenRows = 0
   let inflationAppendedRows = 0
   let buborAppendedRows = 0
+  let mnbInflationReportTouchedIssues = 0
   let settlementCalendarTouchedYears = 0
   let priceCalendarAppendedDays = 0
   const allowSameDayRewrite = options?.allowSameDayRewrite === true
@@ -671,6 +693,19 @@ export function mergeSnapshot(
       skippedDuplicates += mergedBubor.skippedDuplicates
     } else {
       tree.bubor = null
+    }
+  }
+
+  if (options && 'mnbInflationReport' in options) {
+    const incoming = options.mnbInflationReport
+    if (incoming) {
+      const mergedReport = mergeMnbInflationReportFile(previous.mnbInflationReport, incoming)
+      tree.mnbInflationReport = mergedReport.file
+      mnbInflationReportTouchedIssues =
+        mergedReport.appendedIssues + mergedReport.replacedIssues
+      skippedDuplicates += mergedReport.skippedDuplicates
+    } else {
+      tree.mnbInflationReport = null
     }
   }
 
@@ -812,6 +847,7 @@ export function mergeSnapshot(
     rewrittenRows,
     inflationAppendedRows,
     buborAppendedRows,
+    mnbInflationReportTouchedIssues,
     settlementCalendarTouchedYears,
     priceCalendarAppendedDays
   }

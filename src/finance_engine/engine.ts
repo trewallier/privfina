@@ -42,7 +42,8 @@ export {
   HORIZON_BLEND_LONG_MONTHS,
   HORIZON_BLEND_SHORT_MONTHS,
   MEAN_REVERSION_RHO_DEFAULT,
-  estimateInflationSeries
+  estimateInflationSeries,
+  mnbOutlookFromPublishedInflationReport
 } from './inflation'
 export type {
   LoanAmortizationCashStep,

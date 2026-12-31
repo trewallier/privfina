@@ -25,6 +25,7 @@ import {
   resolveRetailInterestUpdate,
   resolveSettlementCalendarUpdate
 } from './ingest-refs-stage.ts'
+import { resolveMnbInflationReportUpdate } from './ingest-mnb-inflation-report-stage.ts'
 import { promoteWkOriginTip, runWebkincstarStage } from './ingest-webkincstar-stage.ts'
 import { runOfferingsStage } from './ingest-offerings-stage.ts'
 import { runCashflowStage } from './ingest-cashflow-stage.ts'
@@ -94,6 +95,10 @@ export interface IngestOptions {
   buborXlsBytes?: Uint8Array
   /** Skip only BUBOR fetch/merge (keep previous refs). */
   skipBubor?: boolean
+  /** Offline MNB Inflation Report fixture directory (ADR 0062). */
+  mnbInflationReportDir?: string
+  /** Skip MNB Inflation Report fetch/merge (keep previous refs). */
+  skipMnbInflationReport?: boolean
   /**
    * Offline directory with hub.html + yearly XLSX files (ADR 0046 tests).
    * When omitted with fixture ÁKK / skip, previous settlement-calendar refs are kept.
@@ -185,6 +190,8 @@ export interface IngestReport extends MergeResult {
   retailInterestSoftFailed: boolean
   inflationUpdated: boolean
   buborUpdated: boolean
+  mnbInflationReportUpdated: boolean
+  mnbInflationReportSoftFailed: boolean
   settlementCalendarUpdated: boolean
   webkincstarUpdated: boolean
   /** True when WebKincstár soft-failed and calendar recorded fetch_failed. */
@@ -350,6 +357,15 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
     fetchImpl: options.fetchImpl
   })
 
+  const mnbInflationReportStage = await resolveMnbInflationReportUpdate({
+    rawDir: options.rawDir,
+    generatedAt,
+    offlineAkk,
+    skipMnbInflationReport: options.skipMnbInflationReport,
+    mnbInflationReportDir: options.mnbInflationReportDir,
+    fetchImpl: options.fetchImpl
+  })
+
   const buborUpdate = await resolveBuborUpdate({
     rawDir: options.rawDir,
     generatedAt,
@@ -458,6 +474,9 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
   if (buborUpdate !== undefined) {
     mergeOptions.bubor = buborUpdate
   }
+  if (mnbInflationReportStage.update !== undefined) {
+    mergeOptions.mnbInflationReport = mnbInflationReportStage.update
+  }
   if (settlementCalendarUpdate !== undefined) {
     mergeOptions.settlementCalendar = settlementCalendarUpdate
   }
@@ -506,6 +525,8 @@ export async function ingestMarketData(options: IngestOptions): Promise<IngestRe
     retailInterestSoftFailed: retail.retailInterestSoftFailed,
     inflationUpdated: inflationUpdate !== undefined,
     buborUpdated: buborUpdate !== undefined,
+    mnbInflationReportUpdated: mnbInflationReportStage.update !== undefined,
+    mnbInflationReportSoftFailed: mnbInflationReportStage.softFailed,
     settlementCalendarUpdated: settlementCalendarUpdate !== undefined,
     webkincstarUpdated:
       webkincstar.priceCalendarUpdate !== undefined || webkincstar.webkincstarHasQuotes,

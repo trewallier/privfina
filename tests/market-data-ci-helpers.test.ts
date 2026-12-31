@@ -157,11 +157,12 @@ describe('formatCiIngestNoticeLine', () => {
       retailInterestSoftFailed: true,
       webkincstarSoftFailed: false,
       offeringsSoftFailed: false,
+      mnbInflationReportSoftFailed: true,
       offeringBackfillFrontier: '2022-01-14',
       offeringGateFrontier: '2026-07-06'
     })
     expect(line).toContain('discovery=exhausted')
-    expect(line).toContain('soft=retailInterest')
+    expect(line).toContain('soft=retailInterest,mnbInflationReport')
   })
 })
 

@@ -22,7 +22,8 @@ export interface MnbInflationOutlookYear {
 
 /**
  * Optional MNB Inflation Report outlook injected by the caller.
- * Published `refs/` JSON for these reports does not exist yet (ADR 0061).
+ * Callers may inject rows directly, or map published `refs/mnb-inflation-report.json`
+ * with `mnbOutlookFromPublishedInflationReport` (ADR 0062).
  */
 export interface MnbInflationOutlook {
   /** Report identity, e.g. `2026-12`. Informational only. */

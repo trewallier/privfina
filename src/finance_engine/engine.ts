@@ -35,6 +35,15 @@ import {
   generateInvestmentInstrumentCashFlows,
   createInvestmentInstrumentBundle
 } from './instruments'
+export {
+  DAMPED_HOLT_ALPHA,
+  DAMPED_HOLT_BETA,
+  DAMPED_HOLT_PHI,
+  HORIZON_BLEND_LONG_MONTHS,
+  HORIZON_BLEND_SHORT_MONTHS,
+  MEAN_REVERSION_RHO_DEFAULT,
+  estimateInflationSeries
+} from './inflation'
 export type {
   LoanAmortizationCashStep,
   ItemValuationPolicy,
@@ -49,7 +58,17 @@ export type {
   IndexOnDay,
   MomChainWithProjection,
   MomPctRow,
-  RebasedPoint
+  RebasedPoint,
+  InflationEstimateGranularity,
+  InflationEstimateInput,
+  InflationEstimatePoint,
+  InflationEstimateResult,
+  InflationEstimateTimeframe,
+  InflationForecastAlgorithm,
+  InflationPctRow,
+  InflationYearPctRow,
+  MnbInflationOutlook,
+  MnbInflationOutlookYear
 } from './instruments'
 export type {
   DateRange,

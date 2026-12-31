@@ -57,6 +57,7 @@ Recent decisions
 - `0058-commercial-investment-premature-sale.md` — commercial govsec optional premature `saleDate`; HU-VIBER settle roll; truncate post-settle flows; bid (or MÁPP net-par window) sale inflow; list net P/L. Executable whole-bundle truncation superseded by ADR 0059 (settle/price models retained).
 - `0059-commercial-investment-partial-sale-and-position-holdings.md` — `secondaryMarket` family rules (`v2alpha4`); engine position/FIFO/partial face; sell legs + auto-offering folders; security position card chrome (ROADMAP §5i).
 - `0060-workflow-security-hardening.md` — default-branch market-data tools, environment-scoped App secret, Pages deploy after CI + `validate-tree`, pinned runners, `ignore-scripts`, `actionlint`, SPA CSP (ROADMAP §6).
+- `0061-engine-inflation-estimator.md` — TypeScript inflation estimator: future YoY series from KSH published CPI + optional injected MNB annual outlook; month/week/day; until/span; locf / damped Holt / mean reversion / horizon blend (ROADMAP §5). Chart overlay LOCF unchanged. MNB Inflation Report ingest remains a later slice.
 - Bundle lineage persistence (ADR 0012 / 0013 consequences) is implemented in code; see `InstrumentBundle` in `src/finance_engine/models.ts`.
 - Evaluation-result caching lives in `src/finance_engine/eval_cache.ts` (browser dual-surface `public/eval-cache.js` retired under ROADMAP §6a / ADR 0032).
 

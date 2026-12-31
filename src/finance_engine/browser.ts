@@ -126,6 +126,20 @@ export type {
   RebasedPoint
 } from './instruments/constant_currency'
 
+export { estimateInflationSeries } from './inflation'
+export type {
+  InflationEstimateGranularity,
+  InflationEstimateInput,
+  InflationEstimatePoint,
+  InflationEstimateResult,
+  InflationEstimateTimeframe,
+  InflationForecastAlgorithm,
+  InflationPctRow,
+  InflationYearPctRow,
+  MnbInflationOutlook,
+  MnbInflationOutlookYear
+} from './inflation'
+
 export {
   createInvestmentMaturityPreview,
   generateInvestmentInstrumentCashFlows,

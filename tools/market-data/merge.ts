@@ -94,7 +94,7 @@ export interface MarketTreeState {
   inflation: InflationFile | null
   /** MNB BUBOR fixings (ADR 0045); null when never ingested. */
   bubor: BuborFile | null
-  /** Quarterly MNB Inflation Report refs (ADR 0061); null when never ingested. */
+  /** Quarterly MNB Inflation Report refs (ADR 0062); null when never ingested. */
   mnbInflationReport: MnbInflationReportFile | null
   /** MNB HU-VIBER settlement calendar (ADR 0046); null when never ingested. */
   settlementCalendar: SettlementCalendarFile | null
@@ -489,7 +489,7 @@ export function mergeSnapshot(
      */
     bubor?: BuborFile | null
     /**
-     * When provided, merge MNB Inflation Report refs (ADR 0061).
+     * When provided, merge MNB Inflation Report refs (ADR 0062).
      * When omitted, keep previous report file.
      */
     mnbInflationReport?: MnbInflationReportFile | null

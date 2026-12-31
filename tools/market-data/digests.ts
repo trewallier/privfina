@@ -142,7 +142,7 @@ export function digestCashflowArchive(file: CashflowArchiveFile): string {
   return digestCanonical(cashflowArchiveContentForDigest(file))
 }
 
-/** MNB Inflation Report digest excludes `generatedAt` (ADR 0061). */
+/** MNB Inflation Report digest excludes `generatedAt` (ADR 0062). */
 export function mnbInflationReportContentForDigest(
   file: MnbInflationReportFile
 ): Omit<MnbInflationReportFile, 'generatedAt'> {

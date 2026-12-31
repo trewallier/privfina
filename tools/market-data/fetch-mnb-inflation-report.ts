@@ -1,6 +1,6 @@
 /**
  * Discover and fetch quarterly MNB Inflation Report hub pages, chapter-I XLSX,
- * and Hungarian report PDFs (ADR 0061). Actions-only; raw bytes stay ephemeral.
+ * and Hungarian report PDFs (ADR 0062). Actions-only; raw bytes stay ephemeral.
  */
 
 import { createHash } from 'node:crypto'

@@ -231,7 +231,7 @@ export interface ManifestRefsPaths {
   inflation?: string
   /** MNB BUBOR fixings (ADR 0045). */
   bubor?: string
-  /** Quarterly MNB Inflation Report outlook + text (ADR 0061). */
+  /** Quarterly MNB Inflation Report outlook + text (ADR 0062). */
   mnbInflationReport?: string
   /** MNB HU-VIBER settlement calendar exceptions (ADR 0046). */
   settlementCalendar?: string
@@ -403,7 +403,7 @@ export const MNB_INFLATION_REPORT_HUB_URL =
 export const MNB_INFLATION_REPORT_DISCLAIMER =
   'Informational republish of the MNB quarterly Inflation Report (Inflációs jelentés) outlook tables and Hungarian report text; may lag or differ from the official PDF; not investment advice.' as const
 
-/** Published path for MNB Inflation Report refs (ADR 0061). */
+/** Published path for MNB Inflation Report refs (ADR 0062). */
 export const MNB_INFLATION_REPORT_REF_PATH = 'refs/mnb-inflation-report.json' as const
 
 export type MnbInflationReportYearKind = 'actual' | 'forecast'

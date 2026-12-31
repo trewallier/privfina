@@ -63,7 +63,7 @@ function chapterWorkbookBytes(): Uint8Array {
   return new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }))
 }
 
-describe('MNB Inflation Report discovery and normalize (ADR 0061)', () => {
+describe('MNB Inflation Report discovery and normalize (ADR 0062)', () => {
   it('discovers hub issues newest-first and issue download links', () => {
     const hub = `
       <a href="//www.mnb.hu/kiadvanyok/jelentesek/inflacios-jelentes/2026-12-17-inflacios-jelentes-2026-december">dec</a>

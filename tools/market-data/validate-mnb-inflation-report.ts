@@ -1,5 +1,5 @@
 /**
- * Schema checks for published MNB Inflation Report refs (ADR 0061).
+ * Schema checks for published MNB Inflation Report refs (ADR 0062).
  */
 
 import {

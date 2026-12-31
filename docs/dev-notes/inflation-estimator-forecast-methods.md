@@ -8,7 +8,7 @@ This note records the method choice for the engine inflation estimator. It is no
 ## Data actually available in this repo
 
 - **KSH STADAT ara0040** published as `refs/inflation.json` (ADR 0037): monthly `yoy` / `mom` / `ytdFromDec` / `ytdYoy` and derived `annualAverage`. This is the realized CPI history the estimator consumes.
-- **MNB Inflation Report** outlook is published as `refs/mnb-inflation-report.json` (ADR 0061) from the chapter-I XLSX and Hungarian report PDF. Until a live tip cutover, callers may still inject outlook rows.
+- **MNB Inflation Report** outlook is published as `refs/mnb-inflation-report.json` (ADR 0062) from the chapter-I XLSX and Hungarian report PDF. Until a live tip cutover, callers may still inject outlook rows.
 - Existing **MNB** refs are BUBOR fixings (ADR 0045) and the HU-VIBER settlement calendar (ADR 0046). Neither is an inflation outlook. They are not used as CPI forecasts.
 
 Until a live tip cutover publishes `refs/mnb-inflation-report.json`, the estimator runs KSH-only unless a caller injects outlook tuples.

@@ -1,6 +1,6 @@
 /**
  * Map a published MNB Inflation Report ref onto the estimator outlook input
- * (ADR 0060 / ADR 0061). Uses the latest issue's forecast annual inflation rows.
+ * (ADR 0061 / ADR 0062). Uses the latest issue's forecast annual inflation rows.
  */
 
 import type { MnbInflationOutlook } from './types'

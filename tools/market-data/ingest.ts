@@ -95,7 +95,7 @@ export interface IngestOptions {
   buborXlsBytes?: Uint8Array
   /** Skip only BUBOR fetch/merge (keep previous refs). */
   skipBubor?: boolean
-  /** Offline MNB Inflation Report fixture directory (ADR 0061). */
+  /** Offline MNB Inflation Report fixture directory (ADR 0062). */
   mnbInflationReportDir?: string
   /** Skip MNB Inflation Report fetch/merge (keep previous refs). */
   skipMnbInflationReport?: boolean

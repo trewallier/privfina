@@ -1,5 +1,5 @@
 /**
- * Soft-fail stage: fetch/normalize quarterly MNB Inflation Reports (ADR 0061).
+ * Soft-fail stage: fetch/normalize quarterly MNB Inflation Reports (ADR 0062).
  */
 
 import { readFile } from 'node:fs/promises'

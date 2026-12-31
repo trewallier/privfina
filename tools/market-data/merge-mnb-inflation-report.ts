@@ -1,5 +1,5 @@
 /**
- * Merge published MNB Inflation Report refs (ADR 0061).
+ * Merge published MNB Inflation Report refs (ADR 0062).
  * New issue ids append; a changed transcription of the same issue replaces it.
  */
 

@@ -97,12 +97,14 @@ describe('MNB Inflation Report discovery and normalize (ADR 0062)', () => {
         ['2026-11-01', 2.2, 2.2, ''],
         ['2026-12-01', 2.0, 1.7, 0.5]
       ])
-    ).toEqual([{ ym: '2026-12', yoyPct: 2 }])
+    ).toEqual([{ ym: '2026-12', yoyPct: 2, lowPct: 1.7, highPct: 2.2 }])
     const fan = parseQuarterlyForecast([
       ['2026-07-01', 5.6, '', '', '', '', '', '', '', 1.4, 2, 4, 3],
       ['2026-10-01', 0.1, 0.2, 0.3, 0.4, 0, 0.4, 0.3, 0.2, 2.0, 2, 4, 2.5]
     ])
-    expect(fan.quarters).toEqual([{ date: '2026-10-01', yoyPct: 2 }])
+    expect(fan.quarters).toEqual([
+      { date: '2026-10-01', yoyPct: 2, lowPct: 0.1, highPct: 1.9 }
+    ])
     expect(fan.inflationTargetPct).toBe(2.5)
   })
 

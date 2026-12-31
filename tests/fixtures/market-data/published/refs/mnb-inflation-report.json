@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "source": {
+    "id": "mnb-inflation-report",
+    "hubUrl": "https://www.mnb.hu/kiadvanyok/jelentesek/inflacios-jelentes"
+  },
+  "asOf": "2026-12-17",
+  "generatedAt": "2026-12-31T00:00:00.000Z",
+  "latestIssueId": "2026-12",
+  "disclaimer": "Informational republish of the MNB quarterly Inflation Report (Inflációs jelentés) outlook tables and Hungarian report text; may lag or differ from the official PDF; not investment advice.",
+  "reports": [
+    {
+      "id": "2026-12",
+      "publishedOn": "2026-12-17",
+      "issueUrl": "https://www.mnb.hu/example",
+      "reportPdf": null,
+      "chapter1Xlsx": null,
+      "fanChartPdf": null,
+      "textHu": "Fixture report",
+      "inflationTargetPct": 2.5,
+      "annual": [
+        { "year": "2026", "kind": "forecast", "inflationPct": 1.7, "coreInflationPct": null, "gdpPct": null },
+        { "year": "2027", "kind": "forecast", "inflationPct": 3.6, "coreInflationPct": null, "gdpPct": null }
+      ],
+      "monthlyForecast": [
+        { "ym": "2027-01", "yoyPct": 2.5, "lowPct": 2.0, "highPct": 3.0 }
+      ],
+      "quarterlyForecast": [
+        { "date": "2027-04-01", "yoyPct": 3.1, "lowPct": 1.4, "highPct": 4.8 }
+      ]
+    }
+  ]
+}

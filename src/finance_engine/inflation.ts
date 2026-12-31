@@ -17,6 +17,8 @@ export type {
 
 export { estimateInflationSeries } from './inflation/estimate'
 export { mnbOutlookFromPublishedInflationReport } from './inflation/mnb-outlook'
+export { inflationYearAveragesFromMonthly } from './inflation/year-averages'
+export type { InflationYearAverage } from './inflation/year-averages'
 export type {
   PublishedMnbInflationReportAnnualRow,
   PublishedMnbInflationReportFile,

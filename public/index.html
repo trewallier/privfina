@@ -1157,6 +1157,18 @@
         box-shadow: 0 0 0 3px var(--focus-ring);
       }
 
+      #inflation-forecast-chart.chart-surface {
+        min-height: 220px;
+      }
+
+      .inflation-algorithm-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem 1.25rem;
+        align-items: end;
+        margin: 0.75rem 0 0.25rem;
+      }
+
       #chart.chart-host {
         cursor: grab;
         touch-action: pan-y;
@@ -2952,6 +2964,8 @@
                     <label id="investment-yearly-inflation-wrap">
                       <span class="label-title"><span id="investment-yearly-inflation-label" class="field-label">Yearly inflation inputs</span> <button type="button" class="info-chip" data-help-button="investment-yearly-inflation-help" aria-label="Yearly inflation help">i</button></span>
                       <input id="investment-yearly-inflation" name="yearlyInflationRaw" type="text" value="2026:0.03, 2027:0.02" />
+                      <p id="investment-global-inflation-suggestion" class="pane-copy"></p>
+                      <button id="investment-apply-global-inflation" type="button">Use global model rates</button>
                       <div id="investment-yearly-inflation-help" class="field-help" hidden>
                         <button type="button" class="field-help-close" data-help-close="investment-yearly-inflation-help" aria-label="Close">x</button>
                         <p>Comma-separated year:rate list used to derive inflation-linked accrual factors.</p>
@@ -3667,6 +3681,13 @@
               </div>
             </div>
             <div id="storage-status" aria-live="polite"></div>
+            <div class="inflation-algorithm-bar" id="inflation-algorithm-bar">
+              <label>
+                Inflation forecast model
+                <select id="inflation-algorithm-select" aria-label="Global inflation forecast model"></select>
+              </label>
+              <p class="pane-copy">The selected model applies to the inflation chart and inflation-linked rate suggestions.</p>
+            </div>
             <div class="table-shell">
               <table>
                 <thead>
@@ -3728,6 +3749,11 @@
             </label>
           </div>
           <div id="chart" class="chart-surface"></div>
+          <div class="inflation-forecast-block">
+            <h3 id="inflation-forecast-title">Inflation year-on-year</h3>
+            <p id="inflation-forecast-status" class="pane-copy" aria-live="polite"></p>
+            <div id="inflation-forecast-chart" class="chart-surface" aria-label="Inflation year-on-year chart"></div>
+          </div>
         </section>
       </div>
 

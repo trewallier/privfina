@@ -419,12 +419,20 @@ export interface MnbInflationReportAnnualRow {
 export interface MnbInflationReportMonthRow {
   ym: string
   yoyPct: number
+  /** Published near-term lower bound, when the uncertainty band is present. */
+  lowPct?: number
+  /** Published near-term upper bound (`lower + uncertainty band`). */
+  highPct?: number
 }
 
 export interface MnbInflationReportQuarterRow {
   /** Quarter start ISO day. */
   date: string
   yoyPct: number
+  /** Outer 90% fan lower bound, when the fan columns are present. */
+  lowPct?: number
+  /** Outer 90% fan upper bound reconstructed from the published fan columns. */
+  highPct?: number
 }
 
 export interface MnbInflationReportSourceFile {

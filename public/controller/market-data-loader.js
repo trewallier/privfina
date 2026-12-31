@@ -8,6 +8,7 @@ export const PRICE_CALENDAR_REF_PATH = 'refs/price-calendar.json'
 export const SETTLEMENT_CALENDAR_REF_PATH = 'refs/settlement-calendar.json'
 export const BUBOR_REF_PATH = 'refs/bubor.json'
 export const INFLATION_REF_PATH = 'refs/inflation.json'
+export const MNB_INFLATION_REPORT_REF_PATH = 'refs/mnb-inflation-report.json'
 
 export const MARKET_SCHEMA_VERSION = 2
 export const MARKET_FAMILIES = Object.freeze(['dkj', 'pmap', 'bmap', 'fixmap', 'mapp', 'baba', 'ktv'])
@@ -139,6 +140,19 @@ function validateBubor(data) {
     return null
   }
   if (!Array.isArray(data.tenors) || !isPlainObject(data.series)) {
+    return null
+  }
+  return data
+}
+
+function validateMnbInflationReport(data) {
+  if (!isPlainObject(data) || data.schemaVersion !== MARKET_SCHEMA_VERSION) {
+    return null
+  }
+  if (!isPlainObject(data.source) || data.source.id !== 'mnb-inflation-report') {
+    return null
+  }
+  if (!Array.isArray(data.reports)) {
     return null
   }
   return data
@@ -294,6 +308,9 @@ export function createMarketDataLoader(options = {}) {
       async loadInflation() {
         return null
       },
+      async loadMnbInflationReport() {
+        return null
+      },
       async loadOffering() {
         return null
       },
@@ -426,6 +443,27 @@ export function createMarketDataLoader(options = {}) {
         const relative =
           (manifest && manifest.refs && manifest.refs.inflation) || INFLATION_REF_PATH
         return await cachedFetch(joinUrl(baseUrl, relative), fetchImpl, validateInflation)
+      } catch {
+        return null
+      }
+    },
+
+    /**
+     * Quarterly MNB Inflation Report refs (ADR 0061 / 0062). Soft-null when missing.
+     * Browser never calls mnb.hu.
+     * @returns {Promise<object|null>}
+     */
+    async loadMnbInflationReport() {
+      try {
+        const manifest = await this.loadManifest()
+        const relative =
+          (manifest && manifest.refs && manifest.refs.mnbInflationReport) ||
+          MNB_INFLATION_REPORT_REF_PATH
+        return await cachedFetch(
+          joinUrl(baseUrl, relative),
+          fetchImpl,
+          validateMnbInflationReport
+        )
       } catch {
         return null
       }

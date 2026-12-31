@@ -35,11 +35,11 @@ Related: 0017 (calculation surface), 0037 (KSH inflation refs), 0052 / 0055 (cha
 - Engine exports `estimateInflationSeries` plus types from `instruments.ts`, `engine.ts`, and the browser-safe `browser.ts` surface.
 - Tests lock granularity, timeframe, each algorithm, the default horizon blend, KSH-only vs injected-MNB anchors, and fail-closed empty / gapped history.
 - ADR 0062 publishes MNB report outlook JSON; the estimator accepts that injected shape, including rows mapped from the published file.
-- SPA consumers, inflation-linked product autofill, and §5 liquidity projections remain later slices.
+- SPA consumers are ADR 0063. Inflation-linked product autofill and §5 liquidity projections remain later slices.
 
 ## Out of scope
 
-- SPA / chart UI for estimated series.
+- SPA / chart UI for estimated series (ADR 0063).
 - Scraping or ingesting MNB Inflation Report PDFs (ADR 0062).
 - Changing `refs/inflation.json` schema or ADR 0055 overlay math.
 - Structural / Phillips-curve / VAR models (need activity and wage series not published in this repo).

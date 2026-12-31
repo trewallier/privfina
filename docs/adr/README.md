@@ -58,7 +58,8 @@ Recent decisions
 - `0059-commercial-investment-partial-sale-and-position-holdings.md` — `secondaryMarket` family rules (`v2alpha4`); engine position/FIFO/partial face; sell legs + auto-offering folders; security position card chrome (ROADMAP §5i).
 - `0060-workflow-security-hardening.md` — default-branch market-data tools, environment-scoped App secret, Pages deploy after CI + `validate-tree`, pinned runners, `ignore-scripts`, `actionlint`, SPA CSP (ROADMAP §6).
 - `0061-engine-inflation-estimator.md` — TypeScript inflation estimator: future YoY series from KSH published CPI + optional injected MNB annual outlook; month/week/day; until/span; locf / damped Holt / mean reversion / horizon blend (ROADMAP §5). Chart overlay LOCF unchanged. Published Inflation Report outlook comes from ADR 0062.
-- `0062-mnb-inflation-report-published-refs.md` — same workflow fetches the quarterly MNB Inflation Report hub, chapter-I XLSX, and Hungarian report PDF; publishes `refs/mnb-inflation-report.json` (outlook tables + report text). Engine maps the latest forecast years onto the ADR 0061 outlook shape.
+- `0062-mnb-inflation-report-published-refs.md` — same workflow fetches the quarterly MNB Inflation Report hub, chapter-I XLSX, and Hungarian report PDF; publishes `refs/mnb-inflation-report.json` (outlook tables + report text, including monthly uncertainty and quarterly fan ranges). Engine maps the latest forecast years onto the ADR 0061 outlook shape.
+- `0063-spa-inflation-estimator-ui.md` — global SPA inflation-algorithm selector and YoY chart from published KSH and MNB Inflation Report refs; browser never calls ksh.hu or mnb.hu.
 - Bundle lineage persistence (ADR 0012 / 0013 consequences) is implemented in code; see `InstrumentBundle` in `src/finance_engine/models.ts`.
 - Evaluation-result caching lives in `src/finance_engine/eval_cache.ts` (browser dual-surface `public/eval-cache.js` retired under ROADMAP §6a / ADR 0032).
 

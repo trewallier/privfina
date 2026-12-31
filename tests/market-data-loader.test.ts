@@ -233,6 +233,23 @@ describe('market-data-loader', () => {
     expect(await missing.loadInflation()).toBeNull()
   })
 
+  it('loads the published MNB inflation report and soft-nulls when missing (ADR 0061 / 0062)', async () => {
+    const loader = createMarketDataLoader({
+      baseUrl: '/privfina/',
+      fetchImpl: createFixtureFetch()
+    })
+    const report = await loader.loadMnbInflationReport()
+    expect(report?.source?.id).toBe('mnb-inflation-report')
+    expect(report?.latestIssueId).toBe('2026-12')
+
+    clearMarketDataSessionCache()
+    const missing = createMarketDataLoader({
+      baseUrl: '/privfina/',
+      fetchImpl: async () => new Response('gone', { status: 404 })
+    })
+    expect(await missing.loadMnbInflationReport()).toBeNull()
+  })
+
   it('loads price calendar and annotates clamp reasons from no_price / fetch_failed', async () => {
     const loader = createMarketDataLoader({
       baseUrl: '/privfina/',

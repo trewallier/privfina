@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
 import {
@@ -8,6 +10,9 @@ import {
   discoverIssueDownloads
 } from '../tools/market-data/fetch-mnb-inflation-report.ts'
 import { mergeMnbInflationReportFile } from '../tools/market-data/merge-mnb-inflation-report.ts'
+import { emptyMarketTree, mergeSnapshot } from '../tools/market-data/merge.ts'
+import { normalizeAkkSnapshots } from '../tools/market-data/normalize.ts'
+import type { AkkEnvelope } from '../tools/market-data/types.ts'
 import {
   normalizeMnbInflationReportIssue,
   parseBaselineAnnual,
@@ -212,10 +217,14 @@ describe('MNB Inflation Report merge and estimator mapping', () => {
     expect(withMnb.mnbOutlookUsed).toBe(true)
     expect(without.mnbOutlookUsed).toBe(false)
     expect(withMnb.points.at(-1)?.yoyPct).not.toBe(without.points.at(-1)?.yoyPct)
+    const dec = withMnb.points.find((point) => point.ym === '2026-12')
     const jan = withMnb.points.find((point) => point.ym === '2027-01')
+    expect(dec).toBeDefined()
     expect(jan).toBeDefined()
-    expect(jan!.yoyPct).toBeLessThan(5)
-    expect(jan!.yoyPct).toBeGreaterThan(3.6)
+    expect(dec!.yoyPct).toBeLessThan(3.6)
+    expect(jan!.yoyPct).toBeGreaterThan(dec!.yoyPct)
+    expect(jan!.yoyPct).toBeLessThan(3.6)
+    expect(jan!.yoyPct - dec!.yoyPct).toBeLessThan(0.3)
   })
 })
 
@@ -244,6 +253,63 @@ describe('MNB Inflation Report offline stage', () => {
       expect(result.update?.latestIssueId).toBe('2026-12')
       expect(result.update?.reports[0].textHu).toBe('December report text')
       expect(result.update?.reports[0].annual.some((row) => row.kind === 'forecast')).toBe(true)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+      await rm(rawDir, { recursive: true, force: true })
+    }
+  })
+
+  it('soft-fails a broken offline directory and keeps the previous published file', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'mnb-ir-bad-'))
+    const rawDir = await mkdtemp(path.join(os.tmpdir(), 'mnb-ir-raw-'))
+    try {
+      const failed = await resolveMnbInflationReportUpdate({
+        rawDir,
+        generatedAt: '2026-12-31T00:00:00.000Z',
+        offlineAkk: true,
+        mnbInflationReportDir: dir
+      })
+      expect(failed.softFailed).toBe(true)
+      expect(failed.update).toBeUndefined()
+
+      const fixturesRoot = path.join(
+        path.dirname(fileURLToPath(import.meta.url)),
+        'fixtures/market-data'
+      )
+      const catalog = JSON.parse(
+        readFileSync(path.join(fixturesRoot, 'catalog.json'), 'utf8')
+      ) as AkkEnvelope
+      const rates = JSON.parse(
+        readFileSync(path.join(fixturesRoot, 'network-rates.json'), 'utf8')
+      ) as AkkEnvelope
+      const snapshot = normalizeAkkSnapshots(catalog, rates, { requireFamilies: false })
+      const seeded = mergeSnapshot(emptyMarketTree(), snapshot, {
+        generatedAt: '2026-12-31T00:00:00.000Z',
+        mnbInflationReport: {
+          schemaVersion: SCHEMA_VERSION,
+          source: { id: 'mnb-inflation-report', hubUrl: 'https://www.mnb.hu/hub' },
+          asOf: '2026-12-17',
+          generatedAt: '2026-12-31T00:00:00.000Z',
+          latestIssueId: '2026-12',
+          disclaimer: MNB_INFLATION_REPORT_DISCLAIMER,
+          reports: [
+            normalizeMnbInflationReportIssue({
+              id: '2026-12',
+              publishedOn: '2026-12-17',
+              issueUrl: 'https://www.mnb.hu/example',
+              chapter1XlsxBytes: chapterWorkbookBytes(),
+              reportTextHu: 'Jelentés szöveg'
+            })
+          ]
+        }
+      })
+      expect(seeded.tree.mnbInflationReport?.latestIssueId).toBe('2026-12')
+
+      const kept = mergeSnapshot(seeded.tree, snapshot, {
+        generatedAt: '2027-01-01T00:00:00.000Z'
+      })
+      expect(kept.tree.mnbInflationReport?.latestIssueId).toBe('2026-12')
+      expect(kept.tree.mnbInflationReport?.reports[0].textHu).toBe('Jelentés szöveg')
     } finally {
       await rm(dir, { recursive: true, force: true })
       await rm(rawDir, { recursive: true, force: true })

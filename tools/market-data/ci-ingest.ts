@@ -149,6 +149,7 @@ export function formatCiIngestNoticeLine(result: {
   retailInterestSoftFailed: boolean
   webkincstarSoftFailed: boolean
   offeringsSoftFailed: boolean
+  mnbInflationReportSoftFailed?: boolean
   offeringBackfillFrontier: string | null
   offeringGateFrontier: string | null
 }): string {
@@ -163,6 +164,7 @@ export function formatCiIngestNoticeLine(result: {
   if (result.retailInterestSoftFailed) soft.push('retailInterest')
   if (result.webkincstarSoftFailed) soft.push('wk')
   if (result.offeringsSoftFailed) soft.push('offerings')
+  if (result.mnbInflationReportSoftFailed) soft.push('mnbInflationReport')
   return [
     `changed=${result.changed}`,
     `as_of=${result.asOf ?? ''}`,
@@ -329,6 +331,10 @@ export async function runCiIngest(options: CiIngestOptions): Promise<CiIngestRes
     'retail_interest_soft_failed',
     result.retailInterestSoftFailed ? 'true' : 'false'
   )
+  writeGithubOutput(
+    'mnb_inflation_report_soft_failed',
+    result.mnbInflationReportSoftFailed ? 'true' : 'false'
+  )
   writeGithubOutput('inflation_appended_rows', String(result.inflationAppendedRows))
   writeGithubOutput('bubor_appended_rows', String(result.buborAppendedRows))
   writeGithubOutput(
@@ -382,6 +388,9 @@ export async function runCiIngest(options: CiIngestOptions): Promise<CiIngestRes
   }
   if (result.retailInterestSoftFailed) {
     writeGithubAnnotation('warning', 'retailInterest soft-failed this run')
+  }
+  if (result.mnbInflationReportSoftFailed) {
+    writeGithubAnnotation('warning', 'MNB Inflation Report soft-failed this run')
   }
 
   return result

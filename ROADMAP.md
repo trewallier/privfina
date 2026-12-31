@@ -76,7 +76,7 @@ Out of scope for this epic
 - [ ] Add inflation-linked and bond-rate-linked interest rules.
 - [x] Engine inflation estimator (TypeScript only; frontend later) — ADR 0061: future YoY CPI series from published KSH inflation, optional injected MNB Inflation Report annual outlook, month/week/day granularity, until-date or span, `locf` / `damped-holt` / `mean-reversion` / default `horizon-blend`. Chart overlay stays ADR 0055 tip mom LOCF.
 - [x] MNB Inflation Report ingest (ADR 0062): publish `refs/mnb-inflation-report.json` from the quarterly hub, chapter-I XLSX outlook tables, and Hungarian report PDF text. Soft-fail keeps the previous file. Estimator helper maps the latest forecast years onto the ADR 0061 outlook shape.
-- [ ] Inflation estimator UI (ADR 0063): global SPA algorithm selector below JSON backup; YoY chart under the cumulative total chart with KSH history, dashed selected-model forecast, and published MNB forecast plus range. Browser loads published refs only.
+- [ ] Inflation estimator UI (ADR 0063): global SPA algorithm selector below JSON backup; YoY chart under the cumulative total chart, using the same date range, with a separate legend for KSH history, dashed selected-model forecast, and published MNB forecast plus range. Browser loads published refs only.
 - [x] Chart multi-series visualization (position-value + inflation/BUBOR constant-currency overlays) — see **§5g**.
 - [x] Support grace periods and end-term interest capitalization.
 - [x] Product-spec schema v2 for expandable loan/mortgage products (open `variant`, `productCode`, subsidy/fees/discounts/purposes/eligibility; ADR 0020).

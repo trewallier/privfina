@@ -1,6 +1,7 @@
 import { formatMoneyAmount } from './controller/money-format.js'
 import {
   computeAdaptiveXTicks,
+  dropOverlappingXTicks,
   computeNiceYTicks,
   estimateTextWidth,
   filterSeriesToViewport,
@@ -536,14 +537,21 @@ function renderChart(series, container, options = {}) {
     })
     .join('')
 
-  const compactX = width < 520
-  const xTickTimes = computeAdaptiveXTicks(minTime, maxTime, plotWidth)
+  const spanDays = (maxTime - minTime) / 86400000
+  const compactX = width < 520 && spanDays < 120
+  const rawXTicks = computeAdaptiveXTicks(minTime, maxTime, plotWidth)
+  const labelForTick = (time, index, count, compact) =>
+    formatTimestampLabel(time, { compact: compact && index !== 0 && index !== count - 1 })
+  const xTickTimes = dropOverlappingXTicks(rawXTicks, {
+    xAt: xScale,
+    labelWidthAt: (time, index, count) =>
+      estimateTextWidth(labelForTick(time, index, count, compactX), 12)
+  })
   const xTickMarkup = xTickTimes
     .map((time, index) => {
       const x = xScale(time)
-      const isEnd = index === 0 || index === xTickTimes.length - 1
       const anchor = index === 0 ? 'start' : index === xTickTimes.length - 1 ? 'end' : 'middle'
-      const label = formatTimestampLabel(time, { compact: compactX && !isEnd })
+      const label = labelForTick(time, index, xTickTimes.length, compactX)
       return `<text class="x-tick-label" x="${x}" y="${height - 12}" text-anchor="${anchor}" fill="${theme.muted}" font-size="12">${label}</text>`
     })
     .join('')

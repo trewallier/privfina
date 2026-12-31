@@ -577,6 +577,9 @@ function createListWorkspace({
 
     const startDate = startInput.value
     const endDate = endInput.value
+    if (typeof document !== 'undefined') {
+      document.dispatchEvent(new CustomEvent('privfina:chart-range-change'))
+    }
     if (!startDate || !endDate || startDate > endDate) {
       // Invalid picker range: clear series; setSeries resets when picker dates change.
       vizSeriesRefreshToken += 1

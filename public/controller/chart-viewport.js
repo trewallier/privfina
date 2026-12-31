@@ -248,6 +248,47 @@ function computeAdaptiveXTicks(xMin, xMax, plotWidthPx) {
   return ticks
 }
 
+/**
+ * Drop interior X ticks whose labels would overlap a neighbor.
+ * First and last ticks stay so the axis still names both ends of the window.
+ * @param {number[]} ticks
+ * @param {{
+ *   xAt: (time: number) => number,
+ *   labelWidthAt: (time: number, index: number, count: number) => number,
+ *   gapPx?: number
+ * }} layout
+ * @returns {number[]}
+ */
+function dropOverlappingXTicks(ticks, { xAt, labelWidthAt, gapPx = 8 } = {}) {
+  if (!Array.isArray(ticks) || ticks.length <= 2 || typeof xAt !== 'function') {
+    return Array.isArray(ticks) ? ticks.slice() : []
+  }
+  const count = ticks.length
+  const boxAt = (index) => {
+    const time = ticks[index]
+    const x = xAt(time)
+    const width = Math.max(0, Number(labelWidthAt?.(time, index, count)) || 0)
+    if (index === 0) {
+      return { left: x, right: x + width }
+    }
+    if (index === count - 1) {
+      return { left: x - width, right: x }
+    }
+    return { left: x - width / 2, right: x + width / 2 }
+  }
+  const kept = [0]
+  const lastBox = boxAt(count - 1)
+  for (let index = 1; index < count - 1; index += 1) {
+    const prev = boxAt(kept[kept.length - 1])
+    const next = boxAt(index)
+    if (next.left >= prev.right + gapPx && next.right + gapPx <= lastBox.left) {
+      kept.push(index)
+    }
+  }
+  kept.push(count - 1)
+  return kept.map((index) => ticks[index])
+}
+
 function filterSeriesToViewport(series, viewport) {
   if (!series.length || !viewport) {
     return series
@@ -895,6 +936,7 @@ export {
   niceNumber,
   computeNiceYTicks,
   computeAdaptiveXTicks,
+  dropOverlappingXTicks,
   filterSeriesToViewport,
   yExtentForSeries,
   estimateTextWidth,

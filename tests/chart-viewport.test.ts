@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   clampViewport,
   computeAdaptiveXTicks,
+  dropOverlappingXTicks,
   computeNiceYTicks,
   createChartInteraction,
   filterSeriesToViewport,
@@ -77,6 +78,41 @@ describe('chart viewport math', () => {
     for (const time of mid) {
       const date = new Date(time)
       expect(date.getUTCDate()).toBe(1)
+    }
+  })
+
+  it('drops a short-window end tick that would collide with the last label', () => {
+    const xMin = Date.parse('2025-12-01T00:00:00Z')
+    const xMax = Date.parse('2027-04-01T00:00:00Z')
+    const plotWidth = 360
+    const ticks = computeAdaptiveXTicks(xMin, xMax, plotWidth)
+    const xAt = (time) => ((time - xMin) / (xMax - xMin)) * plotWidth
+    const label = (time) =>
+      new Intl.DateTimeFormat('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+        timeZone: 'UTC'
+      }).format(new Date(time))
+    const kept = dropOverlappingXTicks(ticks, {
+      xAt,
+      labelWidthAt: (time) => Math.ceil(label(time).length * 12 * 0.62)
+    })
+    expect(kept[0]).toBe(xMin)
+    expect(kept[kept.length - 1]).toBe(xMax)
+    const boxes = kept.map((time, index) => {
+      const x = xAt(time)
+      const width = Math.ceil(label(time).length * 12 * 0.62)
+      if (index === 0) {
+        return { left: x, right: x + width }
+      }
+      if (index === kept.length - 1) {
+        return { left: x - width, right: x }
+      }
+      return { left: x - width / 2, right: x + width / 2 }
+    })
+    for (let index = 1; index < boxes.length; index += 1) {
+      expect(boxes[index].left).toBeGreaterThanOrEqual(boxes[index - 1].right)
     }
   })
 

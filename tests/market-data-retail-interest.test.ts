@@ -604,6 +604,9 @@ describe('retail interest join → coupons + merge', () => {
       // Soft-fail case mocks akk.hu only for catalog/rates; skip cashflow queue
       // so getCashflow 404 retries do not burn the test timeout (ADR 0049).
       skipCashflows: true,
+      // Live ingest also fetches the MNB Inflation Report hub; mock 404 retries
+      // plus retailInterest 5xx backoff sit on the 5s Vitest timeout (ADR 0062).
+      skipMnbInflationReport: true,
       generatedAt: '2026-11-03T12:00:00.000Z'
     })
     expect(report.retailInterestSoftFailed).toBe(true)

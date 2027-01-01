@@ -114,6 +114,51 @@ jobs:
             test-results/
           if-no-files-found: ignore
 
+  artifact-download:
+    name: artifact-download
+    # Round-trip the same skip-decompress download + unzip path as market-data push
+    # so PR CI can show whether download-artifact still emits DEP0005.
+    if: >-
+      (github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch) ||
+      (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Stage a published-tree fixture
+        run: mkdir -p artifact-fixture && printf '%s\n' '{"schemaVersion":2}' > artifact-fixture/manifest.json
+
+      - name: Upload fixture artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: market-data-v2-ci
+          path: artifact-fixture
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Download fixture artifact without decompressing
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: market-data-v2-ci
+          path: ${{ runner.temp }}/market-data-artifact
+          skip-decompress: true
+
+      - name: Extract fixture artifact
+        env:
+          MARKET_ARTIFACT_ZIP_DIR: ${{ runner.temp }}/market-data-artifact
+          MARKET_EXTRACT_ROOT: ${{ runner.temp }}/market-data-extracted
+        run: bash tools/market-data/scripts/extract-published-artifact.sh
+
+      - name: Confirm extracted manifest
+        run: grep -q '"schemaVersion":2' "${{ runner.temp }}/market-data-extracted/manifest.json"
+
   workflow-lint:
     name: workflow-lint
     if: >-

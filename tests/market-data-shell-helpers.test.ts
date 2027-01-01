@@ -467,3 +467,75 @@ describe('recover unpublished market-data artifacts', () => {
     }
   })
 })
+
+describe('extract published market-data artifact', () => {
+  const extractScript = path.join(scriptsDir, 'extract-published-artifact.sh')
+  const repoRoot = path.join(scriptsDir, '../../..')
+  const fixturesDir = path.join(repoRoot, 'tests/fixtures/market-data')
+
+  async function writeNamedZip(zipPath: string, generatedAt: string) {
+    const stage = await mkdtemp(path.join(os.tmpdir(), 'privfina-extract-stage-'))
+    const catalog = JSON.parse(await readFile(path.join(fixturesDir, 'catalog.json'), 'utf8')) as AkkEnvelope
+    const networkRates = JSON.parse(
+      await readFile(path.join(fixturesDir, 'network-rates.json'), 'utf8')
+    ) as AkkEnvelope
+    await ingestMarketData({
+      root: stage,
+      rawDir: path.join(stage, 'raw'),
+      catalog,
+      networkRates,
+      generatedAt
+    })
+    const packed = spawnSync('zip', ['-q', '-r', zipPath, '.'], {
+      cwd: path.join(stage, 'data/market/v2'),
+      encoding: 'utf8'
+    })
+    await rm(stage, { recursive: true, force: true })
+    expect(packed.status, packed.stderr).toBe(0)
+  }
+
+  it('extracts a skip-decompress zip named artifact into the v2 tree', async () => {
+    const tmp = await mkdtemp(path.join(os.tmpdir(), 'privfina-extract-'))
+    try {
+      const zipDir = path.join(tmp, 'download')
+      await mkdir(zipDir, { recursive: true })
+      await writeNamedZip(path.join(zipDir, 'artifact'), '2026-12-31T22:51:25.000Z')
+      const extractRoot = path.join(tmp, 'v2')
+      const result = spawnSync('bash', [extractScript], {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          MARKET_ARTIFACT_ZIP_DIR: zipDir,
+          MARKET_EXTRACT_ROOT: extractRoot
+        }
+      })
+      expect(result.status, result.stderr).toBe(0)
+      const manifest = JSON.parse(await readFile(path.join(extractRoot, 'manifest.json'), 'utf8')) as {
+        generatedAt: string
+      }
+      expect(manifest.generatedAt).toBe('2026-12-31T22:51:25.000Z')
+    } finally {
+      await rm(tmp, { recursive: true, force: true })
+    }
+  })
+
+  it('fails closed when the download directory has no artifact file', async () => {
+    const tmp = await mkdtemp(path.join(os.tmpdir(), 'privfina-extract-empty-'))
+    try {
+      const zipDir = path.join(tmp, 'download')
+      await mkdir(zipDir, { recursive: true })
+      const result = spawnSync('bash', [extractScript], {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          MARKET_ARTIFACT_ZIP_DIR: zipDir,
+          MARKET_EXTRACT_ROOT: path.join(tmp, 'v2')
+        }
+      })
+      expect(result.status).not.toBe(0)
+      expect(result.stderr).toMatch(/exactly one downloaded artifact file/)
+    } finally {
+      await rm(tmp, { recursive: true, force: true })
+    }
+  })
+})

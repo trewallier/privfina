@@ -38,6 +38,7 @@ npx tsx tools/market-data/cli.ts validate-tree
 npx tsx tools/market-data/cli.ts resolve-branch
 # Git glue is bash-only (no parallel TypeScript path):
 bash tools/market-data/scripts/ensure-clone.sh
+bash tools/market-data/scripts/extract-published-artifact.sh
 bash tools/market-data/scripts/commit-push.sh
 ```
 
@@ -70,5 +71,5 @@ Local live WebKincstár extract needs system **`pdftotext`** (`poppler-utils`). 
 
 - Jobs run only on the repository **default branch**; tool checkouts pin that branch (ADR 0060). Do not dispatch ingest from a feature branch.
 - **ingest** job (`ubuntu-26.04`): `contents: read` + `actions: read`; ÁKK + allampapir prices + retailInterest + KSH ara0040 + MNB bubor2.xls + MNB Inflation Report hub/chapter-I XLSX/PDF + MNB elszámolásforgalmi XLSX + WebKincstár PDFs + ÁKK `getPublicOfferings` / offering PDFs (pinned Poppler on this job only); recovers an unexpired unpublished `market-data-v2` artifact newer than the tip only from a default-branch `market-data.yml` `schedule` / `workflow_dispatch` run after `validate-tree`; artifact when digests change or a recovered tree is pending. Runtime installs: `npm ci --ignore-scripts` (lockfile + setup-node npm cache) and hash-verified Poppler debs (HTTPS URLs in `poppler.manifest` + Actions cache; corrupt cache → one re-download then fail closed).
-- **push** job (`ubuntu-26.04`; environment `market-data`): checkout + `npm ci --ignore-scripts` first; then requires non-empty `vars.MARKET_DATA_APP_CLIENT_ID` and `secrets.MARKET_DATA_APP_PRIVATE_KEY`; GitHub App installation token via **`client-id`** + private key secret; bot user id + `app-slug` for committer identity; `validate-tree` before commit; clears HTTPS auth extraheader after push; does not call external market hosts (including WebKincstár / akk.hu / documents.akk.hu).
+- **push** job (`ubuntu-26.04`; environment `market-data`): checkout + `npm ci --ignore-scripts` first; then requires non-empty `vars.MARKET_DATA_APP_CLIENT_ID` and `secrets.MARKET_DATA_APP_PRIVATE_KEY`; GitHub App installation token via **`client-id`** + private key secret; bot user id + `app-slug` for committer identity; downloads `market-data-v2` with `actions/download-artifact` `skip-decompress: true` (digest check stays on) and extracts with [`scripts/extract-published-artifact.sh`](scripts/extract-published-artifact.sh); `validate-tree` before commit; clears HTTPS auth extraheader after push; does not call external market hosts (including WebKincstár / akk.hu / documents.akk.hu).
 - CLI steps use `./node_modules/.bin/tsx` after install (not floating `npx` fetches). `install-poppler.sh` supports `POPPLER_SKIP_INSTALL=1` for Vitest dry-run / hash recovery coverage.

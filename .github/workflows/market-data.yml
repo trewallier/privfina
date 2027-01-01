@@ -270,11 +270,21 @@ jobs:
           MARKET_DATA_PATH: ${{ github.workspace }}/market-data
         run: rm -rf "${MARKET_DATA_PATH}/data/market/v2"
 
+      # skip-decompress avoids @actions/artifact unzip-stream DEP0005 on Node 24
+      # (download-artifact v8.0.2 / unzip-stream 0.3.4). Digest check stays on.
       - name: Download published market-data artifact
         uses: actions/download-artifact@v8.0.2
         with:
           name: market-data-v2
-          path: market-data/data/market/v2
+          path: ${{ runner.temp }}/market-data-artifact
+          skip-decompress: true
+
+      - name: Extract published market-data artifact
+        working-directory: app
+        env:
+          MARKET_ARTIFACT_ZIP_DIR: ${{ runner.temp }}/market-data-artifact
+          MARKET_EXTRACT_ROOT: ${{ github.workspace }}/market-data/data/market/v2
+        run: bash tools/market-data/scripts/extract-published-artifact.sh
 
       - name: Re-validate published tree before commit
         working-directory: app
